@@ -12,6 +12,7 @@ from typing import List, Optional
 
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     File,
     Form,
@@ -77,6 +78,7 @@ from app.schemas.api import (
     LoginRequest,
     RecordingDetailOut,
     RecordingOut,
+    RecordingStatusOut,
     RoleSummary,
     SystemSettingOut,
     SystemSettingUpdate,
@@ -98,6 +100,193 @@ from app.services.pipeline import analyze_and_persist_segment
 api_router = APIRouter()
 ws_router = APIRouter()
 _setup_lock = threading.Lock()
+
+
+def _compute_review_status(recording_id: str, db: Session) -> str:
+    """Compute honest review status from real alerts linked to this recording."""
+    statuses = [
+        row[0]
+        for row in db.query(Alert.status).filter(Alert.recording_id == recording_id).all()
+    ]
+    if not statuses:
+        return "NONE"
+    if any(s in ("ACKNOWLEDGED", "UNDER_REVIEW", "ESCALATED") for s in statuses):
+        return "IN_REVIEW"
+    if any(s == "NEW" for s in statuses):
+        return "PENDING_REVIEW"
+    return "REVIEWED"
+
+
+def _set_recording_progress(
+    db: Session,
+    rec: Recording,
+    *,
+    status_val: Optional[str] = None,
+    stage: Optional[str] = None,
+    progress: Optional[int] = None,
+    note: Optional[str] = None,
+) -> None:
+    if status_val is not None:
+        rec.processing_status = status_val
+    if stage is not None:
+        rec.processing_stage = stage
+    if progress is not None:
+        rec.processing_progress = max(0, min(100, int(progress)))
+    if note is not None:
+        rec.processing_note = note
+    db.commit()
+
+
+def _replace_unreviewed_recording_outputs(db: Session, rec_id: str) -> None:
+    db.query(Incident).filter(
+        Incident.recording_id == rec_id,
+        Incident.is_auto_generated == True,  # noqa: E712
+        Incident.status == "PENDING_REVIEW",
+    ).delete(synchronize_session=False)
+    db.query(Alert).filter(
+        Alert.recording_id == rec_id,
+        Alert.status == "NEW",
+    ).delete(synchronize_session=False)
+    remaining_det_ids = {
+        a.detection_id for a in db.query(Alert).filter(Alert.recording_id == rec_id).all() if a.detection_id
+    }
+    del_det_q = db.query(Detection).filter(Detection.recording_id == rec_id)
+    if remaining_det_ids:
+        del_det_q = del_det_q.filter(~Detection.id.in_(remaining_det_ids))
+    del_det_q.delete(synchronize_session=False)
+    if remaining_det_ids:
+        db.query(Detection).filter(Detection.id.in_(remaining_det_ids)).update(
+            {Detection.segment_id: None}, synchronize_session=False
+        )
+    db.query(TranscriptSegment).filter(TranscriptSegment.recording_id == rec_id).delete(synchronize_session=False)
+
+
+def _process_recording_background(recording_id: str, language: Optional[str], is_reprocess: bool = False) -> None:
+    """Background worker that transcribes & analyses a recording while persisting real progress."""
+    import asyncio
+
+    db = SessionLocal()
+    created_alert_payloads: List[dict] = []
+    try:
+        rec = db.query(Recording).filter(Recording.id == recording_id).first()
+        if not rec or not rec.storage_key:
+            return
+        storage = get_storage_backend()
+        if not storage.exists(rec.storage_key):
+            _set_recording_progress(
+                db, rec, status_val="FAILED", stage="FAILED", progress=100, note="Audio file missing in storage vault."
+            )
+            return
+
+        _set_recording_progress(
+            db, rec, status_val="PROCESSING", stage="VALIDATING", progress=15, note="Validating stored audio stream…"
+        )
+        saved_path = storage.get_path(rec.storage_key)
+        lang_arg = None if (not language or language in ("auto", "und")) else language.split("-")[0]
+
+        _set_recording_progress(
+            db, rec, status_val="PROCESSING", stage="TRANSCRIBING", progress=30, note="Running speech-to-text transcription…"
+        )
+        asr_result = get_asr_adapter().transcribe_file(saved_path, language=lang_arg)
+        rec.asr_engine_used = asr_result.engine
+        rec.processing_note = asr_result.note
+
+        if asr_result.status == "COMPLETED" and asr_result.segments:
+            if is_reprocess:
+                _replace_unreviewed_recording_outputs(db, rec.id)
+                rec.detected_languages = []
+                db.flush()
+
+            n_segs = len(asr_result.segments)
+            _set_recording_progress(
+                db,
+                rec,
+                status_val="PROCESSING",
+                stage="ANALYSING",
+                progress=70,
+                note=f"Analysing {n_segs} timestamped transcript segment(s) with contextual AI…",
+            )
+            created_alerts: List[Alert] = []
+            for idx, seg in enumerate(asr_result.segments):
+                prev_ctx = asr_result.segments[idx - 1].text if idx > 0 else ""
+                next_ctx = asr_result.segments[idx + 1].text if idx + 1 < n_segs else ""
+                neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
+                _, _, alert, _ = analyze_and_persist_segment(
+                    db=db,
+                    text=seg.text,
+                    start_time_sec=seg.start_time_sec,
+                    end_time_sec=seg.end_time_sec,
+                    speaker_label=seg.speaker_label,
+                    speaker_uncertainty=seg.speaker_uncertainty,
+                    asr_confidence=seg.confidence,
+                    recording=rec,
+                    segment_index=idx,
+                    neighbor_context=neighbor,
+                    source_language_code=seg.detected_language or lang_arg,
+                    text_mode=seg.text_mode,
+                    translated_text=seg.translated_text,
+                    is_demo_data=rec.is_demo_data,
+                )
+                if alert:
+                    created_alerts.append(alert)
+                pct = 70 + int(((idx + 1) / max(1, n_segs)) * 28)
+                rec.processing_progress = min(98, pct)
+
+            rec.processing_status = "COMPLETED"
+            rec.processing_stage = "COMPLETED"
+            rec.processing_progress = 100
+            rec.analyzed_at = datetime.now(timezone.utc)
+            db.commit()
+
+            names = _user_name_map(db)
+            created_alert_payloads = [_serialize_alert(a, names).model_dump(mode="json") for a in created_alerts]
+        else:
+            existing_seg_cnt = (
+                db.query(func.count(TranscriptSegment.id)).filter(TranscriptSegment.recording_id == rec.id).scalar() or 0
+            )
+            if is_reprocess and existing_seg_cnt > 0:
+                _set_recording_progress(
+                    db,
+                    rec,
+                    stage="COMPLETED",
+                    progress=100,
+                    note=f"{asr_result.note} (Preserved {existing_seg_cnt} existing transcript segment(s).)",
+                )
+            else:
+                _set_recording_progress(
+                    db,
+                    rec,
+                    status_val=asr_result.status,
+                    stage=asr_result.status,
+                    progress=100,
+                    note=asr_result.note,
+                )
+    except Exception as exc:
+        db.rollback()
+        rec = db.query(Recording).filter(Recording.id == recording_id).first()
+        if rec:
+            _set_recording_progress(
+                db,
+                rec,
+                status_val="FAILED",
+                stage="FAILED",
+                progress=100,
+                note=f"Background processing failed: {exc}",
+            )
+    finally:
+        db.close()
+
+    if created_alert_payloads:
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                for pl in created_alert_payloads:
+                    loop.create_task(alert_hub.broadcast("alert.created", pl))
+            else:
+                for pl in created_alert_payloads:
+                    loop.run_until_complete(alert_hub.broadcast("alert.created", pl))
+        except Exception:
+            pass
 
 
 def _serialize_recording(rec: Recording, db: Session) -> RecordingOut:
@@ -124,7 +313,10 @@ def _serialize_recording(rec: Recording, db: Session) -> RecordingOut:
         participant_label=rec.participant_label,
         consent_status=rec.consent_status,
         processing_status=rec.processing_status,
+        processing_progress=int(rec.processing_progress or 0),
+        processing_stage=rec.processing_stage or rec.processing_status,
         processing_note=rec.processing_note,
+        review_status=_compute_review_status(rec.id, db),
         asr_engine_used=rec.asr_engine_used,
         detected_languages=list(rec.detected_languages or []),
         waveform_peaks=list(rec.waveform_peaks or []),
@@ -143,19 +335,29 @@ def _user_name_map(db: Session) -> dict[str, str]:
     return {u.id: u.full_name for u in db.query(User).all()}
 
 
-def _serialize_alert(alert: Alert, names: dict[str, str]) -> AlertOut:
+def _serialize_alert(alert: Alert, names: dict[str, str], db: Optional[Session] = None) -> AlertOut:
+    ai_explanation = ""
+    surrounding_context = ""
+    if db is not None and alert.detection_id:
+        det = db.query(Detection).filter(Detection.id == alert.detection_id).first()
+        if det:
+            ai_explanation = det.explanation or ""
+            surrounding_context = det.surrounding_context or ""
     return AlertOut(
         id=alert.id,
         alert_code=alert.alert_code,
         detection_id=alert.detection_id,
         recording_id=alert.recording_id,
         live_session_id=alert.live_session_id,
+        conversation_id=alert.recording_id or alert.live_session_id,
         category_code=alert.category_code,
         category_name=alert.category_name,
         priority=alert.priority,
         status=alert.status,
         summary=alert.summary,
         excerpt=alert.excerpt,
+        ai_explanation=ai_explanation,
+        surrounding_context=surrounding_context,
         timestamp_sec=alert.timestamp_sec,
         assigned_to_id=alert.assigned_to_id,
         assigned_to_name=names.get(alert.assigned_to_id) if alert.assigned_to_id else None,
@@ -449,22 +651,70 @@ def get_me(current_user: User = Depends(get_current_user)):
 # ==============================================================================
 @api_router.get("/dashboard/overview", tags=["Dashboard"])
 def dashboard_overview(
+    days: Optional[int] = Query(default=None, ge=1, le=365),
+    category: Optional[str] = Query(default=None),
+    start_date: Optional[str] = Query(default=None),
+    end_date: Optional[str] = Query(default=None),
     current_user: User = Depends(require_permissions("dashboard:view")),
     db: Session = Depends(get_db),
 ):
-    total_recordings = db.query(func.count(Recording.id)).scalar() or 0
-    active_live = (
-        db.query(func.count(LiveSession.id))
+    from collections import Counter, defaultdict
+    from datetime import timedelta
+
+    now_utc = datetime.now(timezone.utc)
+    cutoff_start: Optional[datetime] = None
+    cutoff_end: Optional[datetime] = None
+    if start_date:
+        try:
+            cutoff_start = datetime.fromisoformat(start_date).replace(tzinfo=timezone.utc)
+        except ValueError:
+            pass
+    elif days:
+        cutoff_start = now_utc - timedelta(days=days)
+    if end_date:
+        try:
+            cutoff_end = datetime.fromisoformat(end_date).replace(tzinfo=timezone.utc) + timedelta(days=1)
+        except ValueError:
+            pass
+
+    rec_q = db.query(Recording)
+    alert_q = db.query(Alert)
+    det_q = db.query(Detection).filter(Detection.category_code != "ROUTINE")
+    if cutoff_start:
+        rec_q = rec_q.filter(Recording.created_at >= cutoff_start)
+        alert_q = alert_q.filter(Alert.created_at >= cutoff_start)
+        det_q = det_q.filter(Detection.created_at >= cutoff_start)
+    if cutoff_end:
+        rec_q = rec_q.filter(Recording.created_at < cutoff_end)
+        alert_q = alert_q.filter(Alert.created_at < cutoff_end)
+        det_q = det_q.filter(Detection.created_at < cutoff_end)
+    if category and category.strip() and category.upper() != "ALL":
+        cat_code = category.strip().upper()
+        alert_q = alert_q.filter(Alert.category_code == cat_code)
+        det_q = det_q.filter(Detection.category_code == cat_code)
+
+    total_recordings = rec_q.count()
+    analysed_recordings = rec_q.filter(Recording.processing_status == "COMPLETED").count()
+    active_live_rows = (
+        db.query(LiveSession)
         .filter(LiveSession.status.in_(["CONNECTING", "RECEIVING", "PROCESSING"]))
-        .scalar()
-        or 0
+        .order_by(LiveSession.started_at.desc())
+        .all()
     )
-    pending_reviews = (
-        db.query(func.count(Alert.id))
-        .filter(Alert.status.in_(["NEW", "ACKNOWLEDGED", "UNDER_REVIEW", "ESCALATED"]))
-        .scalar()
-        or 0
+    active_live = len(active_live_rows)
+
+    all_alerts = alert_q.order_by(Alert.created_at.desc()).all()
+    pending_alerts_rows = [
+        a for a in all_alerts if a.status in ("NEW", "ACKNOWLEDGED", "UNDER_REVIEW", "ESCALATED")
+    ]
+    pending_reviews = len(pending_alerts_rows)
+    high_priority_alerts = sum(
+        1 for a in pending_alerts_rows if a.priority in ("HIGH", "CRITICAL")
     )
+    resolved_alerts = sum(
+        1 for a in all_alerts if a.status in ("RESOLVED", "DISMISSED", "FALSE_POSITIVE")
+    )
+
     flagged_segments = (
         db.query(func.count(TranscriptSegment.id))
         .filter(TranscriptSegment.is_flagged == True)  # noqa: E712
@@ -478,18 +728,58 @@ def dashboard_overview(
         or 0
     )
 
-    cat_rows = (
-        db.query(Detection.category_name, func.count(Detection.id))
-        .filter(Detection.category_code != "ROUTINE")
-        .group_by(Detection.category_name)
-        .all()
-    )
-    category_distribution = [{"category": name, "count": cnt} for name, cnt in cat_rows]
+    # Category-wise distribution from filtered Detection rows
+    all_dets = det_q.all()
+    cat_counts: Counter = Counter()
+    flagged_conv_ids: set[str] = set()
+    for d in all_dets:
+        cat_counts[(d.category_code, d.category_name)] += 1
+        cid = d.recording_id or d.live_session_id
+        if cid:
+            flagged_conv_ids.add(cid)
+    category_distribution = [
+        {"category_code": code, "category": name, "count": cnt}
+        for (code, name), cnt in cat_counts.most_common()
+    ]
+
+    # Priority distribution from filtered Alert rows
+    prio_counts: Counter = Counter(a.priority for a in all_alerts)
+    priority_distribution = [
+        {"priority": p, "count": prio_counts.get(p, 0)}
+        for p in ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+    ]
+
+    # Daily & Weekly alert trends (derived purely from real DB Alert timestamps)
+    daily_map: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "high_critical": 0})
+    weekly_map: dict[str, int] = defaultdict(int)
+    for a in all_alerts:
+        dt = a.created_at
+        if dt is None:
+            continue
+        day_key = dt.strftime("%Y-%m-%d")
+        daily_map[day_key]["total"] += 1
+        if a.priority in ("HIGH", "CRITICAL"):
+            daily_map[day_key]["high_critical"] += 1
+        iso_year, iso_week, _ = dt.isocalendar()
+        weekly_map[f"{iso_year}-W{iso_week:02d}"] += 1
+
+    daily_trends = [
+        {"date": k, "total": v["total"], "high_critical": v["high_critical"]}
+        for k, v in sorted(daily_map.items())
+    ]
+    weekly_trends = [
+        {"week": k, "count": v}
+        for k, v in sorted(weekly_map.items())
+    ]
 
     names = _user_name_map(db)
     recent_alerts = [
-        _serialize_alert(a, names).model_dump(mode="json")
-        for a in db.query(Alert).order_by(Alert.created_at.desc()).limit(6).all()
+        _serialize_alert(a, names, db).model_dump(mode="json")
+        for a in all_alerts[:6]
+    ]
+    pending_review_items = [
+        _serialize_alert(a, names, db).model_dump(mode="json")
+        for a in pending_alerts_rows[:10]
     ]
     recent_incidents = [
         _serialize_incident(i, names).model_dump(mode="json")
@@ -497,7 +787,21 @@ def dashboard_overview(
     ]
     recent_recordings = [
         _serialize_recording(r, db).model_dump(mode="json")
-        for r in db.query(Recording).order_by(Recording.created_at.desc()).limit(6).all()
+        for r in rec_q.order_by(Recording.created_at.desc()).limit(8).all()
+    ]
+    flagged_recordings = [
+        r for r in recent_recordings if r.get("detection_count", 0) > 0
+    ]
+    active_live_calls = [
+        {
+            "id": s.id,
+            "session_code": s.session_code,
+            "status": s.status,
+            "chunks_received": s.chunks_received,
+            "duration_seconds": s.duration_seconds,
+            "started_at": s.started_at.isoformat() if s.started_at else None,
+        }
+        for s in active_live_rows
     ]
     sources = [
         AudioSourceOut.model_validate(s).model_dump(mode="json")
@@ -505,19 +809,34 @@ def dashboard_overview(
     ]
     recent_audit = [
         AuditLogOut.model_validate(l).model_dump(mode="json")
-        for l in db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(8).all()
+        for l in db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(10).all()
+    ]
+    available_categories = [
+        {"code": c.code, "name": c.name}
+        for c in db.query(DetectionCategory).filter(DetectionCategory.code != "ROUTINE").order_by(DetectionCategory.sort_order.asc()).all()
     ]
 
     return {
         "metrics": {
             "total_recordings": total_recordings,
+            "analysed_recordings": analysed_recordings,
             "active_live_sessions": active_live,
+            "total_flagged_conversations": len(flagged_conv_ids),
             "pending_officer_reviews": pending_reviews,
+            "high_priority_alerts": high_priority_alerts,
+            "resolved_alerts": resolved_alerts,
             "flagged_segments": flagged_segments,
             "open_incidents": open_incidents,
         },
+        "available_categories": available_categories,
         "category_distribution": category_distribution,
+        "priority_distribution": priority_distribution,
+        "daily_trends": daily_trends,
+        "weekly_trends": weekly_trends,
         "recent_alerts": recent_alerts,
+        "pending_review_items": pending_review_items,
+        "recent_flagged_conversations": flagged_recordings,
+        "active_live_calls": active_live_calls,
         "recent_incidents": recent_incidents,
         "recent_recordings": recent_recordings,
         "audio_sources": sources,
@@ -532,6 +851,8 @@ def dashboard_overview(
 def list_recordings(
     search: Optional[str] = None,
     status_filter: Optional[str] = Query(default=None, alias="status"),
+    language: Optional[str] = Query(default=None),
+    review_status: Optional[str] = Query(default=None),
     flagged_only: bool = False,
     current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
@@ -561,6 +882,17 @@ def list_recordings(
         q = q.filter(or_(*rec_conds))
     if status_filter:
         q = q.filter(Recording.processing_status == status_filter)
+    if language and language.strip() and language != "all":
+        lang_code = language.split("-")[0].lower().strip()
+        lang_rec_ids = (
+            db.query(TranscriptSegment.recording_id)
+            .filter(
+                TranscriptSegment.recording_id.isnot(None),
+                TranscriptSegment.language_code.ilike(f"{lang_code}%"),
+            )
+            .subquery()
+        )
+        q = q.filter(Recording.id.in_(lang_rec_ids))
     if flagged_only:
         flagged_rec_ids = (
             select(Detection.recording_id)
@@ -569,12 +901,17 @@ def list_recordings(
         q = q.filter(Recording.id.in_(flagged_rec_ids))
 
     rows = q.order_by(Recording.created_at.desc()).all()
-    return [_serialize_recording(r, db) for r in rows]
+    items = [_serialize_recording(r, db) for r in rows]
+    if review_status and review_status.strip():
+        target = review_status.strip().upper()
+        items = [it for it in items if it.review_status == target]
+    return items
 
 
 @api_router.post("/recordings/upload", response_model=RecordingDetailOut, status_code=201, tags=["Recordings"])
 async def upload_recording(
     request: Request,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     title: str = Form(""),
     facility_zone: str = Form("Visitor Wing A"),
@@ -583,6 +920,7 @@ async def upload_recording(
     manual_transcript: str = Form(""),
     run_asr: bool = Form(True),
     language: str = Form("auto"),
+    async_process: bool = Form(False),
     current_user: User = Depends(require_permissions("recordings:upload")),
     db: Session = Depends(get_db),
 ):
@@ -665,9 +1003,16 @@ async def upload_recording(
                 created_alerts.append(alert)
             prev_txt = line
         rec.processing_status = "COMPLETED"
+        rec.processing_stage = "COMPLETED"
+        rec.processing_progress = 100
         rec.asr_engine_used = "manual-transcript-input"
         rec.processing_note = f"Analyzed {len(lines)} submitted transcript segment(s) with contextual classifier."
         rec.analyzed_at = datetime.now(timezone.utc)
+    elif run_asr and async_process:
+        rec.processing_status = "QUEUED"
+        rec.processing_stage = "QUEUED"
+        rec.processing_progress = 5
+        rec.processing_note = "Audio stored safely. Queued for background speech-to-text & contextual AI analysis."
     elif run_asr:
         lang_arg = None if language in ("auto", "", "und") else language.split("-")[0]
         with storage.temp_decrypted_path(storage_key) as tmp_audio:
@@ -699,11 +1044,17 @@ async def upload_recording(
                 if alert:
                     created_alerts.append(alert)
             rec.processing_status = "COMPLETED"
+            rec.processing_stage = "COMPLETED"
+            rec.processing_progress = 100
             rec.analyzed_at = datetime.now(timezone.utc)
         else:
             rec.processing_status = asr_result.status
+            rec.processing_stage = asr_result.status
+            rec.processing_progress = 100
     else:
         rec.processing_status = "TRANSCRIPTION_PENDING"
+        rec.processing_stage = "TRANSCRIPTION_PENDING"
+        rec.processing_progress = 0
         rec.processing_note = "Audio securely stored. Automatic ASR skipped by request."
 
     record_audit_event(
@@ -717,12 +1068,47 @@ async def upload_recording(
     )
     db.commit()
 
+    if run_asr and async_process and not manual_transcript.strip():
+        background_tasks.add_task(_process_recording_background, rec.id, language, False)
+
     # Broadcast newly generated alerts to live subscribers
     names = _user_name_map(db)
     for alert in created_alerts:
         await alert_hub.broadcast("alert.created", _serialize_alert(alert, names).model_dump(mode="json"))
 
     return get_recording_detail(rec.id, request, current_user, db)
+
+
+@api_router.get("/recordings/{recording_id}/status", response_model=RecordingStatusOut, tags=["Recordings"])
+def get_recording_status(
+    recording_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rec = db.query(Recording).filter(Recording.id == recording_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+    seg_count = db.query(func.count(TranscriptSegment.id)).filter(TranscriptSegment.recording_id == rec.id).scalar() or 0
+    det_count = (
+        db.query(func.count(Detection.id))
+        .filter(Detection.recording_id == rec.id, Detection.category_code != "ROUTINE")
+        .scalar()
+        or 0
+    )
+    return RecordingStatusOut(
+        id=rec.id,
+        reference_code=rec.reference_code,
+        processing_status=rec.processing_status,
+        processing_progress=int(rec.processing_progress or 0),
+        processing_stage=rec.processing_stage or rec.processing_status,
+        processing_note=rec.processing_note,
+        review_status=_compute_review_status(rec.id, db),
+        asr_engine_used=rec.asr_engine_used,
+        detected_languages=list(rec.detected_languages or []),
+        segment_count=seg_count,
+        detection_count=det_count,
+        analyzed_at=rec.analyzed_at,
+    )
 
 
 @api_router.get("/recordings/{recording_id}", response_model=RecordingDetailOut, tags=["Recordings"])
@@ -835,7 +1221,9 @@ def stream_recording_audio(
 async def reprocess_recording_asr(
     recording_id: str,
     request: Request,
+    background_tasks: BackgroundTasks,
     language: Optional[str] = Query(default=None),
+    async_process: bool = Query(default=False),
     current_user: User = Depends(require_permissions("recordings:upload")),
     db: Session = Depends(get_db),
 ):
@@ -852,6 +1240,23 @@ async def reprocess_recording_asr(
     if not storage.exists(rec.storage_key):
         raise HTTPException(status_code=404, detail="Audio file not found in protected storage vault.")
 
+    if async_process:
+        rec.processing_status = "QUEUED"
+        rec.processing_stage = "QUEUED"
+        rec.processing_progress = 5
+        rec.processing_note = "Queued for background re-transcription and contextual AI analysis."
+        record_audit_event(
+            db,
+            action="RECORDING_ASR_REPROCESS_QUEUED",
+            resource_type="RECORDING",
+            resource_id=rec.id,
+            actor=current_user,
+            details={"language": language or "auto", "async": True},
+            ip_address=request.client.host if request.client else None,
+        )
+        db.commit()
+        background_tasks.add_task(_process_recording_background, rec.id, language, True)
+        return get_recording_detail(rec.id, request, current_user, db)
     lang_arg = None if (not language or language in ("auto", "und")) else language.split("-")[0]
     with storage.temp_decrypted_path(rec.storage_key) as tmp_audio:
         asr_result = get_asr_adapter().transcribe_file(tmp_audio, language=lang_arg)
@@ -1205,7 +1610,19 @@ def list_alerts(
         like = f"%{search.strip()}%"
         q = q.filter(or_(Alert.alert_code.ilike(like), Alert.summary.ilike(like), Alert.excerpt.ilike(like)))
     names = _user_name_map(db)
-    return [_serialize_alert(a, names) for a in q.order_by(Alert.created_at.desc()).all()]
+    return [_serialize_alert(a, names, db) for a in q.order_by(Alert.created_at.desc()).all()]
+
+
+@api_router.get("/alerts/{alert_id}", response_model=AlertOut, tags=["Alerts"])
+def get_alert_detail(
+    alert_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found.")
+    return _serialize_alert(alert, _user_name_map(db), db)
 
 
 @api_router.patch("/alerts/{alert_id}", response_model=AlertOut, tags=["Alerts"])
@@ -1219,13 +1636,14 @@ async def update_alert(
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found.")
     history = list(alert.history or [])
+    names = _user_name_map(db)
     now = datetime.now(timezone.utc)
     if payload.status and payload.status != alert.status:
         old_status = alert.status
         alert.status = payload.status
         if payload.status == "ACKNOWLEDGED" and not alert.acknowledged_at:
             alert.acknowledged_at = now
-        if payload.status in ("RESOLVED", "FALSE_POSITIVE"):
+        if payload.status in ("RESOLVED", "FALSE_POSITIVE", "DISMISSED"):
             alert.resolved_at = now
             det = db.query(Detection).filter(Detection.id == alert.detection_id).first()
             if det:
@@ -1236,8 +1654,16 @@ async def update_alert(
             "action": f"STATUS_{payload.status}",
             "note": payload.officer_remarks or f"Changed status from {old_status} to {payload.status}.",
         })
-    if payload.assigned_to_id is not None:
+    if payload.assigned_to_id is not None and payload.assigned_to_id != (alert.assigned_to_id or ""):
+        old_assignee = names.get(alert.assigned_to_id, "Unassigned") if alert.assigned_to_id else "Unassigned"
         alert.assigned_to_id = payload.assigned_to_id or None
+        new_assignee = names.get(alert.assigned_to_id, "Unassigned") if alert.assigned_to_id else "Unassigned"
+        history.append({
+            "timestamp": now.isoformat(),
+            "actor": current_user.full_name,
+            "action": "ASSIGNED",
+            "note": f"Assigned review from {old_assignee} to {new_assignee}.",
+        })
     if payload.officer_remarks is not None:
         alert.officer_remarks = payload.officer_remarks
     alert.history = history
@@ -1247,11 +1673,11 @@ async def update_alert(
         resource_type="ALERT",
         resource_id=alert.id,
         actor=current_user,
-        details={"status": alert.status, "alert_code": alert.alert_code},
+        details={"status": alert.status, "alert_code": alert.alert_code, "assigned_to_id": alert.assigned_to_id},
     )
     db.commit()
     db.refresh(alert)
-    out = _serialize_alert(alert, _user_name_map(db))
+    out = _serialize_alert(alert, names, db)
     await alert_hub.broadcast("alert.updated", out.model_dump(mode="json"))
     return out
 

@@ -50,9 +50,9 @@ function speakerInitials(label: string): string {
 function speakerStyle(label: string): string {
   const m = label.match(/\d+/);
   const n = m ? Number(m[0]) : 1;
-  if (n % 3 === 2) return "bg-indigo-100 text-indigo-800 border-indigo-200";
-  if (n % 3 === 0) return "bg-emerald-100 text-emerald-800 border-emerald-200";
-  return "bg-slate-900 text-amber-300 border-slate-800";
+  if (n % 3 === 2) return "bg-[#F4F4F0] text-[#3C4047] border-[#D8D8CF]";
+  if (n % 3 === 0) return "bg-[#ECFDF3] text-[#067647] border-[#ABEFC6]";
+  return "bg-[#141619] text-[#F4F4F1] border-[#141619]";
 }
 
 function formatCategoryLabel(code: string): string {
@@ -62,10 +62,7 @@ function formatCategoryLabel(code: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/**
- * Pure visual highlighting of matched signal terms inside a transcript line.
- * Never alters stored transcript text.
- */
+/** Pure UI highlighting of matched signal words; never mutates stored transcript text. */
 function renderHighlightedText(text: string, signals: string[]): React.ReactNode {
   const cleaned = Array.from(
     new Set(
@@ -77,7 +74,6 @@ function renderHighlightedText(text: string, signals: string[]): React.ReactNode
   ).sort((a, b) => b.length - a.length);
 
   if (cleaned.length === 0 || !text) return text;
-
   const escaped = cleaned.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const regex = new RegExp(`(${escaped.join("|")})`, "gi");
   const parts = text.split(regex);
@@ -88,7 +84,7 @@ function renderHighlightedText(text: string, signals: string[]): React.ReactNode
     lowerSet.has(part.toLowerCase()) ? (
       <mark
         key={idx}
-        className="bg-rose-100 text-rose-900 border border-rose-200/80 px-1 py-0 rounded font-semibold not-italic"
+        className="bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA] px-1 py-0 rounded font-semibold not-italic"
       >
         {part}
       </mark>
@@ -102,17 +98,14 @@ export default function RecordingsPage() {
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [selected, setSelected] = useState<RecordingDetail | null>(null);
 
-  // Search & optional filters
   const [search, setSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
 
-  // Transcript view state
   const [transcriptFlaggedOnly, setTranscriptFlaggedOnly] = useState(false);
   const [expandedSegIds, setExpandedSegIds] = useState<Record<string, boolean>>({});
 
-  // Upload modal
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -124,7 +117,6 @@ export default function RecordingsPage() {
   const [runAsr, setRunAsr] = useState(true);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Detail actions
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [reprocessing, setReprocessing] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -134,7 +126,6 @@ export default function RecordingsPage() {
   const [segStart, setSegStart] = useState("0");
   const [segEnd, setSegEnd] = useState("6");
 
-  // Audio playback
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -363,24 +354,26 @@ export default function RecordingsPage() {
 
   return (
     <div className="space-y-5 animate-p360-enter">
-      {/* Executive Header */}
+      {/* Clean Editorial Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-[26px] font-bold tracking-tight text-slate-950">Recordings</h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11.5px] font-medium text-slate-600 shadow-sm tabular-nums">
-              <FileAudio className="w-3 h-3 text-slate-400" />
+            <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#141619]">
+              Recordings
+            </h1>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#E2E2DB] text-[11px] font-medium text-[#575B62] tabular-nums">
+              <FileAudio className="w-3 h-3 text-[#8A8F98]" />
               {recordings.length} total
               {flaggedRecordingsCount > 0 && (
                 <>
-                  <span className="text-slate-300">·</span>
-                  <span className="text-rose-600 font-semibold">{flaggedRecordingsCount} flagged</span>
+                  <span className="text-[#D4D4CC]">·</span>
+                  <span className="text-[#B42318] font-semibold">{flaggedRecordingsCount} flagged</span>
                 </>
               )}
             </span>
           </div>
-          <p className="text-[13.5px] text-slate-500 mt-1">
-            Review encrypted audio evidence, scan native-script transcripts, and jump straight to flagged moments.
+          <p className="text-[13px] text-[#575B62] mt-0.5">
+            Encrypted audio vault, native-script transcripts, and timestamped flag review.
           </p>
         </div>
 
@@ -389,15 +382,15 @@ export default function RecordingsPage() {
             setUploadError("");
             setUploadOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 p360-btn-primary text-white text-[13px] font-semibold rounded-lg shadow-sm hover:shadow transition-all shrink-0 cursor-pointer"
+          className="h-9 px-4 inline-flex items-center justify-center gap-2 bg-[#141619] hover:bg-[#252930] text-white text-[12.5px] font-semibold rounded-md transition shrink-0 cursor-pointer"
         >
-          <Upload className="w-4 h-4 text-[#E5B84B]" /> Upload Audio
+          <Upload className="w-3.5 h-3.5" /> Upload Audio
         </button>
       </div>
 
       {/* Upload Modal */}
       {uploadOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -411,19 +404,19 @@ export default function RecordingsPage() {
               if (f) handleUpload(f);
             }}
             className={`w-full max-w-lg bg-white border ${
-              isDragging ? "border-amber-400 ring-2 ring-amber-200" : "border-slate-200"
+              isDragging ? "border-[#141619] ring-2 ring-[#141619]/15" : "border-[#E2E2DB]"
             } rounded-xl shadow-2xl overflow-hidden animate-p360-enter`}
           >
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+            <div className="px-6 py-4 border-b border-[#ECECE7] flex items-center justify-between bg-[#FAFAF8]">
               <div>
-                <h2 className="text-[15px] font-semibold text-slate-950">Upload Audio Recording</h2>
-                <p className="text-[12px] text-slate-500 mt-0.5">
-                  Validated on server &amp; stored with AES-256-GCM encryption.
+                <h2 className="text-[14.5px] font-semibold text-[#141619]">Upload Audio Recording</h2>
+                <p className="text-[12px] text-[#7C8088] mt-0.5">
+                  Validated server-side &amp; encrypted with AES-256-GCM.
                 </p>
               </div>
               <button
                 onClick={() => setUploadOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition"
+                className="p-1.5 rounded-md text-[#7C8088] hover:text-[#141619] hover:bg-[#ECECE7] transition"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
@@ -433,29 +426,29 @@ export default function RecordingsPage() {
             <div className="p-6 space-y-4">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11.5px] font-medium text-slate-600 mb-1">Title (optional)</label>
+                  <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Title (optional)</label>
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Booth Call – Bay A"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[13px] focus:bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[13px] focus:bg-white focus:outline-none focus:border-[#141619]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] font-medium text-slate-600 mb-1">Facility Zone</label>
+                  <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Facility Zone</label>
                   <input
                     type="text"
                     value={zone}
                     onChange={(e) => setZone(e.target.value)}
                     placeholder="Visitor Wing A"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[13px] focus:bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[13px] focus:bg-white focus:outline-none focus:border-[#141619]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11.5px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">
                   Manual transcript override (optional)
                 </label>
                 <textarea
@@ -463,16 +456,16 @@ export default function RecordingsPage() {
                   onChange={(e) => setManualTranscript(e.target.value)}
                   rows={3}
                   placeholder="Optional transcript lines (one per segment) for instant screening."
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[13px] focus:bg-white focus:outline-none focus:border-slate-900"
+                  className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[13px] focus:bg-white focus:outline-none focus:border-[#141619]"
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 text-[12.5px] text-slate-600 cursor-pointer select-none">
+              <label className="flex items-center gap-2.5 text-[12.5px] text-[#575B62] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={runAsr}
                   onChange={(e) => setRunAsr(e.target.checked)}
-                  className="rounded border-slate-300"
+                  className="rounded border-[#C8C8C0]"
                 />
                 Run automatic speech-to-text (Sarvam AI · fallback local Whisper)
               </label>
@@ -489,17 +482,17 @@ export default function RecordingsPage() {
               />
 
               {uploading && (
-                <div className="space-y-1.5 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                <div className="space-y-1.5 bg-[#FAFAF8] border border-[#E2E2DB] rounded-lg p-3">
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-medium text-slate-700 flex items-center gap-2">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500" />
+                    <span className="font-medium text-[#3C4047] flex items-center gap-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#9A7424]" />
                       Uploading, encrypting &amp; transcribing…
                     </span>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums">{uploadProgress}%</span>
+                    <span className="font-mono font-semibold text-[#141619] tabular-nums">{uploadProgress}%</span>
                   </div>
-                  <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-[#ECECE7] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-slate-900 via-amber-500 to-amber-400 transition-all duration-200 rounded-full"
+                      className="h-full bg-[#141619] transition-all duration-200 rounded-full"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
@@ -507,8 +500,8 @@ export default function RecordingsPage() {
               )}
 
               {uploadError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-[12.5px] text-rose-800 rounded-lg flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" /> {uploadError}
+                <div className="p-3 bg-[#FEF3F2] border border-[#FECDCA] text-[12.5px] text-[#B42318] rounded-lg flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" /> {uploadError}
                 </div>
               )}
 
@@ -516,11 +509,11 @@ export default function RecordingsPage() {
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full py-5 border-2 border-dashed border-slate-300 hover:border-slate-900 hover:bg-slate-50 bg-slate-50/50 rounded-xl text-[13px] font-medium text-slate-700 transition-all disabled:opacity-50 flex flex-col items-center gap-1.5 cursor-pointer"
+                className="w-full py-5 border border-dashed border-[#C8C8C0] hover:border-[#141619] hover:bg-[#F6F6F3] bg-[#FAFAF8] rounded-lg text-[13px] font-medium text-[#3C4047] transition-all disabled:opacity-50 flex flex-col items-center gap-1.5 cursor-pointer"
               >
-                <Upload className="w-5 h-5 text-slate-500" />
+                <Upload className="w-5 h-5 text-[#7C8088]" />
                 <span>{uploading ? "Processing audio…" : "Choose or drop an audio file"}</span>
-                <span className="text-[11px] font-normal text-slate-400">
+                <span className="text-[11px] font-normal text-[#8A8F98]">
                   WAV · MP3 · M4A · FLAC · OGG · WebM (max 100 MB)
                 </span>
               </button>
@@ -529,25 +522,25 @@ export default function RecordingsPage() {
         </div>
       )}
 
-      {/* Main 2-column workspace */}
+      {/* Main 2-column Workspace */}
       <div className="grid lg:grid-cols-12 gap-5 items-start">
-        {/* Left column: Search + Quick filter + Recordings Queue */}
-        <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-4">
+        {/* Left Queue */}
+        <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-[72px]">
           <div className="p360-card p-3 space-y-2.5">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A8F98]" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search title, ID or spoken words…"
-                  className="w-full pl-8 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[13px] placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-900 transition"
+                  className="w-full pl-8 pr-7 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12.5px] placeholder:text-[#8A8F98] focus:bg-white focus:outline-none focus:border-[#141619] transition"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8F98] hover:text-[#141619]"
                     aria-label="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -557,10 +550,10 @@ export default function RecordingsPage() {
               <button
                 type="button"
                 onClick={() => setShowFilters((v) => !v)}
-                className={`p-2 border rounded-lg transition-colors cursor-pointer ${
+                className={`p-2 border rounded-md transition-colors cursor-pointer ${
                   showFilters || statusFilter
-                    ? "bg-slate-900 text-white border-slate-900"
-                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white hover:text-slate-900"
+                    ? "bg-[#141619] text-white border-[#141619]"
+                    : "bg-[#FAFAF8] text-[#575B62] border-[#E2E2DB] hover:bg-white hover:text-[#141619]"
                 }`}
                 title="Status filter"
               >
@@ -568,40 +561,35 @@ export default function RecordingsPage() {
               </button>
             </div>
 
-            {/* Quick All / Flagged segment pills */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 bg-[#F4F4F0] p-0.5 rounded-md border border-[#E6E6DE]">
               <button
                 type="button"
                 onClick={() => setFlaggedOnly(false)}
-                className={`flex-1 py-1.5 text-[12px] font-medium rounded-md transition cursor-pointer ${
-                  !flaggedOnly
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70"
+                className={`flex-1 py-1 text-[11.5px] font-medium rounded transition cursor-pointer ${
+                  !flaggedOnly ? "bg-white text-[#141619] shadow-sm" : "text-[#575B62] hover:text-[#141619]"
                 }`}
               >
-                All recordings
+                All
               </button>
               <button
                 type="button"
                 onClick={() => setFlaggedOnly(true)}
-                className={`flex-1 py-1.5 text-[12px] font-medium rounded-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                  flaggedOnly
-                    ? "bg-rose-600 text-white shadow-sm"
-                    : "bg-slate-100/80 text-slate-600 hover:bg-rose-50 hover:text-rose-700"
+                className={`flex-1 py-1 text-[11.5px] font-medium rounded transition inline-flex items-center justify-center gap-1 cursor-pointer ${
+                  flaggedOnly ? "bg-[#B42318] text-white shadow-sm" : "text-[#575B62] hover:text-[#B42318]"
                 }`}
               >
                 <ShieldAlert className="w-3 h-3" />
-                Flagged only
+                Flagged
               </button>
             </div>
 
             {showFilters && (
-              <div className="pt-2 border-t border-slate-100">
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Processing status</label>
+              <div className="pt-2 border-t border-[#ECECE7]">
+                <label className="block text-[11px] font-medium text-[#7C8088] mb-1">Processing status</label>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[12.5px] focus:bg-white focus:outline-none focus:border-slate-900"
+                  className="w-full px-2.5 py-1.5 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12px] focus:bg-white focus:outline-none focus:border-[#141619]"
                 >
                   <option value="">All Statuses</option>
                   <option value="COMPLETED">Completed</option>
@@ -611,14 +599,13 @@ export default function RecordingsPage() {
             )}
           </div>
 
-          {/* Scrollable Recordings List */}
           <div className="p360-card overflow-hidden">
-            <div className="divide-y divide-slate-100 max-h-[calc(100vh-290px)] min-h-[320px] overflow-y-auto">
+            <div className="divide-y divide-[#F1F1EC] max-h-[calc(100vh-280px)] min-h-[320px] overflow-y-auto">
               {recordings.length === 0 ? (
                 <div className="p-10 text-center space-y-2">
-                  <FileAudio className="w-7 h-7 text-slate-300 mx-auto" />
-                  <p className="text-[13px] font-medium text-slate-600">No recordings match</p>
-                  <p className="text-[12px] text-slate-400">Try clearing search or switching to All recordings.</p>
+                  <FileAudio className="w-6 h-6 text-[#B8B8B0] mx-auto" />
+                  <p className="text-[13px] font-medium text-[#575B62]">No recordings match</p>
+                  <p className="text-[11.5px] text-[#8A8F98]">Try clearing search or filters.</p>
                 </div>
               ) : (
                 recordings.map((rec) => {
@@ -629,51 +616,49 @@ export default function RecordingsPage() {
                     <button
                       key={rec.id}
                       onClick={() => loadDetail(rec.id)}
-                      className={`relative w-full text-left px-4 py-3.5 transition-all cursor-pointer ${
-                        active
-                          ? "bg-gradient-to-r from-slate-900/[0.06] via-slate-50 to-white"
-                          : "hover:bg-slate-50/90"
+                      className={`relative w-full text-left px-4 py-3 transition-colors cursor-pointer ${
+                        active ? "bg-[#F6F6F2]" : "hover:bg-[#FAFAF8]"
                       }`}
                     >
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-gradient-to-b from-slate-900 to-[#D4A843]"
+                          className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#141619]"
                         />
                       )}
 
                       <div className="flex items-start justify-between gap-2.5">
                         <span
                           className={`text-[13px] leading-snug line-clamp-1 ${
-                            active ? "font-semibold text-slate-950" : "font-medium text-slate-800"
+                            active ? "font-semibold text-[#141619]" : "font-medium text-[#2A2D32]"
                           }`}
                         >
                           {rec.title}
                         </span>
                         {hasFlags ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-[10.5px] font-semibold text-rose-700 shrink-0 tabular-nums">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#FEF3F2] border border-[#FECDCA] text-[10px] font-semibold text-[#B42318] shrink-0 tabular-nums">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#B42318]" />
                             {rec.detection_count}
                           </span>
                         ) : (
-                          <span className="text-[10.5px] font-medium text-slate-400 shrink-0">Clean</span>
+                          <span className="text-[10.5px] text-[#8A8F98] shrink-0">Clean</span>
                         )}
                       </div>
 
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#7C8088]">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono text-slate-400 truncate">{rec.reference_code}</span>
+                          <span className="font-mono text-[#8A8F98] truncate">{rec.reference_code}</span>
                           {primaryLang && (
-                            <span className="px-1.5 py-[1px] rounded bg-slate-100 text-slate-600 font-semibold uppercase text-[10px] shrink-0">
+                            <span className="px-1.5 py-[1px] rounded bg-[#F1F1EC] text-[#575B62] font-semibold uppercase text-[9.5px] shrink-0">
                               {primaryLang}
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0 tabular-nums">
                           {rec.created_at && (
-                            <span className="text-slate-400">{formatShortDate(rec.created_at)}</span>
+                            <span className="text-[#8A8F98]">{formatShortDate(rec.created_at)}</span>
                           )}
-                          <span className="font-mono font-medium text-slate-600 bg-slate-100/90 px-1.5 py-[1px] rounded">
+                          <span className="font-mono font-medium text-[#3C4047]">
                             {formatDuration(rec.duration_seconds)}
                           </span>
                         </div>
@@ -686,91 +671,79 @@ export default function RecordingsPage() {
           </div>
         </div>
 
-        {/* Right column: Studio Inspector + Clean Transcript */}
+        {/* Right Inspector */}
         <div className="lg:col-span-8 space-y-5">
           {!selected ? (
-            <div className="p360-card p-16 text-center space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto">
-                <Volume2 className="w-6 h-6 text-slate-400" />
-              </div>
-              <p className="text-[14px] font-medium text-slate-700">Select a recording to inspect</p>
-              <p className="text-[12.5px] text-slate-400">
-                Choose an item from the queue to play audio, verify integrity, and review flagged moments.
+            <div className="p360-card p-16 text-center space-y-2.5">
+              <Volume2 className="w-6 h-6 text-[#B8B8B0] mx-auto" />
+              <p className="text-[13.5px] font-medium text-[#3C4047]">Select a recording to inspect</p>
+              <p className="text-[12px] text-[#8A8F98]">
+                Play audio, verify SHA-256 integrity, and review flagged moments.
               </p>
             </div>
           ) : (
             <>
-              {/* Inspector Header + Studio Waveform Card */}
               <div className="p360-card p-5 sm:p-6 space-y-5">
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                   <div className="min-w-0 space-y-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                      <span className="font-mono text-[11px] font-medium text-[#575B62] bg-[#F4F4F0] px-2 py-0.5 rounded">
                         {selected.reference_code}
                       </span>
                       <StatusBadge status={selected.processing_status} />
                       <span
-                        title="Stored encrypted at rest using AES-256-GCM envelope encryption."
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+                        title="AES-256-GCM envelope encrypted at rest."
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[#ECFDF3] text-[#067647] border border-[#ABEFC6]"
                       >
-                        <Lock className="w-2.5 h-2.5" /> Vault Encrypted
+                        <Lock className="w-2.5 h-2.5" /> Encrypted
                       </span>
                       {selected.asr_engine_used && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600">
-                          <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[#F4F4F0] text-[#575B62]">
+                          <Sparkles className="w-2.5 h-2.5 text-[#9A7424]" />
                           {selected.asr_engine_used}
                         </span>
                       )}
                     </div>
 
-                    <h2 className="text-[20px] font-bold tracking-tight text-slate-950 truncate">
+                    <h2 className="text-[19px] font-bold tracking-[-0.025em] text-[#141619] truncate">
                       {selected.title}
                     </h2>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#7C8088]">
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                        <MapPin className="w-3.5 h-3.5" />
                         {selected.facility_zone}
                       </span>
                       <span className="inline-flex items-center gap-1.5 tabular-nums">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <Clock className="w-3.5 h-3.5" />
                         {formatDuration(selected.duration_seconds > 0 ? selected.duration_seconds : mediaDuration)}
                       </span>
                       {selected.file_size_bytes > 0 && (
                         <span className="inline-flex items-center gap-1.5 tabular-nums">
-                          <HardDrive className="w-3.5 h-3.5 text-slate-400" />
+                          <HardDrive className="w-3.5 h-3.5" />
                           {formatBytes(selected.file_size_bytes)}
                         </span>
                       )}
                       <span
                         className={`inline-flex items-center gap-1.5 font-medium ${
-                          flaggedDetections.length > 0 ? "text-rose-600" : "text-emerald-700"
+                          flaggedDetections.length > 0 ? "text-[#B42318]" : "text-[#067647]"
                         }`}
                       >
-                        {flaggedDetections.length > 0 ? (
-                          <>
-                            <ShieldAlert className="w-3.5 h-3.5" />
-                            {flaggedDetections.length} flag{flaggedDetections.length !== 1 ? "s" : ""}
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            No flags
-                          </>
-                        )}
+                        {flaggedDetections.length > 0
+                          ? `${flaggedDetections.length} flag${flaggedDetections.length !== 1 ? "s" : ""}`
+                          : "No flags"}
                       </span>
                     </div>
                   </div>
 
-                  {/* Clean grouped action toolbar */}
                   <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                     {selected.has_audio_file && (
-                      <div className="inline-flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5">
+                      <div className="inline-flex items-center bg-[#FAFAF8] border border-[#E2E2DB] rounded-md p-0.5">
                         <select
                           value={asrLang}
                           onChange={(e) => setAsrLang(e.target.value)}
-                          className="pl-2 pr-1 py-1 text-[12px] font-medium bg-transparent text-slate-700 focus:outline-none cursor-pointer"
-                          title="Language hint for re-running Speech-to-Text"
+                          className="pl-2 pr-1 py-1 text-[11.5px] font-medium bg-transparent text-[#3C4047] focus:outline-none cursor-pointer"
+                          title="Language hint for re-transcription"
                         >
                           <option value="auto">Auto</option>
                           <option value="kn">KN</option>
@@ -782,9 +755,9 @@ export default function RecordingsPage() {
                           onClick={handleReprocess}
                           disabled={reprocessing}
                           title="Re-run Speech-to-Text"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white rounded-md transition disabled:opacity-40 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-medium text-[#3C4047] hover:text-[#141619] hover:bg-white rounded transition disabled:opacity-40 cursor-pointer"
                         >
-                          <RefreshCw className={`w-3.5 h-3.5 ${reprocessing ? "animate-spin text-amber-500" : ""}`} />
+                          <RefreshCw className={`w-3.5 h-3.5 ${reprocessing ? "animate-spin text-[#9A7424]" : ""}`} />
                           <span className="hidden xl:inline">{reprocessing ? "Running…" : "Re-transcribe"}</span>
                         </button>
                       </div>
@@ -794,7 +767,7 @@ export default function RecordingsPage() {
                       onClick={handleVerify}
                       disabled={verifying}
                       title="Verify SHA-256 Evidence Integrity"
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-50 border border-emerald-200/80 hover:bg-emerald-100 rounded-lg text-[12px] font-medium text-emerald-800 transition disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#ECFDF3] border border-[#ABEFC6] hover:bg-[#D1FADF] rounded-md text-[11.5px] font-medium text-[#067647] transition disabled:opacity-50 cursor-pointer"
                     >
                       <ShieldCheck className={`w-3.5 h-3.5 ${verifying ? "animate-pulse" : ""}`} />
                       <span className="hidden xl:inline">Verify</span>
@@ -803,7 +776,7 @@ export default function RecordingsPage() {
                     <button
                       onClick={handleDelete}
                       title="Delete recording"
-                      className="p-2 bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-300 rounded-lg text-slate-500 hover:text-rose-700 transition cursor-pointer"
+                      className="p-2 bg-white border border-[#E2E2DB] hover:bg-[#FEF3F2] hover:border-[#FECDCA] rounded-md text-[#7C8088] hover:text-[#B42318] transition cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -812,32 +785,28 @@ export default function RecordingsPage() {
 
                 {notice && (
                   <div
-                    className={`px-3.5 py-2.5 rounded-lg border text-[12.5px] flex items-center justify-between gap-2 animate-p360-enter ${
+                    className={`px-3.5 py-2.5 rounded-lg border text-[12px] flex items-center justify-between gap-2 animate-p360-enter ${
                       notice.kind === "ok"
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                        : "bg-rose-50 border-rose-200 text-rose-800"
+                        ? "bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]"
+                        : "bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       {notice.kind === "ok" ? (
-                        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       ) : (
-                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       )}
                       <span className="truncate">{notice.text}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setNotice(null)}
-                      className="opacity-60 hover:opacity-100 shrink-0"
-                    >
+                    <button type="button" onClick={() => setNotice(null)} className="opacity-60 hover:opacity-100">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
 
-                {/* Dark Studio Waveform Player */}
-                <div className="p360-hero-gradient rounded-xl p-4 sm:p-5 text-white shadow-md">
+                {/* Minimal Matte Charcoal Waveform Player */}
+                <div className="bg-[#16181C] rounded-lg p-4 sm:p-5 text-white">
                   {selected.has_audio_file && (
                     <audio
                       ref={audioRef}
@@ -866,7 +835,6 @@ export default function RecordingsPage() {
                   )}
 
                   <div className="flex items-center gap-3.5 sm:gap-4">
-                    {/* Play/Pause Button (clean circular brass gradient, no clashing blue box) */}
                     <button
                       type="button"
                       disabled={!selected.has_audio_file}
@@ -883,14 +851,17 @@ export default function RecordingsPage() {
                         }
                       }}
                       aria-label={playing ? "Pause audio" : "Play audio"}
-                      className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F3CF7A] to-[#C8942E] text-slate-950 hover:brightness-110 active:scale-95 flex items-center justify-center shrink-0 disabled:opacity-35 shadow-lg shadow-black/30 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                      className="w-10 h-10 rounded-full bg-white text-[#141619] hover:bg-[#F1F1EC] active:scale-95 flex items-center justify-center shrink-0 disabled:opacity-35 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                     >
-                      {playing ? <Pause className="w-4 h-4 fill-slate-950" /> : <Play className="w-4 h-4 fill-slate-950 ml-0.5" />}
+                      {playing ? (
+                        <Pause className="w-4 h-4 fill-[#141619]" />
+                      ) : (
+                        <Play className="w-4 h-4 fill-[#141619] ml-0.5" />
+                      )}
                     </button>
 
-                    {/* Interactive Waveform with playhead & hover timestamp */}
                     <div
-                      className="relative flex-1 h-12 flex items-center gap-[3px] select-none"
+                      className="relative flex-1 h-11 flex items-center gap-[3px] select-none"
                       onMouseLeave={() => setHoverSec(null)}
                     >
                       {(selected.waveform_peaks?.length ? selected.waveform_peaks : Array(48).fill(0.24)).map(
@@ -910,10 +881,10 @@ export default function RecordingsPage() {
                               className={`flex-1 rounded-full transition-colors duration-100 cursor-pointer focus:outline-none ${
                                 isFlaggedBar
                                   ? played
-                                    ? "bg-rose-400"
-                                    : "bg-rose-500/75 hover:bg-rose-400"
+                                    ? "bg-[#F04438]"
+                                    : "bg-[#D92D20]/70 hover:bg-[#F04438]"
                                   : played
-                                  ? "bg-[#E5B84B]"
+                                  ? "bg-white"
                                   : "bg-white/25 hover:bg-white/45"
                               }`}
                               aria-label={`Seek to ${formatDuration(barTime)}`}
@@ -922,31 +893,28 @@ export default function RecordingsPage() {
                         }
                       )}
 
-                      {/* Crisp playhead cursor */}
                       <span
                         aria-hidden="true"
                         style={{ left: `${progressPct}%` }}
-                        className="pointer-events-none absolute top-0 bottom-0 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_8px_rgba(255,255,255,0.85)] rounded-full transition-[left] duration-75"
+                        className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] -translate-x-1/2 bg-[#D4A843] rounded-full"
                       />
 
-                      {/* Hover timestamp tooltip */}
                       {hoverSec !== null && (
                         <div
                           style={{ left: `${Math.max(4, Math.min(96, (hoverSec / effectiveDuration) * 100))}%` }}
-                          className="pointer-events-none absolute -top-7 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/95 border border-white/15 text-[10px] font-mono text-amber-200 shadow"
+                          className="pointer-events-none absolute -top-7 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/90 text-[10px] font-mono text-white"
                         >
                           {formatDuration(hoverSec)}
                         </div>
                       )}
                     </div>
 
-                    {/* Timecode + Speed toggle */}
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <span className="font-mono text-[12px] text-white/90 tabular-nums">
                         {formatDuration(currentTime)}
                         <span className="text-white/40"> / {formatDuration(effectiveDuration)}</span>
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-0.5">
                         {SPEED_OPTIONS.map((sp) => (
                           <button
                             key={sp}
@@ -954,8 +922,8 @@ export default function RecordingsPage() {
                             onClick={() => setPlaybackRate(sp)}
                             className={`px-1.5 py-[1px] rounded text-[10px] font-mono transition cursor-pointer ${
                               playbackRate === sp
-                                ? "bg-white/20 text-[#F3CF7A] font-semibold"
-                                : "text-white/45 hover:text-white/80"
+                                ? "bg-white/20 text-white font-semibold"
+                                : "text-white/40 hover:text-white/80"
                             }`}
                           >
                             {sp}×
@@ -965,54 +933,46 @@ export default function RecordingsPage() {
                     </div>
                   </div>
 
-                  {/* Flagged Moments Jump Strip */}
                   {flaggedDetections.length > 0 && (
-                    <div className="mt-4 pt-3.5 border-t border-white/10 flex items-center justify-between gap-3 flex-wrap">
+                    <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-3 flex-wrap">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10.5px] uppercase tracking-wider font-semibold text-white/50 mr-1">
-                          Jump to flag
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-white/45 mr-1">
+                          Flags
                         </span>
                         {flaggedDetections.map((d) => {
                           const isActive =
-                            currentTime >= d.start_time_sec && currentTime <= Math.max(d.end_time_sec, d.start_time_sec + 0.5);
+                            currentTime >= d.start_time_sec &&
+                            currentTime <= Math.max(d.end_time_sec, d.start_time_sec + 0.5);
                           return (
                             <button
                               key={d.id}
                               type="button"
                               onClick={() => seekTo(d.start_time_sec, d.end_time_sec)}
-                              className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border transition cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border transition cursor-pointer ${
                                 isActive
-                                  ? "bg-rose-500 border-rose-400 text-white shadow-sm"
-                                  : "bg-rose-500/15 border-rose-400/35 text-rose-100 hover:bg-rose-500/30"
+                                  ? "bg-[#D92D20] border-[#F04438] text-white"
+                                  : "bg-white/[0.06] border-white/15 text-white/85 hover:bg-[#D92D20]/30 hover:border-[#F04438]/50"
                               }`}
                             >
                               <Play className="w-2.5 h-2.5 fill-current" />
                               <span className="font-mono">{formatDuration(d.start_time_sec)}</span>
-                              <span className="opacity-60">·</span>
+                              <span className="opacity-50">·</span>
                               <span>{formatCategoryLabel(d.category_code)}</span>
                             </button>
                           );
                         })}
-                      </div>
-                      <div className="hidden sm:flex items-center gap-3 text-[10.5px] text-white/45">
-                        <span className="inline-flex items-center gap-1">
-                          <span className="w-2 h-2 rounded-full bg-rose-500/85" /> Flagged
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <span className="w-2 h-2 rounded-full bg-[#E5B84B]" /> Played
-                        </span>
                       </div>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Clean, Scannable Transcript Card */}
+              {/* Clean Transcript Card */}
               <div className="p360-card overflow-hidden">
-                <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+                <div className="px-5 sm:px-6 py-3.5 border-b border-[#ECECE7] flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-2.5">
-                    <h3 className="text-[14.5px] font-semibold text-slate-950">Transcript</h3>
-                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-medium text-slate-600 tabular-nums">
+                    <h3 className="text-[14px] font-semibold text-[#141619]">Transcript</h3>
+                    <span className="px-2 py-0.5 rounded-full bg-[#F4F4F0] text-[11px] font-medium text-[#575B62] tabular-nums">
                       {visibleSegments.length} line{visibleSegments.length !== 1 ? "s" : ""}
                     </span>
                   </div>
@@ -1022,70 +982,66 @@ export default function RecordingsPage() {
                       <button
                         type="button"
                         onClick={() => setTranscriptFlaggedOnly((v) => !v)}
-                        className={`px-2.5 py-1 rounded-md text-[12px] font-medium border transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-md text-[11.5px] font-medium border transition cursor-pointer ${
                           transcriptFlaggedOnly
-                            ? "bg-rose-50 border-rose-200 text-rose-700"
-                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                            ? "bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]"
+                            : "bg-white border-[#E2E2DB] text-[#575B62] hover:bg-[#FAFAF8]"
                         }`}
                       >
-                        {transcriptFlaggedOnly ? "Showing flagged only" : "Flagged only"}
+                        {transcriptFlaggedOnly ? "Flagged only" : "Filter flagged"}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => setShowAddSeg((v) => !v)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-medium text-slate-700 transition cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E2E2DB] bg-white hover:bg-[#FAFAF8] text-[11.5px] font-medium text-[#3C4047] transition cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add line
                     </button>
                   </div>
                 </div>
 
-                {/* Single calm AI guardrail strip (replaces repetitive 3-line boilerplate on every card!) */}
                 {flaggedDetections.length > 0 && (
-                  <div className="px-5 sm:px-6 py-2 bg-amber-50/70 border-b border-amber-100 flex items-center gap-2 text-[11.5px] text-amber-900">
-                    <Info className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                  <div className="px-5 sm:px-6 py-2 bg-[#FAFAF6] border-b border-[#ECECE7] flex items-center gap-2 text-[11.5px] text-[#575B62]">
+                    <Info className="w-3.5 h-3.5 shrink-0 text-[#9A7424]" />
                     <span>
-                      Flags are preliminary rule-based indicators (not calibrated probabilities). Human officer verification is required. Click <strong>Details</strong> on any flagged line for full context.
+                      Rule-based preliminary indicators only (not calibrated probabilities). Human review required — expand <strong>Details</strong> for context.
                     </span>
                   </div>
                 )}
 
                 {showAddSeg && (
-                  <form
-                    onSubmit={handleAddSegment}
-                    className="p-5 bg-slate-50 border-b border-slate-200 space-y-3"
-                  >
+                  <form onSubmit={handleAddSegment} className="p-5 bg-[#FAFAF8] border-b border-[#E2E2DB] space-y-3">
                     <textarea
                       required
                       rows={2}
                       value={segText}
                       onChange={(e) => setSegText(e.target.value)}
                       placeholder="Paste or type spoken line (English, ಕನ್ನಡ, हिन्दी, or code-mixed)…"
-                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:border-slate-900"
+                      className="w-full px-3 py-2 bg-white border border-[#E2E2DB] rounded-md text-[13px] focus:outline-none focus:border-[#141619]"
                     />
                     <div className="flex items-center gap-2 flex-wrap">
-                      <label className="text-[11.5px] text-slate-500">Start (s)</label>
+                      <label className="text-[11.5px] text-[#7C8088]">Start (s)</label>
                       <input
                         type="number"
                         step="0.5"
                         min="0"
                         value={segStart}
                         onChange={(e) => setSegStart(e.target.value)}
-                        className="w-20 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[12px] tabular-nums"
+                        className="w-20 px-2.5 py-1.5 bg-white border border-[#E2E2DB] rounded-md text-[12px] tabular-nums"
                       />
-                      <label className="text-[11.5px] text-slate-500 ml-1">End (s)</label>
+                      <label className="text-[11.5px] text-[#7C8088] ml-1">End (s)</label>
                       <input
                         type="number"
                         step="0.5"
                         min="0"
                         value={segEnd}
                         onChange={(e) => setSegEnd(e.target.value)}
-                        className="w-20 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[12px] tabular-nums"
+                        className="w-20 px-2.5 py-1.5 bg-white border border-[#E2E2DB] rounded-md text-[12px] tabular-nums"
                       />
                       <button
                         type="submit"
-                        className="ml-auto px-4 py-1.5 p360-btn-primary text-white text-[12px] font-semibold rounded-lg cursor-pointer"
+                        className="ml-auto px-4 py-1.5 bg-[#141619] hover:bg-[#252930] text-white text-[12px] font-semibold rounded-md cursor-pointer"
                       >
                         Analyse Line
                       </button>
@@ -1093,9 +1049,9 @@ export default function RecordingsPage() {
                   </form>
                 )}
 
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[#F1F1EC]">
                   {visibleSegments.length === 0 ? (
-                    <div className="p-10 text-sm text-slate-400 text-center">
+                    <div className="p-10 text-sm text-[#8A8F98] text-center">
                       {selected.segments.length === 0 ? (
                         <>
                           No transcript yet. Use <strong>Re-transcribe</strong> or <strong>+ Add line</strong>.
@@ -1118,45 +1074,41 @@ export default function RecordingsPage() {
                       return (
                         <div
                           key={seg.id}
-                          className={`group relative px-5 sm:px-6 py-4 transition-colors ${
+                          className={`relative px-5 sm:px-6 py-4 transition-colors ${
                             isPlayingNow
-                              ? "bg-amber-50/80"
+                              ? "bg-[#FFFAEB]/75"
                               : isFlagged
-                              ? "bg-rose-50/35 hover:bg-rose-50/60"
-                              : "hover:bg-slate-50/70"
+                              ? "bg-[#FEF3F2]/30 hover:bg-[#FEF3F2]/55"
+                              : "hover:bg-[#FAFAF8]"
                           }`}
                         >
-                          {/* Subtle left status rail */}
                           {(isPlayingNow || isFlagged) && (
                             <span
                               aria-hidden="true"
-                              className={`absolute left-0 top-0 bottom-0 w-[3px] ${
-                                isPlayingNow ? "bg-amber-500" : "bg-rose-500"
+                              className={`absolute left-0 top-0 bottom-0 w-[2.5px] ${
+                                isPlayingNow ? "bg-[#B54708]" : "bg-[#B42318]"
                               }`}
                             />
                           )}
 
                           <div className="flex items-start gap-3.5">
-                            {/* Timestamp Play Gutter */}
                             <button
                               type="button"
                               onClick={() => seekTo(seg.start_time_sec, seg.end_time_sec)}
                               title={`Play from ${formatDuration(seg.start_time_sec)}`}
-                              className={`mt-0.5 inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-[11.5px] font-medium shrink-0 tabular-nums transition cursor-pointer ${
+                              className={`mt-0.5 inline-flex items-center gap-1 px-2 py-1 rounded font-mono text-[11px] font-medium shrink-0 tabular-nums transition cursor-pointer ${
                                 isPlayingNow
-                                  ? "bg-slate-900 text-[#F3CF7A]"
+                                  ? "bg-[#141619] text-white"
                                   : isFlagged
-                                  ? "bg-rose-100/90 text-rose-800 hover:bg-rose-600 hover:text-white"
-                                  : "bg-slate-100 text-slate-600 hover:bg-slate-900 hover:text-white"
+                                  ? "bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA] hover:bg-[#B42318] hover:text-white"
+                                  : "bg-[#F4F4F0] text-[#575B62] hover:bg-[#141619] hover:text-white"
                               }`}
                             >
                               <Play className="w-2.5 h-2.5 fill-current" />
                               {formatDuration(seg.start_time_sec)}
                             </button>
 
-                            {/* Main Content */}
                             <div className="flex-1 min-w-0">
-                              {/* Meta row */}
                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                 <div className="flex items-center gap-2 text-[12px]">
                                   <span
@@ -1166,24 +1118,15 @@ export default function RecordingsPage() {
                                   >
                                     {speakerInitials(seg.speaker_label)}
                                   </span>
-                                  <span
-                                    className="font-semibold text-slate-800"
-                                    title={
-                                      seg.speaker_uncertainty
-                                        ? "Anonymous acoustic heuristic label — unverified, not proof of identity."
-                                        : undefined
-                                    }
-                                  >
-                                    {seg.speaker_label}
-                                  </span>
+                                  <span className="font-semibold text-[#141619]">{seg.speaker_label}</span>
                                   {seg.speaker_uncertainty && (
-                                    <span className="text-[10.5px] text-slate-400">unverified</span>
+                                    <span className="text-[10.5px] text-[#8A8F98]">unverified</span>
                                   )}
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10.5px] font-medium text-slate-500">
+                                  <span className="px-1.5 py-0.5 rounded bg-[#F4F4F0] text-[10.5px] font-medium text-[#575B62]">
                                     {seg.language_label}
                                   </span>
                                   {seg.text_mode === "ENGLISH_TRANSLATION" && (
-                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-amber-100 border border-amber-200 rounded text-amber-900">
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-[#FFFAEB] border border-[#FEDF89] rounded text-[#B54708]">
                                       EN Translation
                                     </span>
                                   )}
@@ -1197,29 +1140,24 @@ export default function RecordingsPage() {
                                 )}
                               </div>
 
-                              {/* Spoken Transcript — Front & Center */}
-                              <p className="mt-2 text-[15px] leading-relaxed font-medium text-slate-900 break-words">
+                              <p className="mt-2 text-[15px] leading-relaxed font-medium text-[#141619] break-words">
                                 {det
                                   ? renderHighlightedText(seg.text, det.matched_signals || [])
                                   : seg.text}
                               </p>
 
-                              {/* Compact Flag Summary + Expandable Audit Details */}
                               {det && (
                                 <div className="mt-2.5">
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <div className="flex items-center gap-1.5 flex-wrap text-[11.5px]">
-                                      <span className="font-medium text-rose-800">
-                                        {det.category_name}
-                                      </span>
+                                      <span className="font-medium text-[#B42318]">{det.category_name}</span>
                                       {det.matched_signals?.length > 0 && (
                                         <>
-                                          <span className="text-slate-300">·</span>
-                                          <span className="text-slate-500">Signals:</span>
+                                          <span className="text-[#D4D4CC]">·</span>
                                           {det.matched_signals.map((sig, i) => (
                                             <span
                                               key={i}
-                                              className="px-1.5 py-0.5 rounded bg-white border border-rose-200 text-rose-700 font-mono text-[10.5px] font-medium"
+                                              className="px-1.5 py-0.5 rounded bg-white border border-[#FECDCA] text-[#B42318] font-mono text-[10.5px] font-medium"
                                             >
                                               {sig}
                                             </span>
@@ -1231,7 +1169,7 @@ export default function RecordingsPage() {
                                     <button
                                       type="button"
                                       onClick={() => toggleExpand(seg.id)}
-                                      className="inline-flex items-center gap-1 text-[11.5px] font-medium text-slate-500 hover:text-slate-900 transition cursor-pointer"
+                                      className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#7C8088] hover:text-[#141619] transition cursor-pointer"
                                     >
                                       {isExpanded ? (
                                         <>
@@ -1246,14 +1184,14 @@ export default function RecordingsPage() {
                                   </div>
 
                                   {isExpanded && (
-                                    <div className="mt-2.5 p-3 rounded-lg bg-white border border-slate-200/90 space-y-1.5 text-[12px] text-slate-600 animate-p360-enter">
+                                    <div className="mt-2.5 p-3 rounded-lg bg-white border border-[#E2E2DB] space-y-1.5 text-[12px] text-[#575B62] animate-p360-enter">
                                       <p className="leading-relaxed">{det.explanation}</p>
                                       {det.surrounding_context && (
-                                        <p className="text-[11.5px] text-slate-500 border-t border-slate-100 pt-1.5 italic">
+                                        <p className="text-[11.5px] text-[#7C8088] border-t border-[#F1F1EC] pt-1.5 italic">
                                           Context window: “{det.surrounding_context.slice(0, 220)}”
                                         </p>
                                       )}
-                                      <div className="flex items-center gap-3 pt-1 text-[10.5px] font-mono text-slate-400">
+                                      <div className="flex items-center gap-3 pt-1 text-[10.5px] font-mono text-[#8A8F98]">
                                         <span>Engine: {det.model_name}</span>
                                         <span>Status: {det.review_status}</span>
                                       </div>

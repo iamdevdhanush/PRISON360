@@ -27,6 +27,8 @@ services:
         generateValue: true
       - key: INTEGRATION_API_KEY
         generateValue: true
+      - key: EVIDENCE_ENCRYPTION_KEY
+        generateValue: true
       - key: ASR_PROVIDER
         value: sarvam
       - key: SARVAM_MODEL

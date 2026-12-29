@@ -18,7 +18,6 @@ import {
   Settings,
   Shield,
   ShieldAlert,
-  User,
   UserCheck,
   Users,
   X,
@@ -55,7 +54,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/live", label: "Live Monitoring", icon: Radio, group: "Operations", permission: "live:monitor" },
   { href: "/recordings", label: "Recorded Audio", icon: FileAudio, group: "Operations", permission: "recordings:view" },
   { href: "/visits", label: "Visits & Duty", icon: CalendarCheck, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN"] },
-  { href: "/constable", label: "My Visit Assignments", icon: UserCheck, group: "Operations", roles: ["CONSTABLE"] },
+  { href: "/constable", label: "My Assignments", icon: UserCheck, group: "Operations", roles: ["CONSTABLE"] },
 
   // Review
   { href: "/alerts", label: "AI Alerts", icon: Bell, group: "Review", permission: "alerts:view" },
@@ -67,6 +66,13 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/reports", label: "Reports", icon: BarChart3, group: "Administration", permission: "reports:view" },
   { href: "/admin", label: "Administration", icon: Settings, group: "Administration", permission: "*" },
 ];
+
+function userInitials(name?: string): string {
+  if (!name) return "U";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -163,7 +169,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [isPublicCall, loading, user, pathname, router]);
 
-  // Initial fetch + auto-reconnecting WebSocket (only polls as fallback when WS is down & tab visible)
   useEffect(() => {
     if (isPublicCall || !token || !user) return;
     loadNotifications();
@@ -218,7 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (ws) ws.close();
     };
-  }, [isPublicCall, token, user, loadNotifications]);
+  }, [isPublicCall, token, user, loadNotifications, triggerPopup]);
 
   if (pathname === "/login" || isPublicCall) {
     return <>{children}</>;
@@ -226,10 +231,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen bg-[#F6F6F4] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm text-[#0A0A0A] font-medium">
-          <Activity className="w-4 h-4 animate-pulse" />
-          Loading PRISON360…
+      <div className="min-h-screen bg-[#F6F6F3] flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-[13px] text-[#575B62] font-medium">
+          <Activity className="w-4 h-4 animate-pulse text-[#141619]" />
+          Loading workspace…
         </div>
       </div>
     );
@@ -242,6 +247,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return true;
   });
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const activeNav = NAV_ITEMS.find((item) =>
+    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+  );
 
   async function markRead(id: string) {
     try {
@@ -262,14 +271,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const sidebarContent = () => (
-    <div className="relative flex flex-col h-full p360-sidebar-gradient text-[#F1F5F9] border-r border-white/10 select-none overflow-hidden">
-      <nav className="relative z-10 flex-1 overflow-y-auto px-3 py-4 space-y-4" aria-label="Primary navigation">
+    <div className="flex flex-col h-full bg-[#ECECE7] border-r border-[#DEDED7] select-none">
+      {/* Unified Brand Header inside Sidebar (eliminates jarring L-frame seam) */}
+      <div className="h-14 px-4 flex items-center shrink-0 border-b border-[#DEDED7]/80">
+        <Link
+          href={roleCode === "CONSTABLE" ? "/constable" : "/"}
+          onClick={() => setMobileOpen(false)}
+          className="inline-flex items-center gap-2.5 group"
+        >
+          <span className="w-7 h-7 rounded-md bg-[#141619] text-[#E5E5DF] flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.18)]">
+            <Shield className="w-3.5 h-3.5 text-[#D4A843]" strokeWidth={2.2} />
+          </span>
+          <span className="font-display text-[15px] font-bold tracking-[-0.025em] leading-none text-[#141619]">
+            PRISON<span className="text-[#9A7424]">360</span>
+          </span>
+        </Link>
+      </div>
+
+      {/* Navigation Links */}
+      <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5" aria-label="Primary navigation">
         {GROUP_ORDER.map((group) => {
           const items = visibleItems.filter((i) => i.group === group);
           if (items.length === 0) return null;
           return (
-            <div key={group} className="space-y-1">
-              <div className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
+            <div key={group} className="space-y-0.5">
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#7C8088]">
                 {group}
               </div>
               {items.map((item) => {
@@ -283,13 +309,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-2 text-[13px] rounded-lg transition-colors ${
+                    className={`flex items-center gap-2.5 px-2.5 py-[7px] text-[13px] rounded-md transition-all ${
                       isActive
-                        ? "bg-gradient-to-r from-[#D4A843]/20 via-[#D4A843]/8 to-transparent text-white font-semibold border-l-2 border-[#D4A843]"
-                        : "text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white border-l-2 border-transparent"
+                        ? "bg-white text-[#141619] font-semibold shadow-[0_1px_2px_rgba(17,19,21,0.06)] border border-[#DFDFD8]"
+                        : "text-[#4D5158] hover:bg-[#E2E2DC]/75 hover:text-[#141619] border border-transparent font-medium"
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#E5B84B]" : "text-[#94A3B8]"}`} />
+                    <Icon
+                      className={`w-[15px] h-[15px] shrink-0 ${
+                        isActive ? "text-[#141619]" : "text-[#7C8088]"
+                      }`}
+                      strokeWidth={isActive ? 2.1 : 1.8}
+                    />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 );
@@ -299,185 +330,186 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Compact Footer */}
-      <div className="shrink-0 border-t border-white/10 px-4 py-3 text-center">
-        <div className="font-display text-[11.5px] font-semibold text-[#E2E8F0] tracking-tight">
+      {/* Clean Unclipped Footer */}
+      <div className="shrink-0 border-t border-[#DEDED7] px-4 py-3.5">
+        <div className="text-[11px] font-semibold text-[#3C4047] tracking-tight">
           Karnataka Prisons
         </div>
-        <div className="text-[10px] text-[#64748B] tracking-wide mt-0.5">
-          Security · Reform · Rehabilitation
+        <div className="text-[10.5px] text-[#7C8088] mt-0.5 leading-snug">
+          Decision support · Officer verified
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas-editorial text-ink">
-      {/* Top Executive Gradient Header */}
-      <header className="h-16 p360-header-gradient text-white border-b border-white/10 sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4">
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-[#D4A843]/70 via-blue-400/35 to-transparent pointer-events-none"
-        />
-        <div className="flex items-center gap-3.5 min-w-0 relative z-10">
+    <div className="min-h-screen flex bg-[#F6F6F3] text-[#141619]">
+      {/* Full-Height Unified Left Sidebar */}
+      <aside className="hidden lg:block w-[232px] shrink-0 sticky top-0 h-screen z-30">
+        {sidebarContent()}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="w-[244px] h-full shadow-2xl relative z-10">{sidebarContent()}</div>
+          <div className="flex-1 bg-black/35 backdrop-blur-[1px]" onClick={() => setMobileOpen(false)} />
           <button
-            onClick={() => setMobileOpen(true)}
-            className="lg:hidden p-1.5 text-[#CBD5E1] hover:text-white border border-white/15 rounded-lg"
-            aria-label="Open navigation"
+            onClick={() => setMobileOpen(false)}
+            className="fixed top-3 right-3 z-20 p-2 bg-white border border-[#E2E2DB] text-[#141619] rounded-md shadow-sm"
+            aria-label="Close navigation"
           >
-            <Menu className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
-
-          <Link href={roleCode === "CONSTABLE" ? "/constable" : "/"} className="min-w-0 flex items-center">
-            <div className="font-display text-[20px] font-extrabold tracking-tight leading-none">
-              <span className="text-white">PRISON</span>
-              <span className="bg-gradient-to-r from-[#F1D58B] to-[#D4A843] bg-clip-text text-transparent">360</span>
-            </div>
-          </Link>
-        </div>
-
-        {/* Right Header Controls */}
-        <div className="flex items-center gap-3 shrink-0 relative z-20">
-          {/* Notification Bell + Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setNotifOpen((o) => !o)}
-              className="relative p-2 text-[#E5E5E5] hover:text-white hover:bg-[#1A1A1A] rounded-full transition-colors"
-              title="Notifications"
-              aria-label="Notifications"
-            >
-              <Bell className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-4 h-4 px-1 text-[10px] font-bold bg-[#C63838] text-white rounded-full flex items-center justify-center leading-none tabular-nums">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white text-[#0A0A0A] border border-[#E0E0DA] rounded-lg shadow-xl z-50 overflow-hidden">
-                <div className="px-4 py-2.5 bg-[#0A0A0A] text-white flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold">Notifications ({unreadCount} unread)</span>
-                  <div className="flex items-center gap-2">
-                    {pushPerm === "default" && (
-                      <button
-                        type="button"
-                        onClick={enableBrowserPush}
-                        className="px-2 py-0.5 text-[10.5px] font-semibold bg-[#D4A843] text-[#000000] rounded"
-                      >
-                        Enable Push
-                      </button>
-                    )}
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={markAllRead}
-                        className="text-[11.5px] text-[#D4A843] hover:underline inline-flex items-center gap-1"
-                      >
-                        <CheckCheck className="w-3.5 h-3.5" /> Mark all read
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="max-h-80 overflow-y-auto divide-y divide-[#ECE9DC]">
-                  {notifications.length === 0 ? (
-                    <div className="p-5 text-center text-[12.5px] text-[#525252]">
-                      No notifications yet.
-                    </div>
-                  ) : (
-                    notifications.map((n) => (
-                      <div
-                        key={n.id}
-                        className={`p-3 text-[12.5px] ${n.is_read ? "bg-white" : "bg-[#F5F5F3]"}`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="font-semibold text-[#0A0A0A]">{n.title}</div>
-                          {!n.is_read && (
-                            <button
-                              type="button"
-                              onClick={() => markRead(n.id)}
-                              className="text-[11px] font-semibold text-[#0A0A0A] hover:underline shrink-0"
-                            >
-                              Mark read
-                            </button>
-                          )}
-                        </div>
-                        <p className="text-[#4C5D52] mt-1 leading-snug">{n.message}</p>
-                        <div className="text-[10.5px] text-[#737373] mt-1">
-                          {new Date(n.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2.5 pl-3 border-l border-[#262626]">
-            <div className="w-8 h-8 rounded-full bg-[#171717] border border-[#333333] flex items-center justify-center text-[#F0F0F0]">
-              <User className="w-4 h-4" />
-            </div>
-            <div className="hidden sm:block leading-tight">
-              <div className="text-[12.5px] font-semibold text-white">{user.full_name}</div>
-              <div className="text-[10.5px] text-[#B5B5B5]">{roleCode}</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                router.replace("/login");
-              }}
-              title="Sign out"
-              aria-label="Sign out"
-              className="p-1.5 text-[#D4D4D4] hover:text-white hover:bg-[#1A1A1A] rounded transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Live Toast Popup */}
-      {toast && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm bg-[#0A0A0A] text-white border border-[#D4A843] rounded-lg shadow-2xl p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2 text-[13px] font-bold text-[#D4A843]">
-              <Bell className="w-4 h-4 shrink-0" />
-              <span>{toast.title}</span>
-            </div>
-            <button type="button" onClick={() => setToast(null)} className="text-[#D4D4D4] hover:text-white">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <p className="text-[12.5px] text-[#F0F0F0] mt-1.5 leading-snug">{toast.message}</p>
         </div>
       )}
 
-      <div className="flex-1 flex min-w-0">
-        <aside className="hidden lg:block w-[248px] shrink-0 sticky top-16 h-[calc(100vh-4rem)] z-30">
-          {sidebarContent()}
-        </aside>
-
-        {mobileOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="w-[252px] h-full shadow-2xl relative z-10">{sidebarContent()}</div>
-            <div className="flex-1 bg-black/60" onClick={() => setMobileOpen(false)} />
+      {/* Right Workspace Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Minimal Frosted Top Utility Bar */}
+        <header className="h-14 sticky top-0 z-20 px-4 sm:px-7 bg-[#F6F6F3]/85 backdrop-blur-md border-b border-[#E4E4DD] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
-              onClick={() => setMobileOpen(false)}
-              className="fixed top-3 right-3 z-20 p-2 bg-[#050505] border border-[#2E2E2E] text-white rounded"
-              aria-label="Close navigation"
+              onClick={() => setMobileOpen(true)}
+              className="lg:hidden p-1.5 text-[#4D5158] hover:text-[#141619] bg-white border border-[#E2E2DB] rounded-md"
+              aria-label="Open navigation"
             >
-              <X className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
+            <div className="flex items-center gap-2 text-[12.5px] min-w-0">
+              <span className="text-[#7C8088] hidden sm:inline">{activeNav?.group || "Workspace"}</span>
+              <span className="text-[#C8C8C0] hidden sm:inline">/</span>
+              <span className="font-semibold text-[#141619] truncate">
+                {activeNav?.label || "PRISON360"}
+              </span>
+            </div>
           </div>
-        )}
 
-        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-7 py-5 max-w-[1480px] w-full mx-auto">
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Notification Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((o) => !o)}
+                className="relative p-2 text-[#575B62] hover:text-[#141619] hover:bg-white border border-transparent hover:border-[#E2E2DB] rounded-md transition-colors cursor-pointer"
+                title="Notifications"
+                aria-label="Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 text-[9.5px] font-bold bg-[#B42318] text-white rounded-full flex items-center justify-center leading-none tabular-nums">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white text-[#141619] border border-[#E2E2DB] rounded-xl shadow-[0_12px_32px_-8px_rgba(17,19,21,0.16)] z-50 overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-[#ECECE7] flex items-center justify-between gap-2 bg-[#FAFAF8]">
+                    <span className="text-[12.5px] font-semibold">Notifications ({unreadCount})</span>
+                    <div className="flex items-center gap-2">
+                      {pushPerm === "default" && (
+                        <button
+                          type="button"
+                          onClick={enableBrowserPush}
+                          className="px-2 py-0.5 text-[10.5px] font-semibold bg-[#141619] text-white rounded"
+                        >
+                          Enable Push
+                        </button>
+                      )}
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllRead}
+                          className="text-[11px] font-medium text-[#575B62] hover:text-[#141619] inline-flex items-center gap-1"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" /> Mark all
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-[#F0F0EC]">
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-[12.5px] text-[#7C8088]">
+                        You&apos;re all caught up.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`p-3.5 text-[12.5px] ${n.is_read ? "bg-white" : "bg-[#FAFAF6]"}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="font-semibold text-[#141619]">{n.title}</div>
+                            {!n.is_read && (
+                              <button
+                                type="button"
+                                onClick={() => markRead(n.id)}
+                                className="text-[11px] font-medium text-[#575B62] hover:text-[#141619] shrink-0"
+                              >
+                                Read
+                              </button>
+                            )}
+                          </div>
+                          <p className="text-[#575B62] mt-1 leading-snug">{n.message}</p>
+                          <div className="text-[10.5px] text-[#8A8F98] mt-1 tabular-nums">
+                            {new Date(n.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="h-5 w-px bg-[#DEDED7]" />
+
+            {/* Clean Profile Chip */}
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-full bg-[#141619] text-[#F4F4F1] text-[10.5px] font-semibold flex items-center justify-center shrink-0">
+                {userInitials(user.full_name)}
+              </div>
+              <div className="hidden sm:block leading-tight">
+                <div className="text-[12.5px] font-semibold text-[#141619]">{user.full_name}</div>
+                <div className="text-[10px] font-medium text-[#7C8088] tracking-wide">{roleCode}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  router.replace("/login");
+                }}
+                title="Sign out"
+                aria-label="Sign out"
+                className="p-1.5 text-[#7C8088] hover:text-[#B42318] hover:bg-[#FEF3F2] rounded-md transition-colors cursor-pointer ml-0.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 min-w-0 px-4 sm:px-7 py-6 max-w-[1440px] w-full mx-auto">
           {children}
         </main>
       </div>
+
+      {/* Live Notification Toast */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#141619] text-white border border-white/10 rounded-xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.4)] p-4 animate-p360-enter">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 text-[12.5px] font-semibold text-white">
+              <span className="w-2 h-2 rounded-full bg-[#D4A843]" />
+              <span>{toast.title}</span>
+            </div>
+            <button type="button" onClick={() => setToast(null)} className="text-white/50 hover:text-white">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="text-[12px] text-white/75 mt-1.5 leading-snug">{toast.message}</p>
+        </div>
+      )}
     </div>
   );
 }
