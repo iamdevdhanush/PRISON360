@@ -157,7 +157,10 @@ class RecordingOut(ORMBase):
     participant_label: str
     consent_status: str
     processing_status: str
+    processing_progress: int = 0
+    processing_stage: str = "UPLOADED"
     processing_note: str
+    review_status: str = "NONE"  # NONE | PENDING_REVIEW | IN_REVIEW | REVIEWED
     asr_engine_used: Optional[str] = None
     detected_languages: List[str] = Field(default_factory=list)
     waveform_peaks: List[float] = Field(default_factory=list)
@@ -169,6 +172,21 @@ class RecordingOut(ORMBase):
     has_audio_file: bool = False
     detection_count: int = 0
     segment_count: int = 0
+
+
+class RecordingStatusOut(BaseModel):
+    id: str
+    reference_code: str
+    processing_status: str
+    processing_progress: int
+    processing_stage: str
+    processing_note: str
+    review_status: str
+    asr_engine_used: Optional[str] = None
+    detected_languages: List[str] = Field(default_factory=list)
+    segment_count: int = 0
+    detection_count: int = 0
+    analyzed_at: Optional[datetime] = None
 
 
 class EvidenceNoteOut(ORMBase):
@@ -203,12 +221,15 @@ class AlertOut(ORMBase):
     detection_id: str
     recording_id: Optional[str] = None
     live_session_id: Optional[str] = None
+    conversation_id: Optional[str] = None
     category_code: str
     category_name: str
     priority: str
     status: str
     summary: str
     excerpt: str
+    ai_explanation: str = ""
+    surrounding_context: str = ""
     timestamp_sec: float
     assigned_to_id: Optional[str] = None
     assigned_to_name: Optional[str] = None

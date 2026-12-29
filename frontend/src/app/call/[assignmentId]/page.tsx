@@ -61,8 +61,17 @@ export default function MobileVisitCallPage() {
   const [language, setLanguage] = useState("auto");
   const [chunksSent, setChunksSent] = useState(0);
   const [asrNote, setAsrNote] = useState("");
+  const [asrFailed, setAsrFailed] = useState(false);
+  const [peerDisconnectedMsg, setPeerDisconnectedMsg] = useState("");
+  const [callSeconds, setCallSeconds] = useState(0);
   const [remoteNeedsTap, setRemoteNeedsTap] = useState(false);
   const [insecureHttp, setInsecureHttp] = useState(false);
+
+  useEffect(() => {
+    if (callState !== "connected") return;
+    const t = setInterval(() => setCallSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [callState]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -175,14 +184,20 @@ export default function MobileVisitCallPage() {
           const data = await res.json();
           setChunksSent((c) => c + 1);
           if (data.status === "COMPLETED") {
+            setAsrFailed(false);
             setAsrNote(`Analysed (${data.engine || "ASR"})`);
+          } else if (data.status === "FAILED" || data.status === "TRANSCRIPTION_PENDING") {
+            setAsrFailed(true);
+            setAsrNote(data.note || "Transcription unavailable");
           } else if (data.note) {
             setAsrNote(data.note);
           }
         } else {
+          setAsrFailed(true);
           setAsrNote(`Upload failed (${res.status})`);
         }
       } catch {
+        setAsrFailed(true);
         setAsrNote("Network hiccup while sending audio chunk");
       }
     },
@@ -347,11 +362,13 @@ export default function MobileVisitCallPage() {
           }
         } else if (data.type === "peer.joined") {
           setPeerConnected(true);
+          setPeerDisconnectedMsg("");
           if (roleParam === "prisoner") {
             await createAndSendOffer();
           }
         } else if (data.type === "peer.left") {
           setPeerConnected(false);
+          setPeerDisconnectedMsg("Other participant disconnected — waiting for them to rejoin…");
           setCallState("waiting");
         } else if (data.type === "webrtc.offer" && data.sdp) {
           await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
@@ -457,6 +474,12 @@ export default function MobileVisitCallPage() {
           <Phone className="w-10 h-10 text-[#E5B84B]" />
         </div>
 
+        {peerDisconnectedMsg && callState !== "ended" && (
+          <div className="p-3 rounded-lg bg-[#5A2D0C] border border-[#E5B84B]/60 text-[12px] text-[#FDE68A]">
+            {peerDisconnectedMsg}
+          </div>
+        )}
+
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-bold">
             {isPrisoner
@@ -473,7 +496,7 @@ export default function MobileVisitCallPage() {
             {callState === "idle" && "Ready to join call"}
             {callState === "connecting" && "Requesting microphone…"}
             {callState === "waiting" && (peerConnected ? "Connecting voice…" : "Waiting for other phone…")}
-            {callState === "connected" && "Live call connected"}
+            {callState === "connected" && `Live · ${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`}
             {callState === "ended" && "Call ended"}
           </div>
         </div>
@@ -493,7 +516,9 @@ export default function MobileVisitCallPage() {
           </select>
           <div className="flex items-center justify-between text-[11px] text-[#9BB2A2] pt-1">
             <span>Audio clips sent: {chunksSent}</span>
-            <span className="truncate max-w-[180px]">{asrNote || "Consented live demo"}</span>
+            <span className={`truncate max-w-[180px] ${asrFailed ? "text-[#FCA5A5] font-semibold" : ""}`}>
+              {asrNote || "Consented live demo"}
+            </span>
           </div>
         </div>
 
@@ -524,12 +549,13 @@ export default function MobileVisitCallPage() {
               <button
                 type="button"
                 onClick={toggleMute}
-                className={`p-4 rounded-full font-semibold ${
+                className={`py-3 px-5 rounded-full font-semibold text-[13px] inline-flex items-center gap-1.5 ${
                   muted ? "bg-[#E5B84B] text-[#0F2619]" : "bg-[#1E442E] text-white border border-[#3B6B4F]"
                 }`}
                 aria-label={muted ? "Unmute" : "Mute"}
               >
-                {muted ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
+                {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                <span>{muted ? "Unmute" : "Mute"}</span>
               </button>
               <button
                 type="button"

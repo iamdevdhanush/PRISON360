@@ -192,7 +192,9 @@ class Recording(Base):
     consent_status: Mapped[str] = mapped_column(String(40), default="AUTHORISED_RECORDING")
     processing_status: Mapped[str] = mapped_column(
         String(30), default="UPLOADED"
-    )  # UPLOADED | PROCESSING | COMPLETED | TRANSCRIPTION_PENDING | FAILED
+    )  # UPLOADED | QUEUED | PROCESSING | COMPLETED | TRANSCRIPTION_PENDING | FAILED
+    processing_progress: Mapped[int] = mapped_column(Integer, default=0)
+    processing_stage: Mapped[str] = mapped_column(String(40), default="UPLOADED")
     processing_note: Mapped[str] = mapped_column(Text, default="")
     asr_engine_used: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     detected_languages: Mapped[list] = mapped_column(JSON, default=list)

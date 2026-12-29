@@ -15,9 +15,11 @@ import {
   LogOut,
   Menu,
   Radio,
+  ScrollText,
   Settings,
   Shield,
   ShieldAlert,
+  Sparkles,
   User,
   UserCheck,
   Users,
@@ -52,21 +54,23 @@ const GROUP_ORDER: NavGroup[] = ["Operations", "Review", "Administration"];
 
 const NAV_ITEMS: NavItem[] = [
   // Operations
-  { href: "/", label: "Overview", icon: LayoutDashboard, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "RECORDS_OFFICER", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
-  { href: "/live", label: "Live Monitoring", icon: Radio, group: "Operations", permission: "live:monitor" },
-  { href: "/recordings", label: "Recorded Audio", icon: FileAudio, group: "Operations", permission: "recordings:view" },
+  { href: "/", label: "Dashboard", icon: LayoutDashboard, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "RECORDS_OFFICER", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
+  { href: "/recordings", label: "Recorded Audio Analysis", icon: FileAudio, group: "Operations", permission: "recordings:view" },
+  { href: "/live", label: "Live Call Monitoring", icon: Radio, group: "Operations", permission: "live:monitor" },
+  { href: "/intelligence", label: "Conversation Intelligence", icon: Sparkles, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
   { href: "/visits", label: "Visits & Duty", icon: CalendarCheck, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN"] },
   { href: "/constable", label: "My Visit Assignments", icon: UserCheck, group: "Operations", roles: ["CONSTABLE"] },
 
   // Review
-  { href: "/alerts", label: "AI Alerts", icon: Bell, group: "Review", permission: "alerts:view" },
+  { href: "/alerts", label: "Alerts", icon: Bell, group: "Review", permission: "alerts:view" },
   { href: "/incidents", label: "Case Management", icon: ShieldAlert, group: "Review", permission: "incidents:view" },
   { href: "/annotations", label: "Annotation Studio", icon: ClipboardCheck, group: "Review", roles: ["ANNOTATOR"] },
 
   // Administration
   { href: "/prisoners", label: "Prisoners", icon: Users, group: "Administration", permission: "prisoners:view" },
   { href: "/reports", label: "Reports", icon: BarChart3, group: "Administration", permission: "reports:view" },
-  { href: "/admin", label: "Administration", icon: Settings, group: "Administration", permission: "*" },
+  { href: "/audit-logs", label: "Audit Logs", icon: ScrollText, group: "Administration", permission: "audit:view" },
+  { href: "/admin", label: "Settings", icon: Settings, group: "Administration", permission: "*" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
