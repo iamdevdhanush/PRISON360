@@ -666,6 +666,17 @@ async def notifications_websocket(
         await websocket.close(code=1008)
         return
 
+    from app.core.database import SessionLocal
+
+    check_db = SessionLocal()
+    try:
+        u = check_db.query(User).filter(User.id == user_id).first()
+        if not u or not u.is_active:
+            await websocket.close(code=4403)
+            return
+    finally:
+        check_db.close()
+
     await visit_notification_hub.connect(user_id, websocket)
     try:
         while True:

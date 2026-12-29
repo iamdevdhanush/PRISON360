@@ -36,11 +36,17 @@ class Settings(BaseSettings):
         default=f"sqlite:///{(BACKEND_ROOT / 'data' / 'prison360.db').as_posix()}"
     )
 
-    # Storage
+    # Storage & Encryption at Rest (AES-256-GCM envelope; leave blank only for legacy dev plaintext mode)
     storage_backend: str = "local"
     local_storage_path: str = str(BACKEND_ROOT / "data" / "evidence_vault")
+    evidence_encryption_key: Optional[str] = None
+    evidence_encryption_legacy_keys: Optional[str] = None  # comma-separated previous keys for rotation
     max_upload_size_mb: int = 100
     retention_days_default: int = 365
+
+    # Login Rate Limiting
+    login_rate_limit_max_attempts: int = 5
+    login_rate_limit_window_seconds: int = 300
 
     # CORS
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
@@ -96,9 +102,24 @@ class Settings(BaseSettings):
         return path
 
 
+_INSECURE_SECRET_DEFAULT = "replace-with-strong-random-secret-key-before-deployment"
+_INSECURE_INTEGRATION_DEFAULT = "dev-integration-key-change-me"
+
+
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
+    if (settings.app_env or "").strip().lower() == "production":
+        if not settings.secret_key or settings.secret_key == _INSECURE_SECRET_DEFAULT or len(settings.secret_key) < 32:
+            raise RuntimeError(
+                "Refusing to start in production with missing/default/weak SECRET_KEY. "
+                "Set a strong random SECRET_KEY (>=32 chars) in the environment."
+            )
+        if not settings.integration_api_key or settings.integration_api_key == _INSECURE_INTEGRATION_DEFAULT:
+            raise RuntimeError(
+                "Refusing to start in production with default INTEGRATION_API_KEY. "
+                "Set a strong random INTEGRATION_API_KEY in the environment."
+            )
     if settings.is_sqlite:
         db_path_str = settings.database_url.replace("sqlite:///", "", 1)
         db_path = Path(db_path_str)

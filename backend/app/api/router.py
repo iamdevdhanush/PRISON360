@@ -23,8 +23,8 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from fastapi.responses import FileResponse, StreamingResponse
-from sqlalchemy import func, or_
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -87,7 +87,8 @@ from app.schemas.api import (
     UserUpdateRequest,
 )
 from app.services.asr_adapter import get_asr_adapter
-from app.services.audio_utils import inspect_audio_metadata
+from app.services.audio_utils import inspect_audio_metadata, validate_audio_bytes
+from app.services.search_utils import expand_search_terms
 from app.services.audit import record_audit_event
 from app.services.contextual_classifier import get_contextual_classifier
 from app.services.language_id import identify_segment_language
@@ -225,7 +226,7 @@ def health_check(db: Session = Depends(get_db)):
 
 
 @api_router.get("/intelligence/status", tags=["AI Intelligence"])
-def intelligence_status(current_user: User = Depends(get_current_user)):
+def intelligence_status(current_user: User = Depends(require_permissions("dashboard:view"))):
     from app.services.diarization_adapter import get_diarization_adapter
     from app.services.ml_offensive_adapter import get_offensive_ml_classifier
 
@@ -336,22 +337,88 @@ def initial_admin_setup(payload: UserCreateRequest, request: Request, db: Sessio
     )
 
 
+_login_failures: dict[str, list[float]] = {}
+_login_lock = threading.Lock()
+
+
+def _reset_login_rate_limits() -> None:
+    """Test helper to reset in-memory login throttle state."""
+    with _login_lock:
+        _login_failures.clear()
+
+
+def _check_login_rate_limit(client_ip: str, email: str, max_attempts: int, window_sec: int) -> int:
+    """Return Retry-After seconds if rate-limited, else 0."""
+    import time
+
+    now = time.time()
+    cutoff = now - window_sec
+    keys = (f"pair:{client_ip}:{email}", f"ip:{client_ip}")
+    with _login_lock:
+        retry_after = 0
+        for k in keys:
+            hits = [ts for ts in _login_failures.get(k, []) if ts >= cutoff]
+            _login_failures[k] = hits
+            limit = max_attempts if k.startswith("pair:") else max_attempts * 3
+            if len(hits) >= limit:
+                oldest = min(hits)
+                retry_after = max(retry_after, int(max(1, (oldest + window_sec) - now)))
+        return retry_after
+
+
+def _record_login_failure(client_ip: str, email: str) -> None:
+    import time
+
+    now = time.time()
+    with _login_lock:
+        for k in (f"pair:{client_ip}:{email}", f"ip:{client_ip}"):
+            _login_failures.setdefault(k, []).append(now)
+
+
+def _clear_login_failures(client_ip: str, email: str) -> None:
+    with _login_lock:
+        _login_failures.pop(f"pair:{client_ip}:{email}", None)
+
+
 @api_router.post("/auth/login", response_model=TokenResponse, tags=["Auth"])
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email.lower().strip()).first()
+    settings = get_settings()
+    client_ip = request.client.host if request.client else "unknown"
+    norm_email = payload.email.lower().strip()
+    retry_after = _check_login_rate_limit(
+        client_ip, norm_email, settings.login_rate_limit_max_attempts, settings.login_rate_limit_window_seconds
+    )
+    if retry_after > 0:
+        record_audit_event(
+            db,
+            action="LOGIN_RATE_LIMITED",
+            resource_type="AUTH",
+            details={"email": norm_email, "retry_after_sec": retry_after},
+            ip_address=client_ip,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed login attempts. Try again in {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    user = db.query(User).filter(User.email == norm_email).first()
     if not user or not verify_password(payload.password, user.password_hash):
+        _record_login_failure(client_ip, norm_email)
         record_audit_event(
             db,
             action="LOGIN_FAILED",
             resource_type="AUTH",
-            details={"email": payload.email},
-            ip_address=request.client.host if request.client else None,
+            details={"email": norm_email},
+            ip_address=client_ip,
         )
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated.")
 
+    _clear_login_failures(client_ip, norm_email)
     user.last_login_at = datetime.now(timezone.utc)
     record_audit_event(
         db,
@@ -359,12 +426,11 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         resource_type="AUTH",
         resource_id=user.id,
         actor=user,
-        ip_address=request.client.host if request.client else None,
+        ip_address=client_ip,
     )
     db.commit()
     db.refresh(user)
 
-    settings = get_settings()
     token = create_access_token(subject=user.id, role=user.role.code)
     return TokenResponse(
         access_token=token,
@@ -383,7 +449,7 @@ def get_me(current_user: User = Depends(get_current_user)):
 # ==============================================================================
 @api_router.get("/dashboard/overview", tags=["Dashboard"])
 def dashboard_overview(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("dashboard:view")),
     db: Session = Depends(get_db),
 ):
     total_recordings = db.query(func.count(Recording.id)).scalar() or 0
@@ -467,36 +533,38 @@ def list_recordings(
     search: Optional[str] = None,
     status_filter: Optional[str] = Query(default=None, alias="status"),
     flagged_only: bool = False,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
 ):
     q = db.query(Recording)
     if search and search.strip():
-        like = f"%{search.strip()}%"
+        terms = expand_search_terms(search.strip())
+        seg_conds = [TranscriptSegment.text.ilike(f"%{t}%") for t in terms]
         matching_seg_rec_ids = (
-            db.query(TranscriptSegment.recording_id)
-            .filter(
+            select(TranscriptSegment.recording_id)
+            .where(
                 TranscriptSegment.recording_id.isnot(None),
-                TranscriptSegment.text.ilike(like),
+                or_(*seg_conds),
             )
-            .subquery()
         )
-        q = q.filter(
-            or_(
+        rec_conds = [
+            Recording.id.in_(matching_seg_rec_ids),
+        ]
+        for t in terms:
+            like = f"%{t}%"
+            rec_conds.extend([
                 Recording.title.ilike(like),
                 Recording.reference_code.ilike(like),
                 Recording.facility_zone.ilike(like),
                 Recording.original_filename.ilike(like),
-                Recording.id.in_(matching_seg_rec_ids),
-            )
-        )
+            ])
+        q = q.filter(or_(*rec_conds))
     if status_filter:
         q = q.filter(Recording.processing_status == status_filter)
     if flagged_only:
         flagged_rec_ids = (
-            db.query(Detection.recording_id)
-            .filter(Detection.recording_id.isnot(None), Detection.category_code != "ROUTINE")
-            .subquery()
+            select(Detection.recording_id)
+            .where(Detection.recording_id.isnot(None), Detection.category_code != "ROUTINE")
         )
         q = q.filter(Recording.id.in_(flagged_rec_ids))
 
@@ -527,17 +595,29 @@ async def upload_recording(
             detail=f"Unsupported audio format '{ext}'. Allowed: {', '.join(sorted(ALLOWED_AUDIO_EXTENSIONS))}",
         )
 
-    data = await file.read()
+    # Stream upload in 1 MB chunks so oversized uploads fail fast without exhausting RAM
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
-    if len(data) == 0:
+    chunks: list[bytes] = []
+    total_read = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > max_bytes:
+            raise HTTPException(status_code=413, detail=f"File exceeds {settings.max_upload_size_mb} MB limit.")
+        chunks.append(chunk)
+    if total_read == 0:
         raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
-    if len(data) > max_bytes:
-        raise HTTPException(status_code=413, detail=f"File exceeds {settings.max_upload_size_mb} MB limit.")
+    data = b"".join(chunks)
+
+    # Validate actual container & decodable audio stream (rejects fake extensions, corrupt/truncated files)
+    is_valid, val_err, duration_sec, sample_rate, channels, peaks = validate_audio_bytes(data, filename)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=val_err)
 
     storage = get_storage_backend()
     storage_key, sha256_hex, size_bytes = storage.save_bytes(data, filename, prefix="recordings")
-    saved_path = storage.get_path(storage_key)
-    duration_sec, sample_rate, channels, peaks = inspect_audio_metadata(saved_path)
 
     ref_code = f"REC-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
     rec = Recording(
@@ -590,7 +670,8 @@ async def upload_recording(
         rec.analyzed_at = datetime.now(timezone.utc)
     elif run_asr:
         lang_arg = None if language in ("auto", "", "und") else language.split("-")[0]
-        asr_result = get_asr_adapter().transcribe_file(saved_path, language=lang_arg)
+        with storage.temp_decrypted_path(storage_key) as tmp_audio:
+            asr_result = get_asr_adapter().transcribe_file(tmp_audio, language=lang_arg)
         rec.asr_engine_used = asr_result.engine
         rec.processing_note = asr_result.note
         if asr_result.status == "COMPLETED" and asr_result.segments:
@@ -648,7 +729,7 @@ async def upload_recording(
 def get_recording_detail(
     recording_id: str,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
 ):
     rec = db.query(Recording).filter(Recording.id == recording_id).first()
@@ -685,10 +766,12 @@ def get_recording_detail(
 def stream_recording_audio(
     recording_id: str,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
 ):
-    """Protected audio streaming endpoint — requires auth and logs access."""
+    """Protected audio streaming endpoint — decrypts, verifies SHA-256 integrity, and logs access."""
+    from app.core.storage import compute_sha256_bytes
+
     rec = db.query(Recording).filter(Recording.id == recording_id).first()
     if not rec:
         raise HTTPException(status_code=404, detail="Recording not found.")
@@ -697,17 +780,55 @@ def stream_recording_audio(
     storage = get_storage_backend()
     if not storage.exists(rec.storage_key):
         raise HTTPException(status_code=404, detail="Protected audio file missing from storage vault.")
+
+    try:
+        audio_bytes = storage.read_bytes(rec.storage_key)
+    except Exception:
+        record_audit_event(
+            db,
+            action="EVIDENCE_TAMPER_DETECTED",
+            resource_type="RECORDING",
+            resource_id=rec.id,
+            actor=current_user,
+            details={"reference_code": rec.reference_code, "reason": "decryption_failed"},
+            ip_address=request.client.host if request.client else None,
+        )
+        db.commit()
+        raise HTTPException(status_code=409, detail="Evidence integrity verification failed (decryption error).")
+
+    if rec.integrity_hash_sha256 and compute_sha256_bytes(audio_bytes).lower() != rec.integrity_hash_sha256.lower():
+        record_audit_event(
+            db,
+            action="EVIDENCE_TAMPER_DETECTED",
+            resource_type="RECORDING",
+            resource_id=rec.id,
+            actor=current_user,
+            details={"reference_code": rec.reference_code, "reason": "sha256_mismatch"},
+            ip_address=request.client.host if request.client else None,
+        )
+        db.commit()
+        raise HTTPException(status_code=409, detail="Evidence integrity check failed: audio hash mismatch.")
+
     record_audit_event(
         db,
         action="EVIDENCE_AUDIO_ACCESSED",
         resource_type="RECORDING",
         resource_id=rec.id,
         actor=current_user,
-        details={"reference_code": rec.reference_code},
+        details={"reference_code": rec.reference_code, "encrypted_at_rest": storage.is_encrypted(rec.storage_key)},
         ip_address=request.client.host if request.client else None,
     )
     db.commit()
-    return FileResponse(path=storage.get_path(rec.storage_key), media_type=rec.content_type, filename=rec.original_filename)
+    safe_dl = rec.original_filename.replace('"', "_")
+    return Response(
+        content=audio_bytes,
+        media_type=rec.content_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_dl}"',
+            "Accept-Ranges": "bytes",
+            "X-Content-SHA256": rec.integrity_hash_sha256 or "",
+        },
+    )
 
 
 @api_router.post("/recordings/{recording_id}/reprocess", response_model=RecordingDetailOut, tags=["Recordings"])
@@ -731,9 +852,9 @@ async def reprocess_recording_asr(
     if not storage.exists(rec.storage_key):
         raise HTTPException(status_code=404, detail="Audio file not found in protected storage vault.")
 
-    saved_path = storage.get_path(rec.storage_key)
     lang_arg = None if (not language or language in ("auto", "und")) else language.split("-")[0]
-    asr_result = get_asr_adapter().transcribe_file(saved_path, language=lang_arg)
+    with storage.temp_decrypted_path(rec.storage_key) as tmp_audio:
+        asr_result = get_asr_adapter().transcribe_file(tmp_audio, language=lang_arg)
     rec.asr_engine_used = asr_result.engine
     rec.processing_note = asr_result.note
 
@@ -860,7 +981,7 @@ def delete_recording(
 def verify_recording_integrity(
     recording_id: str,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
 ):
     rec = db.query(Recording).filter(Recording.id == recording_id).first()
@@ -965,12 +1086,13 @@ def search_transcripts(
     category: Optional[str] = None,
     recording_id: Optional[str] = None,
     flagged_only: bool = False,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
 ):
     query = db.query(TranscriptSegment)
     if q:
-        query = query.filter(TranscriptSegment.text.ilike(f"%{q.strip()}%"))
+        terms = expand_search_terms(q.strip())
+        query = query.filter(or_(*[TranscriptSegment.text.ilike(f"%{t}%") for t in terms]))
     if language:
         query = query.filter(TranscriptSegment.language_code == language)
     if recording_id:
@@ -1012,7 +1134,7 @@ def search_transcripts(
 def list_detections(
     category: Optional[str] = None,
     include_routine: bool = False,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("alerts:view")),
     db: Session = Depends(get_db),
 ):
     q = db.query(Detection)
@@ -1026,7 +1148,7 @@ def list_detections(
 @api_router.post("/intelligence/evaluate-text", tags=["AI Intelligence"])
 def evaluate_text_contextual(
     payload: AnalyzeTextRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("alerts:view")),
     db: Session = Depends(get_db),
 ):
     """Non-persistent interactive contextual analysis endpoint for testing Kannada/English/Hindi text."""
@@ -1069,7 +1191,7 @@ def list_alerts(
     priority: Optional[str] = None,
     category: Optional[str] = None,
     search: Optional[str] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("alerts:view")),
     db: Session = Depends(get_db),
 ):
     q = db.query(Alert)
@@ -1141,7 +1263,7 @@ async def update_alert(
 def list_incidents(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     priority: Optional[str] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("incidents:view")),
     db: Session = Depends(get_db),
 ):
     q = db.query(Incident)
@@ -1156,7 +1278,7 @@ def list_incidents(
 @api_router.get("/incidents/{incident_id}", response_model=IncidentOut, tags=["Incidents"])
 def get_incident(
     incident_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permissions("incidents:view")),
     db: Session = Depends(get_db),
 ):
     inc = db.query(Incident).filter(Incident.id == incident_id).first()
@@ -1207,7 +1329,7 @@ def update_incident(
 # LIVE MONITORING
 # ==============================================================================
 @api_router.get("/live/sessions", response_model=List[LiveSessionOut], tags=["Live Monitoring"])
-def list_live_sessions(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_live_sessions(current_user: User = Depends(require_permissions("live:monitor")), db: Session = Depends(get_db)):
     return [LiveSessionOut.model_validate(s) for s in db.query(LiveSession).order_by(LiveSession.started_at.desc()).limit(25).all()]
 
 
@@ -1415,6 +1537,27 @@ async def submit_live_segment(
     }
 
 
+def _ws_user_has_permission(token: Optional[str], required_perm: str) -> bool:
+    if not token:
+        return False
+    try:
+        payload = decode_access_token(token)
+    except HTTPException:
+        return False
+    user_id = payload.get("sub")
+    if not user_id:
+        return False
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user or not user.is_active or not user.role:
+            return False
+        perms = set(user.role.permissions or [])
+        return "*" in perms or required_perm in perms
+    finally:
+        db.close()
+
+
 @ws_router.websocket("/ws/alerts")
 async def websocket_alerts(websocket: WebSocket, token: Optional[str] = Query(default=None)):
     """Authenticated WebSocket stream for real-time alert notifications."""
@@ -1425,6 +1568,9 @@ async def websocket_alerts(websocket: WebSocket, token: Optional[str] = Query(de
         decode_access_token(token)
     except HTTPException:
         await websocket.close(code=4401)
+        return
+    if not _ws_user_has_permission(token, "alerts:view"):
+        await websocket.close(code=4403)
         return
 
     await alert_hub.connect(websocket)
@@ -1447,6 +1593,9 @@ async def websocket_live_audio(websocket: WebSocket, session_id: str, token: Opt
         decode_access_token(token)
     except HTTPException:
         await websocket.close(code=4401)
+        return
+    if not _ws_user_has_permission(token, "live:monitor"):
+        await websocket.close(code=4403)
         return
 
     await websocket.accept()
@@ -1892,12 +2041,12 @@ def admin_update_user(
 
 
 @api_router.get("/admin/roles", response_model=List[RoleSummary], tags=["Administration"])
-def admin_list_roles(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def admin_list_roles(current_user: User = Depends(require_permissions("audit:view")), db: Session = Depends(get_db)):
     return [RoleSummary.model_validate(r) for r in db.query(Role).order_by(Role.code.asc()).all()]
 
 
 @api_router.get("/admin/categories", response_model=List[DetectionCategoryOut], tags=["Administration"])
-def admin_list_categories(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def admin_list_categories(current_user: User = Depends(require_permissions("audit:view")), db: Session = Depends(get_db)):
     return [DetectionCategoryOut.model_validate(c) for c in db.query(DetectionCategory).order_by(DetectionCategory.sort_order.asc()).all()]
 
 
@@ -1927,7 +2076,7 @@ def admin_update_category(
 
 
 @api_router.get("/admin/rules", response_model=List[DetectionRuleOut], tags=["Administration"])
-def admin_list_rules(category: Optional[str] = None, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def admin_list_rules(category: Optional[str] = None, current_user: User = Depends(require_permissions("audit:view")), db: Session = Depends(get_db)):
     q = db.query(DetectionRule)
     if category:
         q = q.filter(DetectionRule.category_code == category)
@@ -2005,13 +2154,13 @@ def admin_delete_rule(
 
 
 @api_router.get("/admin/config-versions", tags=["Administration"])
-def admin_list_config_versions(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def admin_list_config_versions(current_user: User = Depends(require_permissions("audit:view")), db: Session = Depends(get_db)):
     rows = db.query(DetectionConfigVersion).order_by(DetectionConfigVersion.version_number.desc()).limit(20).all()
     return [{"version_number": r.version_number, "summary": r.summary, "created_at": r.created_at.isoformat()} for r in rows]
 
 
 @api_router.get("/admin/sources", response_model=List[AudioSourceOut], tags=["Administration"])
-def list_audio_sources(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_audio_sources(current_user: User = Depends(require_permissions("audit:view")), db: Session = Depends(get_db)):
     return [AudioSourceOut.model_validate(s) for s in db.query(AudioSource).order_by(AudioSource.code.asc()).all()]
 
 
@@ -2061,7 +2210,7 @@ def list_audit_logs(
 
 
 @api_router.get("/admin/settings", response_model=List[SystemSettingOut], tags=["Administration"])
-def list_settings(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_settings(current_user: User = Depends(require_permissions("audit:view")), db: Session = Depends(get_db)):
     return [SystemSettingOut.model_validate(s) for s in db.query(SystemSetting).order_by(SystemSetting.key.asc()).all()]
 
 

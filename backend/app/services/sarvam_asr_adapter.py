@@ -219,7 +219,9 @@ class SarvamASRAdapter(BaseASRAdapter):
             ),
         }
 
-    def _post_chunk(self, chunk_path: Path, language_hint: str) -> dict:
+    def _post_chunk(self, chunk_path: Path, language_hint: str, max_retries: int = 2) -> dict:
+        import time
+
         headers = {"api-subscription-key": self.api_key}
         data = {
             "model": self.model,
@@ -227,19 +229,48 @@ class SarvamASRAdapter(BaseASRAdapter):
             "language_code": language_hint,
             "timestamp_granularity": "word",
         }
-        with chunk_path.open("rb") as fh:
-            files = {"file": (chunk_path.name, fh, "audio/wav")}
-            with httpx.Client(timeout=self.timeout_seconds) as client:
-                resp = client.post(self.api_url, headers=headers, files=files, data=data)
+        last_err: Optional[Exception] = None
+        for attempt in range(max_retries + 1):
+            try:
+                with chunk_path.open("rb") as fh:
+                    files = {"file": (chunk_path.name, fh, "audio/wav")}
+                    with httpx.Client(timeout=self.timeout_seconds) as client:
+                        resp = client.post(self.api_url, headers=headers, files=files, data=data)
+            except (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError) as exc:
+                last_err = exc
+                if attempt < max_retries:
+                    time.sleep(min(2.0 ** attempt, 4.0))
+                    continue
+                raise RuntimeError(f"Sarvam AI network/timeout error after {attempt + 1} attempt(s): {type(exc).__name__}") from exc
 
-        if resp.status_code == 200:
-            return resp.json()
-        if resp.status_code in (401, 403):
-            raise PermissionError(f"Sarvam AI rejected API key (HTTP {resp.status_code}). Check SARVAM_API_KEY.")
-        if resp.status_code in (402, 429):
-            raise RuntimeError(f"Sarvam AI rate limit or credit quota exceeded (HTTP {resp.status_code}).")
-        detail = resp.text[:220].replace(self.api_key, "[REDACTED]") if self.api_key else resp.text[:220]
-        raise RuntimeError(f"Sarvam AI API error (HTTP {resp.status_code}): {detail}")
+            if resp.status_code == 200:
+                try:
+                    parsed = resp.json()
+                except Exception as exc:
+                    raise RuntimeError(f"Sarvam AI returned malformed JSON: {exc}") from exc
+                if not isinstance(parsed, dict):
+                    raise RuntimeError("Sarvam AI returned unexpected non-object JSON response.")
+                return parsed
+            if resp.status_code in (401, 403):
+                # Never retry authentication errors
+                raise PermissionError(f"Sarvam AI rejected API key (HTTP {resp.status_code}). Check SARVAM_API_KEY.")
+            if resp.status_code == 429 or resp.status_code >= 500:
+                retry_after_raw = resp.headers.get("Retry-After")
+                try:
+                    wait_s = min(float(retry_after_raw), 5.0) if retry_after_raw else min(2.0 ** attempt, 4.0)
+                except ValueError:
+                    wait_s = min(2.0 ** attempt, 4.0)
+                if attempt < max_retries:
+                    time.sleep(wait_s)
+                    continue
+                if resp.status_code == 429:
+                    raise RuntimeError("Sarvam AI rate limit exceeded (HTTP 429).")
+                raise RuntimeError(f"Sarvam AI server error (HTTP {resp.status_code}).")
+            if resp.status_code == 402:
+                raise RuntimeError("Sarvam AI credit quota exceeded (HTTP 402).")
+            detail = resp.text[:220].replace(self.api_key, "[REDACTED]") if self.api_key else resp.text[:220]
+            raise RuntimeError(f"Sarvam AI API error (HTTP {resp.status_code}): {detail}")
+        raise RuntimeError(f"Sarvam AI request failed: {last_err}")
 
     def transcribe_file(self, audio_path: Path, language: Optional[str] = None) -> ASRResult:
         engine_label = f"sarvam ({self.model})"

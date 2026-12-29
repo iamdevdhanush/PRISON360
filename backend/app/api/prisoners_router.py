@@ -135,7 +135,7 @@ def _serialize_prisoner(p: Prisoner, db: Session) -> PrisonerOut:
 # MULTI-PRISON MANAGEMENT
 # ==============================================================================
 @prisoners_router.get("/prisons", response_model=List[PrisonOut], tags=["Prisons"])
-def list_prisons(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_prisons(current_user: User = Depends(require_permissions("prisoners:view")), db: Session = Depends(get_db)):
     q = db.query(Prison)
     if not _is_global_admin(current_user) and current_user.prison_id:
         q = q.filter(Prison.id == current_user.prison_id)
