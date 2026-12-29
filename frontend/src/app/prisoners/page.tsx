@@ -277,7 +277,13 @@ export default function PrisonersPage() {
                       {p.calling_allowed ? "ALLOWED" : "RESTRICTED"}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-5 py-3 text-right whitespace-nowrap space-x-2">
+                    <Link
+                      href={`/prisoners/${p.id}/360`}
+                      className="text-[11.5px] font-semibold text-[#153523] hover:underline"
+                    >
+                      360°
+                    </Link>
                     <StatusBadge status={p.record_status} />
                   </td>
                 </tr>

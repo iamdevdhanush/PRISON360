@@ -59,7 +59,14 @@ export default function MobileVisitCallPage() {
   const [peerConnected, setPeerConnected] = useState(false);
   const [muted, setMuted] = useState(false);
   const [language, setLanguage] = useState("auto");
+  const [chunkSeconds, setChunkSeconds] = useState(4);
+  const [iceServers, setIceServers] = useState<RTCIceServer[]>(RTC_CONFIG.iceServers || []);
   const [chunksSent, setChunksSent] = useState(0);
+  const chunkSecRef = useRef(4);
+
+  useEffect(() => {
+    chunkSecRef.current = chunkSeconds;
+  }, [chunkSeconds]);
   const [asrNote, setAsrNote] = useState("");
   const [asrFailed, setAsrFailed] = useState(false);
   const [peerDisconnectedMsg, setPeerDisconnectedMsg] = useState("");
@@ -119,6 +126,9 @@ export default function MobileVisitCallPage() {
       })
       .then((data) => {
         setAssignment(data.assignment);
+        if (Array.isArray(data.ice_servers) && data.ice_servers.length > 0) {
+          setIceServers(data.ice_servers);
+        }
         setPeerConnected(
           roleParam === "prisoner"
             ? Boolean(data.presence?.visitor_connected)
@@ -248,7 +258,7 @@ export default function MobileVisitCallPage() {
               // ignore
             }
           }
-        }, 8000);
+        }, chunkSecRef.current * 1000);
       };
 
       recordNext();
@@ -288,7 +298,7 @@ export default function MobileVisitCallPage() {
     localStreamRef.current = stream;
     callStartMsRef.current = Date.now();
 
-    const pc = new RTCPeerConnection(RTC_CONFIG);
+    const pc = new RTCPeerConnection({ iceServers });
     pcRef.current = pc;
     stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
@@ -305,7 +315,14 @@ export default function MobileVisitCallPage() {
 
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "connected") setCallState("connected");
-      else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+      else if (pc.connectionState === "failed") {
+        setCallState("waiting");
+        try {
+          pc.restartIce();
+        } catch {
+          // ignore
+        }
+      } else if (pc.connectionState === "disconnected") {
         setCallState("waiting");
       }
     };
@@ -514,11 +531,25 @@ export default function MobileVisitCallPage() {
             <option value="hi">Hindi (हिन्दी)</option>
             <option value="en">English</option>
           </select>
-          <div className="flex items-center justify-between text-[11px] text-[#9BB2A2] pt-1">
-            <span>Audio clips sent: {chunksSent}</span>
-            <span className={`truncate max-w-[180px] ${asrFailed ? "text-[#FCA5A5] font-semibold" : ""}`}>
-              {asrNote || "Consented live demo"}
-            </span>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label className="block text-[10.5px] text-[#9BB2A2] mb-0.5">Clip Interval</label>
+              <select
+                value={chunkSeconds}
+                onChange={(e) => setChunkSeconds(Number(e.target.value))}
+                className="w-full px-2 py-1 rounded bg-[#0F2619] border border-[#2C553D] text-white text-[12px]"
+              >
+                <option value={4}>4s (faster near-real-time)</option>
+                <option value={6}>6s (balanced)</option>
+                <option value={8}>8s (stable on slow net)</option>
+              </select>
+            </div>
+            <div className="flex flex-col justify-end text-right text-[11px] text-[#9BB2A2]">
+              <span>Clips sent: {chunksSent}</span>
+              <span className={`truncate ${asrFailed ? "text-[#FCA5A5] font-semibold" : ""}`}>
+                {asrNote || "Near-real-time"}
+              </span>
+            </div>
           </div>
         </div>
 

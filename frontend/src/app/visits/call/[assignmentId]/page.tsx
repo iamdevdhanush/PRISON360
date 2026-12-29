@@ -187,7 +187,11 @@ export default function JuryCallMonitorPage() {
       ws = new WebSocket(
         `${WS_BASE}/ws/call/${encodeURIComponent(assignmentId)}?role=monitor&token=${encodeURIComponent(token)}`
       );
-      ws.onopen = () => setWsConnected(true);
+      ws.onopen = () => {
+        setWsConnected(true);
+        // Load any missed transcripts or alerts that occurred while disconnected
+        void loadState();
+      };
       ws.onclose = () => {
         setWsConnected(false);
         if (!closed) retryTimer = setTimeout(connect, 2000);
@@ -324,8 +328,14 @@ export default function JuryCallMonitorPage() {
             <Radio className="w-3.5 h-3.5" />
             {presence.call_status}
           </span>
-          <span className="px-3 py-1.5 rounded-full text-[12px] font-medium bg-white border border-[#DCD8C8] text-[#24372B]">
-            WS: {wsConnected ? "Live" : "Reconnecting…"}
+          <span
+            className={`px-3 py-1.5 rounded-full text-[12px] font-medium border ${
+              wsConnected
+                ? "bg-[#EAF3ED] border-[#B6D6C1] text-[#254C33]"
+                : "bg-[#FCECEC] border-[#EAC6C6] text-[#8A2424]"
+            }`}
+          >
+            WS: {wsConnected ? "Connected" : "Disconnected — Reconnecting…"}
           </span>
           <button
             type="button"
@@ -612,8 +622,13 @@ export default function JuryCallMonitorPage() {
                     </span>
                   </div>
                   <div className="text-[12.5px] text-[#14291D] font-medium">“{entry.alert!.excerpt}”</div>
-                  <div className="flex items-center justify-between text-[11px] text-[#617065] font-mono">
-                    <span>{entry.segment.speaker_label} · {entry.alert!.alert_code}</span>
+                  {entry.detection?.explanation && (
+                    <div className="text-[11px] text-[#4C5D52]">{entry.detection.explanation}</div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#617065] font-mono">
+                    <span>
+                      {state?.session_code || "CALL"} · {fmtMMSS(entry.alert!.timestamp_sec)} · {entry.alert!.alert_code}
+                    </span>
                     <span className="px-1.5 py-0.5 rounded bg-white border border-[#EAC6C6] text-[#8A2424] font-semibold">
                       {entry.alert!.status}
                     </span>

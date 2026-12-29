@@ -193,6 +193,8 @@ def main() -> int:
 
     sub.add_parser("init-db", help="Create the PostgreSQL database configured in DATABASE_URL if missing")
     sub.add_parser("seed-visit-demo", help="Idempotently seed Super Admin, 10 constables, rooms, prisoners, visitors & shifts")
+    sub.add_parser("seed-visitor-history-demo", help="Idempotently seed 1 demo prisoner, 3 visitors, 5 dated visits & 5 synthetic WAV recordings")
+    sub.add_parser("seed-prisoners-showcase", help="Idempotently push 10 prisoner records ONLY (no static visitors)")
 
     sa = sub.add_parser("create-super-admin", help="Create the initial SUPER_ADMIN account")
     sa.add_argument("--email", required=True, help="Login email / ID for Super Admin")
@@ -205,6 +207,28 @@ def main() -> int:
         return init_postgres_db()
     if args.command == "seed-visit-demo":
         return seed_visit_demo()
+    if args.command == "seed-visitor-history-demo":
+        from app.services.visitor_history_demo import seed_visitor_history_demo
+
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            res = seed_visitor_history_demo(db)
+            print(res["message"])
+            return 0
+        finally:
+            db.close()
+    if args.command == "seed-prisoners-showcase":
+        from app.services.visitor_history_demo import seed_prisoners_showcase
+
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            res = seed_prisoners_showcase(db)
+            print(res)
+            return 0
+        finally:
+            db.close()
     if args.command == "create-super-admin":
         password = args.password
         if not password:

@@ -115,7 +115,10 @@ export default function CentralizedMonitoringDashboard() {
     const connect = () => {
       if (closed) return;
       ws = new WebSocket(`${WS_BASE}/ws/alerts?token=${encodeURIComponent(token)}`);
-      ws.onopen = () => setWsLive(true);
+      ws.onopen = () => {
+        setWsLive(true);
+        void loadDashboard();
+      };
       ws.onmessage = () => {
         void loadDashboard();
       };
@@ -171,7 +174,7 @@ export default function CentralizedMonitoringDashboard() {
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            {wsLive ? "Live Sync" : "Polling"}
+            {wsLive ? "Live Alerts Connected" : "Disconnected — Reconnecting…"}
           </span>
 
           <select

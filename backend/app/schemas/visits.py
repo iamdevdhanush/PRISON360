@@ -239,6 +239,8 @@ class AssignmentOut(BaseModel):
     end_time: datetime
     status: str
     cancel_reason: str
+    visitor_checked_in_at: Optional[datetime] = None
+    has_gate_pass: bool = False
     created_at: datetime
     updated_at: datetime
 

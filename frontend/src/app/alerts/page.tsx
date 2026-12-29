@@ -2,13 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, Play, Search } from "lucide-react";
+import { Activity, Bell, Play, Search, WifiOff } from "lucide-react";
 import { apiFetch, getStoredToken, protectedAudioUrl, WS_BASE } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
+import { VoiceMemoButton } from "@/components/VoiceMemoButton";
 import type { AlertItem, UserSummary } from "@/types";
 
-const ALERT_STATUSES = ["", "NEW", "ACKNOWLEDGED", "UNDER_REVIEW", "ESCALATED", "RESOLVED", "DISMISSED", "FALSE_POSITIVE"];
+const ALERT_STATUSES = ["", "NEW", "CONFIRMED", "ESCALATED", "DISMISSED", "ACKNOWLEDGED", "UNDER_REVIEW", "RESOLVED", "FALSE_POSITIVE"];
 const PRIORITIES = ["", "CRITICAL", "HIGH", "MEDIUM", "LOW"];
 
 export default function AlertsPage() {
@@ -19,7 +20,9 @@ export default function AlertsPage() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [search, setSearch] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [wsStatus, setWsStatus] = useState<"connected" | "reconnecting" | "disconnected">("reconnecting");
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const load = useCallback(async () => {
@@ -56,10 +59,28 @@ export default function AlertsPage() {
     const connect = () => {
       if (closed) return;
       ws = new WebSocket(`${WS_BASE}/ws/alerts?token=${encodeURIComponent(token)}`);
-      ws.onmessage = () => {
-        load();
+      ws.onopen = () => {
+        setWsStatus("connected");
+        // Reload any alerts that arrived while disconnected
+        void load();
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg?.event === "alert.created" && msg?.data?.id) {
+            const incoming = msg.data as AlertItem;
+            setAlerts((prev) => (prev.some((a) => a.id === incoming.id) ? prev : [incoming, ...prev]));
+          }
+        } catch {
+          // ignore
+        }
+        void load();
+      };
+      ws.onerror = () => {
+        setWsStatus("disconnected");
       };
       ws.onclose = () => {
+        setWsStatus(closed ? "disconnected" : "reconnecting");
         if (!closed) retry = setTimeout(connect, 2500);
       };
     };
@@ -89,14 +110,22 @@ export default function AlertsPage() {
 
   async function applyAction(newStatus: string) {
     if (!selected) return;
+    const reason = remarks.trim();
+    if (reason.length < 3) {
+      setActionError("Please enter a short reason (at least 3 characters) before recording your decision.");
+      return;
+    }
+    setActionError("");
     setSaving(true);
     try {
       const updated = await apiFetch<AlertItem>(`/alerts/${selected.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ status: newStatus, officer_remarks: remarks }),
+        body: JSON.stringify({ status: newStatus, officer_remarks: reason }),
       });
       setSelected(updated);
       setAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not save review decision.");
     } finally {
       setSaving(false);
     }
@@ -114,6 +143,20 @@ export default function AlertsPage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2.5 py-1.5 rounded-sm border text-[11.5px] font-semibold inline-flex items-center gap-1.5 ${
+              wsStatus === "connected"
+                ? "bg-[#EAF3ED] border-[#B6D6C1] text-[#254C33]"
+                : "bg-[#FCECEC] border-[#EAC6C6] text-[#8A2424]"
+            }`}
+          >
+            {wsStatus === "connected" ? <Activity className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+            {wsStatus === "connected"
+              ? "Live Alerts Connected"
+              : wsStatus === "reconnecting"
+                ? "Disconnected — Reconnecting…"
+                : "Disconnected"}
+          </span>
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-ink-tertiary" />
             <input
@@ -157,6 +200,7 @@ export default function AlertsPage() {
                   onClick={() => {
                     setSelected(a);
                     setRemarks(a.officer_remarks || "");
+                    setActionError("");
                   }}
                   className={`w-full text-left px-4 py-3.5 transition-colors ${active ? "bg-[#FAF6E6] border-l-2 border-l-[#4A5D3F]" : "hover:bg-[#FAF6E6]/40"}`}
                 >
@@ -172,6 +216,10 @@ export default function AlertsPage() {
                   </div>
                   <div className="text-[11.5px] mt-0.5 line-clamp-1 text-ink-secondary">
                     “{a.excerpt}”
+                  </div>
+                  <div className="text-[10.5px] font-mono text-ink-tertiary mt-1 flex items-center justify-between gap-2">
+                    <span>{a.call_id || a.conversation_id || "—"}</span>
+                    <span>{a.category_name} · {formatDuration(a.timestamp_sec)}</span>
                   </div>
                 </button>
               );
@@ -196,7 +244,9 @@ export default function AlertsPage() {
                   </div>
                   <h2 className="text-lg font-semibold text-ink mt-1.5">{selected.summary}</h2>
                   <div className="text-[12px] text-ink-secondary mt-1">
-                    {selected.category_name} · Conversation: <span className="font-mono">{selected.conversation_id || "—"}</span> · Timestamp {formatDuration(selected.timestamp_sec)} · Created {formatDateTime(selected.created_at)}
+                    {selected.category_name} · Review Priority: <strong>{selected.priority}</strong> · Call/Conv ID:{" "}
+                    <span className="font-mono font-semibold text-ink">{selected.call_id || selected.conversation_id || "—"}</span>{" "}
+                    · Timestamp <strong>{formatDuration(selected.timestamp_sec)}</strong> · Created {formatDateTime(selected.created_at)}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -236,52 +286,79 @@ export default function AlertsPage() {
                   </div>
                 )}
 
-                {selected.surrounding_context && (
-                  <div className="p-2.5 bg-canvas border border-canvas-border rounded-sm text-[12px] text-ink-secondary italic">
-                    <span className="not-italic font-semibold text-ink">Surrounding Context: </span>
-                    “{selected.surrounding_context}”
+                {selected.surrounding_segments && selected.surrounding_segments.length > 0 ? (
+                  <div className="p-3 bg-canvas border border-canvas-border rounded-sm space-y-1.5">
+                    <div className="text-[11px] uppercase tracking-wider font-semibold text-ink-secondary">
+                      Surrounding Transcript Dialogue
+                    </div>
+                    <div className="space-y-1 text-[12px]">
+                      {selected.surrounding_segments.map((seg) => (
+                        <div
+                          key={seg.id}
+                          className={`px-2.5 py-1.5 rounded-sm ${
+                            seg.is_target
+                              ? "bg-[#FDF3F3] border-l-2 border-critical font-medium text-ink"
+                              : "text-ink-secondary"
+                          }`}
+                        >
+                          <span className="font-mono text-[11px] mr-2">[{formatDuration(seg.start_time_sec)}]</span>
+                          <span className="font-semibold text-ink mr-1.5">{seg.speaker_label}:</span>
+                          <span>{seg.text}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
+                ) : (
+                  selected.surrounding_context && (
+                    <div className="p-2.5 bg-canvas border border-canvas-border rounded-sm text-[12px] text-ink-secondary italic">
+                      <span className="not-italic font-semibold text-ink">Surrounding Context: </span>
+                      “{selected.surrounding_context}”
+                    </div>
+                  )
                 )}
               </div>
 
               {/* Direct Evidence Audio & Chain-of-Custody Links */}
-              {selected.recording_id && (
-                <div className="p-4 bg-[#FAF6E6] border border-[#E2DCC5] rounded-sm space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#36462E]">
-                      Attached Audio Evidence
-                    </span>
-                    <div className="flex items-center gap-2 text-[11.5px] font-medium">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (audioRef.current) {
-                            audioRef.current.currentTime = selected.timestamp_sec;
-                            audioRef.current.play().catch(() => {});
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#184029] text-white rounded-sm text-[11px]"
-                      >
-                        <Play className="w-3 h-3" /> Jump to {formatDuration(selected.timestamp_sec)}
-                      </button>
-                      <Link href={`/recordings?id=${selected.recording_id}&t=${selected.timestamp_sec}`} className="text-[#4A5D3F] hover:underline">
-                        Full Recording &amp; SHA-256 →
-                      </Link>
-                      <span className="text-canvas-border">|</span>
-                      <Link href="/incidents" className="text-[#4A5D3F] hover:underline">
-                        Case Record →
-                      </Link>
+              {(selected.audio_recording_id || selected.recording_id) && (() => {
+                const audioRecId = selected.audio_recording_id || selected.recording_id!;
+                return (
+                  <div className="p-4 bg-[#FAF6E6] border border-[#E2DCC5] rounded-sm space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#36462E]">
+                        Attached Audio Evidence
+                      </span>
+                      <div className="flex items-center gap-2 text-[11.5px] font-medium">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (audioRef.current) {
+                              audioRef.current.currentTime = selected.timestamp_sec;
+                              audioRef.current.play().catch(() => {});
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#184029] text-white rounded-sm text-[11px]"
+                        >
+                          <Play className="w-3 h-3" /> Play from {formatDuration(selected.timestamp_sec)}
+                        </button>
+                        <Link href={`/recordings?id=${audioRecId}&t=${selected.timestamp_sec}`} className="text-[#4A5D3F] hover:underline">
+                          Full Recording &amp; SHA-256 →
+                        </Link>
+                        <span className="text-canvas-border">|</span>
+                        <Link href="/incidents" className="text-[#4A5D3F] hover:underline">
+                          Case Record →
+                        </Link>
+                      </div>
                     </div>
+                    <audio
+                      ref={audioRef}
+                      controls
+                      preload="metadata"
+                      src={protectedAudioUrl(audioRecId)}
+                      className="w-full h-9"
+                    />
                   </div>
-                  <audio
-                    ref={audioRef}
-                    controls
-                    preload="metadata"
-                    src={protectedAudioUrl(selected.recording_id)}
-                    className="w-full h-9"
-                  />
-                </div>
-              )}
+                );
+              })()}
 
               {/* Assign Officer for Further Review */}
               {officers.length > 0 && (
@@ -306,25 +383,40 @@ export default function AlertsPage() {
               )}
 
               <div>
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-ink-secondary mb-1.5">
-                  Officer Remarks &amp; Verification Notes
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-[11px] uppercase tracking-wider font-semibold text-ink-secondary">
+                    Review Reason &amp; Officer Verification Notes (Required)
+                  </label>
+                  <VoiceMemoButton
+                    onTranscript={(draft) => {
+                      setRemarks((prev) => (prev.trim() ? `${prev.trim()} ${draft}` : draft));
+                    }}
+                  />
+                </div>
                 <textarea
+                  required
                   value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
+                  onChange={(e) => {
+                    setRemarks(e.target.value);
+                    if (actionError) setActionError("");
+                  }}
                   rows={3}
                   className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-sm focus:outline-none focus:border-obsidian"
-                  placeholder="Document verification findings before escalating, resolving, or marking false positive…"
+                  placeholder="Enter a short reason (min 3 chars) before confirming, dismissing, or escalating…"
                 />
+                {actionError && (
+                  <p className="mt-1.5 text-[12px] font-medium text-critical-dark">{actionError}</p>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button disabled={saving} onClick={() => applyAction("ACKNOWLEDGED")} className="px-3 py-1.5 text-[12.5px] font-medium bg-obsidian text-white rounded-sm hover:bg-obsidian-soft">Acknowledge</button>
-                <button disabled={saving} onClick={() => applyAction("UNDER_REVIEW")} className="px-3 py-1.5 text-[12.5px] font-medium bg-canvas border border-canvas-border hover:border-obsidian rounded-sm">Under Review</button>
-                <button disabled={saving} onClick={() => applyAction("ESCALATED")} className="px-3 py-1.5 text-[12.5px] font-medium bg-amberx text-white rounded-sm">Escalate</button>
-                <button disabled={saving} onClick={() => applyAction("RESOLVED")} className="px-3 py-1.5 text-[12.5px] font-medium bg-success text-white rounded-sm">Resolve</button>
-                <button disabled={saving} onClick={() => applyAction("DISMISSED")} className="px-3 py-1.5 text-[12.5px] font-medium bg-critical-soft border border-critical/30 text-critical-dark rounded-sm">Dismiss</button>
+                <button disabled={saving} onClick={() => applyAction("CONFIRMED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-success text-white rounded-sm hover:opacity-95 disabled:opacity-50">Confirm Flag</button>
+                <button disabled={saving} onClick={() => applyAction("DISMISSED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-critical-soft border border-critical/30 text-critical-dark rounded-sm hover:bg-critical/15 disabled:opacity-50">Dismiss</button>
+                <button disabled={saving} onClick={() => applyAction("ESCALATED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-amberx text-white rounded-sm hover:opacity-95 disabled:opacity-50">Escalate for Further Review</button>
               </div>
+              <p className="text-[11px] text-ink-tertiary">
+                Review decisions record your officer ID, reason, and timestamp and update the alert queue only — never dispatch staff or recommend punishment automatically.
+              </p>
 
               <div className="pt-4 border-t border-canvas-border">
                 <div className="text-[11px] uppercase tracking-wider font-semibold text-ink-secondary mb-2.5">
@@ -334,9 +426,11 @@ export default function AlertsPage() {
                   {selected.history.map((h, i) => (
                     <div key={i} className="text-[12px] flex items-start justify-between gap-3 py-1.5 border-b border-canvas-border/60 last:border-0">
                       <div>
-                        <span className="font-mono font-medium text-ink">{h.action}</span>
-                        <span className="text-ink-secondary"> — {h.note}</span>
-                        <div className="text-[11px] text-ink-tertiary">{h.actor}</div>
+                        <span className="font-mono font-semibold text-ink">{h.decision || h.action}</span>
+                        <span className="text-ink-secondary"> — {h.reason || h.note}</span>
+                        <div className="text-[11px] text-ink-tertiary">
+                          {h.actor}{h.officer_id ? ` (Officer ID: ${h.officer_id})` : ""}
+                        </div>
                       </div>
                       <span className="text-[11px] text-ink-tertiary whitespace-nowrap">{formatDateTime(h.timestamp)}</span>
                     </div>

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 interface PrisonerOpt {
@@ -41,6 +41,26 @@ interface AvailabilityRes {
   constables_empty_reason?: string | null;
 }
 
+interface QuotaCheckRes {
+  allowed: boolean;
+  is_legal_exempt: boolean;
+  used_this_week: number;
+  limit: number;
+  reason: string;
+}
+
+interface SuggestRes {
+  recommended: {
+    constable_id: string;
+    constable_code: string;
+    full_name: string;
+    badge_number: string;
+    reason: string;
+    escorts_today: number;
+  } | null;
+  message: string;
+}
+
 function getDefaultIstSlot(): { date: string; time: string } {
   // Pick an upcoming slot in IST: at least 15 minutes from now, rounded up to the next 15-minute mark.
   const stepMs = 15 * 60 * 1000;
@@ -76,6 +96,10 @@ export default function AllotVisitPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const [quota, setQuota] = useState<QuotaCheckRes | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestNote, setSuggestNote] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -135,13 +159,62 @@ export default function AllotVisitPage() {
     };
   }, [visitDate, startTimeStr, duration]);
 
+  // Automatic prisoner visit quota check
+  useEffect(() => {
+    if (!prisonerId || !visitorId) {
+      setQuota(null);
+      return;
+    }
+    let cancelled = false;
+    const parsed = visitDate && startTimeStr ? new Date(`${visitDate}T${startTimeStr}:00+05:30`) : null;
+    const startParam = parsed && !Number.isNaN(parsed.getTime()) ? `&start_time=${encodeURIComponent(parsed.toISOString())}` : "";
+    apiFetch<QuotaCheckRes>(
+      `/assignments/quota-check?prisoner_id=${encodeURIComponent(prisonerId)}&visitor_id=${encodeURIComponent(visitorId)}${startParam}`
+    )
+      .then((res) => {
+        if (!cancelled) setQuota(res);
+      })
+      .catch(() => {
+        if (!cancelled) setQuota(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [prisonerId, visitorId, visitDate, startTimeStr]);
+
+  async function handleSuggestConstable() {
+    if (!visitDate || !startTimeStr) return;
+    const parsed = new Date(`${visitDate}T${startTimeStr}:00+05:30`);
+    if (Number.isNaN(parsed.getTime())) return;
+    setSuggesting(true);
+    setSuggestNote("");
+    try {
+      const params = new URLSearchParams({
+        start_time: parsed.toISOString(),
+        duration_minutes: String(duration),
+      });
+      if (prisonerId) params.set("prisoner_id", prisonerId);
+      const res = await apiFetch<SuggestRes>(`/assignments/suggest-constable?${params.toString()}`);
+      if (res.recommended) {
+        setConstableId(res.recommended.constable_id);
+        setSuggestNote(res.message);
+      } else {
+        setSuggestNote(res.message || "No free on-shift constable found.");
+      }
+    } catch (err) {
+      setSuggestNote(err instanceof Error ? err.message : "Could not compute suggestion.");
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   const selectedPrisoner = prisoners.find((p) => p.id === prisonerId);
   const selectedVisitor = visitors.find((v) => v.id === visitorId);
   const selectedRoom = availability?.free_rooms.find((r) => r.id === roomId);
   const selectedConstable = availability?.free_constables.find((c) => c.id === constableId);
 
   const canConfirm = Boolean(
-    prisonerId && visitorId && visitDate && startTimeStr && roomId && constableId && !submitting
+    prisonerId && visitorId && visitDate && startTimeStr && roomId && constableId && !submitting && (quota ? quota.allowed : true)
   );
 
   const displayError = submitError || recordsError || availabilityError;
@@ -270,6 +343,28 @@ export default function AllotVisitPage() {
           </div>
         </div>
 
+        {quota && (
+          <div
+            className={`p-3 rounded border text-[12.5px] flex items-center gap-2 ${
+              quota.allowed
+                ? quota.is_legal_exempt
+                  ? "bg-[#FAF3D6] border-[#D9D3B8] text-[#5C4600]"
+                  : "bg-[#EAF3ED] border-[#B6D6C1] text-[#254C33]"
+                : "bg-[#FDF3F3] border-[#EAC6C6] text-[#8A2424]"
+            }`}
+          >
+            {quota.allowed ? (
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              <strong>{quota.is_legal_exempt ? "Legal Exempt:" : quota.allowed ? "Quota OK:" : "Quota Blocked:"}</strong>{" "}
+              {quota.reason}
+            </span>
+          </div>
+        )}
+
         {/* 3. Date, Start Time, Duration */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E5E5E0]">
           <div>
@@ -341,19 +436,30 @@ export default function AllotVisitPage() {
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
-              <span>5. Free On-Shift Constable</span>
-              {checking && (
-                <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
-                  <Loader2 className="w-3 h-3 animate-spin" /> checking…
-                </span>
-              )}
-              {!checking && availability && (
-                <span className="font-mono text-[11px] font-medium text-[#525252]">
-                  ({availability.free_constables.length} free)
-                </span>
-              )}
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[12px] font-semibold text-[#0A0A0A] flex items-center gap-1.5">
+                <span>5. Free On-Shift Constable</span>
+                {checking && (
+                  <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
+                    <Loader2 className="w-3 h-3 animate-spin" /> checking…
+                  </span>
+                )}
+                {!checking && availability && (
+                  <span className="font-mono text-[11px] font-medium text-[#525252]">
+                    ({availability.free_constables.length} free)
+                  </span>
+                )}
+              </label>
+              <button
+                type="button"
+                disabled={suggesting || checking || !availability?.free_constables.length}
+                onClick={handleSuggestConstable}
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#153523] hover:bg-[#1E4A31] disabled:opacity-40 text-white rounded text-[11px] font-semibold"
+              >
+                <Sparkles className="w-3 h-3 text-[#D4A843]" />
+                {suggesting ? "Ranking…" : "Suggest Best"}
+              </button>
+            </div>
             <select
               required
               value={constableId}
@@ -367,6 +473,9 @@ export default function AllotVisitPage() {
                 </option>
               ))}
             </select>
+            {suggestNote && (
+              <p className="text-[11.5px] text-[#254C33] mt-1 font-medium">{suggestNote}</p>
+            )}
             {!checking && availability && availability.free_constables.length === 0 && (
               <p className="text-[11.5px] text-[#9A5B13] mt-1">{availability.constables_empty_reason}</p>
             )}

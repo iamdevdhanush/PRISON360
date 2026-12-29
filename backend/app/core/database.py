@@ -63,6 +63,16 @@ def ensure_additive_columns() -> None:
         "recordings": [
             ("processing_progress", "INTEGER DEFAULT 0"),
             ("processing_stage", "VARCHAR(40) DEFAULT 'UPLOADED'"),
+            ("assignment_id", "VARCHAR(36)"),
+            ("visitor_id", "VARCHAR(36)"),
+        ],
+        "live_sessions": [
+            ("visitor_id", "VARCHAR(36)"),
+            ("assignment_id", "VARCHAR(36)"),
+        ],
+        "assignments": [
+            ("gate_pass_token", "VARCHAR(120)"),
+            ("visitor_checked_in_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
         ],
     }
     inspector = inspect(engine)

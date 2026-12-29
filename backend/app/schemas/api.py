@@ -154,6 +154,13 @@ class RecordingOut(ORMBase):
     integrity_hash_sha256: str
     facility_zone: str
     source_id: Optional[str] = None
+    prisoner_id: Optional[str] = None
+    prisoner_code: Optional[str] = None
+    prisoner_name: Optional[str] = None
+    visitor_id: Optional[str] = None
+    visitor_code: Optional[str] = None
+    visitor_name: Optional[str] = None
+    assignment_id: Optional[str] = None
     participant_label: str
     consent_status: str
     processing_status: str
@@ -222,6 +229,8 @@ class AlertOut(ORMBase):
     recording_id: Optional[str] = None
     live_session_id: Optional[str] = None
     conversation_id: Optional[str] = None
+    call_id: Optional[str] = None
+    audio_recording_id: Optional[str] = None
     category_code: str
     category_name: str
     priority: str
@@ -230,6 +239,7 @@ class AlertOut(ORMBase):
     excerpt: str
     ai_explanation: str = ""
     surrounding_context: str = ""
+    surrounding_segments: List[Dict[str, Any]] = Field(default_factory=list)
     timestamp_sec: float
     assigned_to_id: Optional[str] = None
     assigned_to_name: Optional[str] = None

@@ -11,6 +11,7 @@ import {
   CheckCheck,
   ClipboardCheck,
   FileAudio,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -38,6 +39,7 @@ interface NavItem {
   group: NavGroup;
   roles?: string[];
   permission?: string;
+  isSubItem?: boolean;
 }
 
 interface NotificationItem {
@@ -56,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   // Operations
   { href: "/", label: "Dashboard", icon: LayoutDashboard, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "RECORDS_OFFICER", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
   { href: "/recordings", label: "Recorded Audio Analysis", icon: FileAudio, group: "Operations", permission: "recordings:view" },
+  { href: "/recordings/visitor-history", label: "Visitor History", icon: History, group: "Operations", permission: "recordings:view", isSubItem: true },
   { href: "/live", label: "Live Call Monitoring", icon: Radio, group: "Operations", permission: "live:monitor" },
   { href: "/intelligence", label: "Conversation Intelligence", icon: Sparkles, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
   { href: "/visits", label: "Visits & Duty", icon: CalendarCheck, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN"] },
@@ -274,15 +277,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {items.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  item.href === "/"
-                    ? pathname === "/"
+                  item.href === "/" || item.href === "/recordings"
+                    ? pathname === item.href
                     : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-1.5 text-[12.5px] rounded transition-colors ${
+                    className={`flex items-center gap-2.5 ${item.isSubItem ? "pl-7 pr-3 py-1 text-[12px]" : "px-3 py-1.5 text-[12.5px]"} rounded transition-colors ${
                       isActive
                         ? "bg-[#171717] text-white font-semibold border-l-2 border-[#D4A843]"
                         : "text-[#D4D4D4] hover:bg-[#141414] hover:text-white border-l-2 border-transparent"

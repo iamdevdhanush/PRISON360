@@ -34,6 +34,7 @@ interface RawDetection {
   priority: string;
   context_classification: string;
   transcript_excerpt: string;
+  surrounding_context?: string;
   start_time_sec: number;
   end_time_sec: number;
   language_code: string;
@@ -73,6 +74,12 @@ export default function IntelligencePage() {
   const [status, setStatus] = useState<{
     asr: Record<string, unknown>;
     diarization?: { provider: string; neural_diarization_available: boolean; note: string };
+    training_readiness?: {
+      human_reviewed_detections: number;
+      annotation_studio_items: number;
+      annotation_workspace_url: string;
+      honest_disclosure: string;
+    };
     classifier: {
       provider: string;
       model_name: string;
@@ -113,6 +120,8 @@ export default function IntelligencePage() {
     if (!t) return;
     setLoading(true);
     setEvalError("");
+    setResult(null);
+    setStdJson(null);
     try {
       const [res, std] = await Promise.all([
         apiFetch<EvalResponse>("/intelligence/evaluate-text", {
@@ -358,8 +367,14 @@ export default function IntelligencePage() {
                   <tr key={d.id} className="hover:bg-[#FAF6E6]/40">
                     <td className="p-3 max-w-md">
                       <div className="text-ink font-medium line-clamp-2">{d.transcript_excerpt}</div>
+                      {d.surrounding_context && (
+                        <div className="text-[11px] text-ink-secondary italic line-clamp-1 mt-0.5">
+                          Context: “{d.surrounding_context}”
+                        </div>
+                      )}
+                      <div className="text-[11px] text-ink-secondary line-clamp-2 mt-0.5">{d.explanation}</div>
                       <div className="text-[11px] font-mono text-ink-tertiary mt-0.5">
-                        {d.language_code} · {d.start_time_sec}s–{d.end_time_sec}s
+                        {(d.recording_id || d.live_session_id || "standalone").slice(0, 12)} · {d.language_code} · {d.start_time_sec}s–{d.end_time_sec}s
                         {d.confidence != null ? ` · ${Math.round(d.confidence * 100)}%` : ""}
                       </div>
                     </td>
@@ -473,13 +488,28 @@ export default function IntelligencePage() {
         </div>
       )}
 
-      {/* Ethical Guardrails */}
-      <div className="bg-[#F5F5F3] text-[#1D2418] p-5 rounded-sm border border-[#E5E5E0] flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-[#0A0A0A] shrink-0 mt-0.5" />
-        <div className="text-[12.5px] leading-relaxed">
-          <div className="font-semibold text-[#0A0A0A]">Responsible AI Guardrails</div>
-          PRISON360 never infers guilt, dangerousness, emotional state, or identity from voice acoustics. Voice characteristics are not treated as proof of identity. Every alert is a preliminary indicator that requires verification by an authorised officer.
+      {/* Ethical Guardrails & ML Training Readiness */}
+      <div className="bg-[#F5F5F3] text-[#1D2418] p-5 rounded-sm border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 text-[#0A0A0A] shrink-0 mt-0.5" />
+          <div className="text-[12.5px] leading-relaxed">
+            <div className="font-semibold text-[#0A0A0A]">Responsible AI Guardrails &amp; Training Readiness</div>
+            {status?.training_readiness?.honest_disclosure ||
+              "PRISON360 never infers guilt, dangerousness, emotional state, or identity from voice acoustics. Voice characteristics are not treated as proof of identity. Every alert is a preliminary indicator that requires verification by an authorised officer."}
+            {status?.training_readiness && (
+              <div className="mt-1 font-mono text-[11px] text-[#525E49]">
+                Reviewed Detections: {status.training_readiness.human_reviewed_detections} · Annotation Studio Items:{" "}
+                {status.training_readiness.annotation_studio_items}
+              </div>
+            )}
+          </div>
         </div>
+        <a
+          href="/annotations"
+          className="px-3.5 py-2 bg-[#153523] hover:bg-[#0F2619] text-white text-[12px] font-semibold rounded-sm shrink-0 text-center"
+        >
+          Open Annotation Studio →
+        </a>
       </div>
     </div>
   );

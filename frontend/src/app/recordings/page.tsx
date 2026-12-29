@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
   FileAudio,
+  FileText,
+  History,
   Loader2,
   Pause,
   Play,
@@ -36,7 +39,14 @@ interface RecordingStatusRes {
   detection_count: number;
 }
 
-function reviewBadge(status?: string) {
+function reviewBadge(status?: string, processingStatus?: string) {
+  const ps = (processingStatus || "").toUpperCase();
+  if (ps === "FAILED") {
+    return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-[#FCECEC] text-[#8A2424]">Analysis Failed</span>;
+  }
+  if (ps === "TRANSCRIPTION_PENDING") {
+    return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-[#FEF2DA] text-[#8A4D09]">Pending Analysis</span>;
+  }
   const s = (status || "NONE").toUpperCase();
   if (s === "PENDING_REVIEW") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-[#FCECEC] text-[#8A2424]">Pending Review</span>;
   if (s === "IN_REVIEW") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-[#FEF2DA] text-[#8A4D09]">In Review</span>;
@@ -66,7 +76,25 @@ export default function RecordingsPage() {
   const [manualTranscript, setManualTranscript] = useState("");
   const [runAsr, setRunAsr] = useState(true);
   const [showManualBox, setShowManualBox] = useState(false);
+  const [linkedAssignmentId, setLinkedAssignmentId] = useState("");
+  const [selectedPrisonerId, setSelectedPrisonerId] = useState("");
+  const [selectedVisitorId, setSelectedVisitorId] = useState("");
+  const [prisonerOpts, setPrisonerOpts] = useState<{ id: string; prisoner_code: string; full_name: string }[]>([]);
+  const [visitorOpts, setVisitorOpts] = useState<{ id: string; visitor_code: string; full_name: string; relationship_type: string }[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const aid = new URLSearchParams(window.location.search).get("assignment_id");
+      if (aid) setLinkedAssignmentId(aid);
+    }
+    apiFetch<{ id: string; prisoner_code: string; full_name: string }[]>("/visitor-history/prisoners")
+      .then((list) => setPrisonerOpts(Array.isArray(list) ? list : []))
+      .catch(() => setPrisonerOpts([]));
+    apiFetch<{ id: string; visitor_code: string; full_name: string; relationship_type: string }[]>("/visitors?active_only=true")
+      .then((list) => setVisitorOpts(Array.isArray(list) ? list : []))
+      .catch(() => setVisitorOpts([]));
+  }, []);
 
   // Detail actions
   const [notice, setNotice] = useState("");
@@ -217,6 +245,9 @@ export default function RecordingsPage() {
       form.append("title", title);
       form.append("facility_zone", zone);
       form.append("language", uploadLang);
+      if (selectedPrisonerId) form.append("prisoner_id", selectedPrisonerId);
+      if (selectedVisitorId) form.append("visitor_id", selectedVisitorId);
+      if (linkedAssignmentId) form.append("assignment_id", linkedAssignmentId);
       form.append("manual_transcript", manualTranscript);
       form.append("run_asr", String(runAsr));
       form.append("async_process", String(runAsr && !manualTranscript.trim()));
@@ -289,6 +320,24 @@ export default function RecordingsPage() {
     setNotice(res.verified ? `SHA-256 verified (${formatDateTime(res.checked_at)})` : res.reason || "Verification failed.");
   }
 
+  async function handleCourtBundle() {
+    if (!selected) return;
+    try {
+      const token = getStoredToken() || "";
+      const res = await fetch(`${API_BASE}/reports/court-bundle/${selected.id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) throw new Error("Failed to generate court evidence bundle.");
+      const htmlText = await res.text();
+      const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not open court bundle.");
+    }
+  }
+
   async function handleDelete(recId?: string, refCode?: string) {
     const targetId = recId || selected?.id;
     const code = refCode || selected?.reference_code;
@@ -345,9 +394,17 @@ export default function RecordingsPage() {
             Upload MP3, WAV, or M4A recordings for multilingual speech-to-text, contextual AI screening, and timestamped review.
           </p>
         </div>
-        <span className="text-[11.5px] font-medium px-2.5 py-1 bg-[#FAF6E6] border border-[#E2DCC5] text-[#36462E] rounded-sm shrink-0">
-          Human Verification Required
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/recordings/visitor-history"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium px-3 py-1.5 bg-white border border-[#DCD8C8] hover:border-[#4A5D3F] text-[#36462E] rounded-sm"
+          >
+            <History className="w-3.5 h-3.5" /> Visitor History
+          </Link>
+          <span className="text-[11.5px] font-medium px-2.5 py-1 bg-[#FAF6E6] border border-[#E2DCC5] text-[#36462E] rounded-sm">
+            Human Verification Required
+          </span>
+        </div>
       </div>
 
       {/* 1. Upload Audio Section (Inline Drag & Drop) */}
@@ -376,6 +433,11 @@ export default function RecordingsPage() {
               <div className="text-[14px] font-semibold text-ink">Upload Audio Recording</div>
               <p className="text-[12px] text-ink-secondary">
                 Drag &amp; drop <strong>MP3, WAV, or M4A</strong> here, or click Browse. Supports Kannada, English &amp; mixed speech.
+                {linkedAssignmentId && (
+                  <span className="ml-1.5 px-1.5 py-0.5 bg-[#EAF3ED] text-[#254C33] font-mono text-[10.5px] rounded-sm">
+                    Linked to Visit
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -406,6 +468,34 @@ export default function RecordingsPage() {
               <option value="en">English</option>
               <option value="hi">Hindi (हिन्दी)</option>
             </select>
+            <select
+              value={selectedPrisonerId}
+              onChange={(e) => setSelectedPrisonerId(e.target.value)}
+              className="px-2.5 py-2 bg-canvas border border-canvas-border rounded-sm text-[12.5px]"
+              aria-label="Prisoner ID / Name"
+            >
+              <option value="">-- Prisoner ID / Name (Optional) --</option>
+              {prisonerOpts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.prisoner_code} — {p.full_name}
+                </option>
+              ))}
+            </select>
+            {visitorOpts.length > 0 && (
+              <select
+                value={selectedVisitorId}
+                onChange={(e) => setSelectedVisitorId(e.target.value)}
+                className="px-2.5 py-2 bg-canvas border border-canvas-border rounded-sm text-[12.5px] sm:col-span-2"
+                aria-label="Visitor ID / Name"
+              >
+                <option value="">-- Visitor ID / Name (Optional) --</option>
+                {visitorOpts.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.visitor_code} — {v.full_name} ({v.relationship_type})
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="lg:col-span-2 flex justify-end">
@@ -529,19 +619,20 @@ export default function RecordingsPage() {
             <thead className="bg-[#FAF6E6] border-b border-canvas-border sticky top-0">
               <tr>
                 <th className="p-3">Recording</th>
+                <th className="p-3">Prisoner / Visitor</th>
                 <th className="p-3">Zone</th>
                 <th className="p-3">Duration</th>
                 <th className="p-3">Language</th>
                 <th className="p-3">Analysis Status</th>
                 <th className="p-3">Review Status</th>
                 <th className="p-3">Flags</th>
-                <th className="p-3 text-right">Uploaded</th>
+                <th className="p-3 text-right">History / Uploaded</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-canvas-border">
               {recordings.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-ink-tertiary">
+                  <td colSpan={9} className="p-8 text-center text-ink-tertiary">
                     No recordings found. Upload an MP3, WAV, or M4A file above to start analysis.
                   </td>
                 </tr>
@@ -560,6 +651,19 @@ export default function RecordingsPage() {
                       <td className="p-3">
                         <div className="text-ink font-medium">{rec.title}</div>
                         <div className="text-[11px] font-mono text-ink-tertiary">{rec.reference_code} · {rec.original_filename}</div>
+                      </td>
+                      <td className="p-3">
+                        {rec.prisoner_name ? (
+                          <div>
+                            <div className="text-ink font-medium">{rec.prisoner_name}</div>
+                            <div className="text-[11px] font-mono text-ink-secondary">
+                              {rec.prisoner_code}
+                              {rec.visitor_name ? ` ↔ ${rec.visitor_name} (${rec.visitor_code})` : ""}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[11.5px] text-ink-tertiary">{rec.participant_label || "Unlinked"}</span>
+                        )}
                       </td>
                       <td className="p-3 text-ink-secondary">{rec.facility_zone}</td>
                       <td className="p-3 font-mono tabular-nums">{formatDuration(rec.duration_seconds)}</td>
@@ -584,7 +688,7 @@ export default function RecordingsPage() {
                           )}
                         </div>
                       </td>
-                      <td className="p-3">{reviewBadge(rec.review_status)}</td>
+                      <td className="p-3">{reviewBadge(rec.review_status, rec.processing_status)}</td>
                       <td className="p-3 font-mono tabular-nums">
                         {rec.detection_count > 0 ? (
                           <span className="text-critical-dark font-bold">{rec.detection_count}</span>
@@ -592,8 +696,19 @@ export default function RecordingsPage() {
                           <span className="text-ink-tertiary">0</span>
                         )}
                       </td>
-                      <td className="p-3 text-right text-[11.5px] text-ink-tertiary tabular-nums">
-                        {formatDateTime(rec.created_at)}
+                      <td className="p-3 text-right text-[11.5px] text-ink-tertiary tabular-nums space-y-1">
+                        {rec.prisoner_id && (
+                          <div>
+                            <Link
+                              href={`/recordings/visitor-history?prisoner_id=${rec.prisoner_id}${rec.visitor_id ? `&visitor_id=${rec.visitor_id}` : ""}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FAF6E6] border border-[#D4A843] text-[#36462E] rounded-sm font-semibold hover:bg-[#F3EBD0]"
+                            >
+                              <History className="w-3 h-3" /> View History
+                            </Link>
+                          </div>
+                        )}
+                        <div>{formatDateTime(rec.created_at)}</div>
                       </td>
                     </tr>
                   );
@@ -617,14 +732,30 @@ export default function RecordingsPage() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-[11.5px] text-ink-secondary">{selected.reference_code}</span>
                   <StatusBadge status={selected.processing_status} />
-                  {reviewBadge(selected.review_status)}
+                  {reviewBadge(selected.review_status, selected.processing_status)}
                 </div>
                 <h2 className="text-lg font-semibold text-ink mt-1.5">{selected.title}</h2>
-                <div className="text-[12px] text-ink-secondary mt-1">
-                  {selected.facility_zone} · {formatDuration(selected.duration_seconds)} · Engine: {selected.asr_engine_used || "pending"} · {flaggedDetections.length} flag{flaggedDetections.length !== 1 ? "s" : ""}
+                <div className="text-[12px] text-ink-secondary mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>
+                    {selected.facility_zone} · {formatDuration(selected.duration_seconds)} · Engine: {selected.asr_engine_used || "pending"} · {flaggedDetections.length} flag{flaggedDetections.length !== 1 ? "s" : ""}
+                  </span>
+                  {selected.prisoner_name && (
+                    <span className="font-medium text-ink">
+                      · Prisoner: <strong>{selected.prisoner_name}</strong> ({selected.prisoner_code})
+                      {selected.visitor_name ? ` · Visitor: ${selected.visitor_name} (${selected.visitor_code})` : ""}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
+                {selected.prisoner_id && (
+                  <Link
+                    href={`/recordings/visitor-history?prisoner_id=${selected.prisoner_id}${selected.visitor_id ? `&visitor_id=${selected.visitor_id}` : ""}`}
+                    className="px-2.5 py-1.5 bg-[#FAF6E6] border border-[#D4A843] hover:bg-[#F3EBD0] text-[#36462E] rounded-sm text-[11.5px] font-semibold inline-flex items-center gap-1"
+                  >
+                    <History className="w-3.5 h-3.5" /> View Visitor History
+                  </Link>
+                )}
                 {selected.has_audio_file && (
                   <>
                     <select
@@ -649,6 +780,13 @@ export default function RecordingsPage() {
                     </button>
                   </>
                 )}
+                <button
+                  onClick={handleCourtBundle}
+                  title="Court-Ready Evidence Bundle (Print / PDF)"
+                  className="px-2.5 py-1.5 bg-[#153523] hover:bg-[#1E4A31] text-white rounded-sm text-[11.5px] font-medium inline-flex items-center gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#D4A843]" /> Court Bundle
+                </button>
                 <button
                   onClick={handleVerify}
                   title="Verify SHA-256 Integrity"
