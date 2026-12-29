@@ -1571,6 +1571,228 @@ def reports_analytics(
     }
 
 
+@api_router.get("/intelligence/patterns", tags=["AI Intelligence"])
+def intelligence_cross_visit_patterns(
+    current_user: User = Depends(require_permissions("alerts:view")),
+    db: Session = Depends(get_db),
+):
+    """Cross-visit & cross-call pattern detector (shared visitors + repeat flagged categories)."""
+    from app.models.entities import Assignment, Prisoner, Visitor
+
+    # 1. Shared visitors visiting 2+ distinct prisoners (by normalized phone or ID proof)
+    assignments = db.query(Assignment).all()
+    by_visitor_key: dict[str, dict] = {}
+    for a in assignments:
+        v = a.visitor
+        p = a.prisoner
+        if not v or not p:
+            continue
+        key = (v.phone or "").strip() or (v.id_proof_number or "").strip() or v.visitor_code
+        if not key:
+            continue
+        entry = by_visitor_key.setdefault(
+            key,
+            {
+                "visitor_name": v.full_name,
+                "visitor_code": v.visitor_code,
+                "identifier": v.phone or v.id_proof_number or v.visitor_code,
+                "visit_count": 0,
+                "prisoners": {},
+            },
+        )
+        entry["visit_count"] += 1
+        entry["prisoners"][p.prisoner_code] = p.full_name
+
+    shared_visitors = [
+        {
+            "visitor_name": e["visitor_name"],
+            "visitor_code": e["visitor_code"],
+            "identifier": e["identifier"],
+            "visit_count": e["visit_count"],
+            "distinct_prisoners": len(e["prisoners"]),
+            "prisoners": [f"{code} ({name})" for code, name in sorted(e["prisoners"].items())],
+        }
+        for e in by_visitor_key.values()
+        if len(e["prisoners"]) >= 2 or e["visit_count"] >= 3
+    ]
+    shared_visitors.sort(key=lambda x: (-x["distinct_prisoners"], -x["visit_count"]))
+
+    # 2. Repeat threat categories on the same prisoner across recordings & live call sessions
+    det_rows = (
+        db.query(Detection, Recording.prisoner_id, LiveSession.prisoner_id)
+        .outerjoin(Recording, Detection.recording_id == Recording.id)
+        .outerjoin(LiveSession, Detection.live_session_id == LiveSession.id)
+        .filter(Detection.category_code != "ROUTINE")
+        .all()
+    )
+    prisoner_map = {p.id: p for p in db.query(Prisoner).all()}
+    repeat_map: dict[tuple[str, str], dict] = {}
+    for det, rec_pid, ls_pid in det_rows:
+        pid = rec_pid or ls_pid
+        if not pid or pid not in prisoner_map:
+            continue
+        key = (pid, det.category_code)
+        p = prisoner_map[pid]
+        entry = repeat_map.setdefault(
+            key,
+            {
+                "prisoner_id": pid,
+                "prisoner_code": p.prisoner_code,
+                "prisoner_name": p.full_name,
+                "category_code": det.category_code,
+                "category_name": det.category_name,
+                "count": 0,
+                "highest_priority": det.priority,
+            },
+        )
+        entry["count"] += 1
+        if det.priority == "CRITICAL":
+            entry["highest_priority"] = "CRITICAL"
+        elif det.priority == "HIGH" and entry["highest_priority"] not in ("CRITICAL",):
+            entry["highest_priority"] = "HIGH"
+
+    repeat_patterns = [e for e in repeat_map.values() if e["count"] >= 2]
+    repeat_patterns.sort(key=lambda x: (-x["count"], x["prisoner_code"]))
+
+    return {
+        "shared_visitors": shared_visitors[:10],
+        "repeat_prisoner_patterns": repeat_patterns[:10],
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@api_router.get("/reports/shift-handover", tags=["Reports"])
+def shift_handover_report(
+    current_user: User = Depends(require_permissions("reports:view")),
+    db: Session = Depends(get_db),
+):
+    """Live executive shift-handover digest (IST day) ready for 1-click PDF print."""
+    from datetime import date, time, timedelta
+    from zoneinfo import ZoneInfo
+    from app.models.entities import Assignment, Constable, DutyShift
+
+    ist = ZoneInfo("Asia/Kolkata")
+    now_utc = datetime.now(timezone.utc)
+    now_ist = now_utc.astimezone(ist)
+    day_start_utc = datetime.combine(now_ist.date(), time.min, tzinfo=ist).astimezone(timezone.utc)
+    day_end_utc = (datetime.combine(now_ist.date(), time.min, tzinfo=ist) + timedelta(days=1)).astimezone(timezone.utc)
+
+    today_assignments = (
+        db.query(Assignment)
+        .filter(Assignment.start_time >= day_start_utc, Assignment.start_time < day_end_utc)
+        .order_by(Assignment.start_time.asc())
+        .all()
+    )
+    status_counts: dict[str, int] = {}
+    overdue_unack: list[dict] = []
+    upcoming_60m: list[dict] = []
+    for a in today_assignments:
+        status_counts[a.status] = status_counts.get(a.status, 0) + 1
+        created_utc = a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=timezone.utc)
+        start_utc = a.start_time if a.start_time.tzinfo else a.start_time.replace(tzinfo=timezone.utc)
+        if a.status == "ASSIGNED" and (now_utc - created_utc).total_seconds() >= 300:
+            overdue_unack.append({
+                "id": a.id,
+                "assignment_code": a.assignment_code,
+                "prisoner_name": a.prisoner.full_name if a.prisoner else "",
+                "constable_name": a.constable.full_name if a.constable else "",
+                "room_number": a.room.room_number if a.room else "",
+                "minutes_waiting": int((now_utc - created_utc).total_seconds() // 60),
+            })
+        if a.status in ("ASSIGNED", "ACKNOWLEDGED", "ARRIVED_AT_ROOM") and now_utc <= start_utc <= now_utc + timedelta(minutes=60):
+            upcoming_60m.append({
+                "id": a.id,
+                "assignment_code": a.assignment_code,
+                "prisoner_name": a.prisoner.full_name if a.prisoner else "",
+                "visitor_name": a.visitor.full_name if a.visitor else "",
+                "room_number": a.room.room_number if a.room else "",
+                "start_time": start_utc.isoformat(),
+                "status": a.status,
+            })
+
+    on_duty_count = (
+        db.query(func.count(func.distinct(DutyShift.constable_id)))
+        .filter(
+            DutyShift.is_active == True,  # noqa: E712
+            DutyShift.start_time <= now_utc,
+            DutyShift.end_time >= now_utc,
+        )
+        .scalar()
+        or 0
+    )
+
+    total_recs = db.query(func.count(Recording.id)).scalar() or 0
+    hashed_recs = (
+        db.query(func.count(Recording.id))
+        .filter(Recording.integrity_hash_sha256.isnot(None), Recording.integrity_hash_sha256 != "")
+        .scalar()
+        or 0
+    )
+
+    pending_rows = (
+        db.query(Alert.priority, func.count(Alert.id))
+        .filter(Alert.status == "PENDING_REVIEW")
+        .group_by(Alert.priority)
+        .all()
+    )
+    alerts_by_priority = {p: c for p, c in pending_rows}
+    open_cases = (
+        db.query(func.count(Incident.id))
+        .filter(Incident.status.in_(["PENDING_REVIEW", "UNDER_REVIEW", "ESCALATED"]))
+        .scalar()
+        or 0
+    )
+
+    active_calls = []
+    for ls in (
+        db.query(LiveSession)
+        .filter(LiveSession.session_code.like("CALL-%"), LiveSession.status != "STOPPED")
+        .all()
+    ):
+        a_code = ls.session_code.replace("CALL-", "", 1)
+        a_obj = db.query(Assignment).filter(Assignment.assignment_code == a_code).first()
+        active_calls.append({
+            "assignment_id": a_obj.id if a_obj else a_code,
+            "assignment_code": a_code,
+            "prisoner_name": a_obj.prisoner.full_name if (a_obj and a_obj.prisoner) else "Prisoner",
+            "visitor_name": a_obj.visitor.full_name if (a_obj and a_obj.visitor) else "Visitor",
+            "room_number": a_obj.room.room_number if (a_obj and a_obj.room) else "-",
+            "chunks_received": ls.chunks_received,
+            "status": ls.status,
+        })
+
+    return {
+        "generated_at_ist": now_ist.strftime("%d %b %Y, %I:%M %p IST"),
+        "shift_date_ist": now_ist.strftime("%d %b %Y"),
+        "generated_by": current_user.full_name,
+        "visits_today": {
+            "total": len(today_assignments),
+            "assigned": status_counts.get("ASSIGNED", 0),
+            "acknowledged": status_counts.get("ACKNOWLEDGED", 0),
+            "arrived": status_counts.get("ARRIVED_AT_ROOM", 0),
+            "completed": status_counts.get("COMPLETED", 0),
+            "cancelled": status_counts.get("CANCELLED", 0),
+            "overdue_unacknowledged_count": len(overdue_unack),
+        },
+        "on_duty_constables": on_duty_count,
+        "active_live_calls": active_calls,
+        "upcoming_visits_60m": upcoming_60m,
+        "overdue_unacknowledged": overdue_unack,
+        "evidence_integrity": {
+            "total_recordings": total_recs,
+            "sha256_verified": hashed_recs,
+        },
+        "alerts_pending": {
+            "total": sum(alerts_by_priority.values()),
+            "critical": alerts_by_priority.get("CRITICAL", 0),
+            "high": alerts_by_priority.get("HIGH", 0),
+            "medium": alerts_by_priority.get("MEDIUM", 0),
+            "low": alerts_by_priority.get("LOW", 0),
+        },
+        "open_cases": open_cases,
+    }
+
+
 @api_router.get("/reports/export.csv", tags=["Reports"])
 def export_incidents_csv(
     current_user: User = Depends(require_permissions("reports:view")),

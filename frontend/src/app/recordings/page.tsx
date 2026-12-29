@@ -525,7 +525,7 @@ export default function RecordingsPage() {
                           setPlaying(true);
                         }
                       }}
-                      className="w-9 h-9 rounded-sm bg-amberx text-obsidian flex items-center justify-center shrink-0 disabled:opacity-35"
+                      className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#0F172A] to-[#1E293B] text-[#E5B84B] hover:brightness-110 flex items-center justify-center shrink-0 disabled:opacity-35 shadow-sm transition"
                     >
                       {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                     </button>

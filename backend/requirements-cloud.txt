@@ -1,0 +1,21 @@
+# Slim cloud deployment dependencies (uses Sarvam AI cloud ASR; omits heavy local faster-whisper weights)
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+email-validator>=2.1.0
+SQLAlchemy>=2.0.30
+alembic>=1.13.0
+psycopg2-binary>=2.9.9
+PyJWT>=2.8.0
+bcrypt>=4.1.0
+cryptography>=42.0.0
+python-multipart>=0.0.9
+websockets>=12.0
+aiofiles>=23.2.1
+structlog>=24.1.0
+numpy>=1.26.0
+scipy>=1.12.0
+av>=12.0.0
+httpx>=0.27.0
+

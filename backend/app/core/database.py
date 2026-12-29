@@ -18,9 +18,16 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
+# Normalize Render / Railway / Heroku style postgres:// or postgresql:// URLs for SQLAlchemy + psycopg2
+_db_url = settings.database_url
+if _db_url.startswith("postgres://"):
+    _db_url = "postgresql+psycopg2://" + _db_url[len("postgres://") :]
+elif _db_url.startswith("postgresql://"):
+    _db_url = "postgresql+psycopg2://" + _db_url[len("postgresql://") :]
+
 connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
 engine = create_engine(
-    settings.database_url,
+    _db_url,
     connect_args=connect_args,
     pool_pre_ping=True,
     future=True,

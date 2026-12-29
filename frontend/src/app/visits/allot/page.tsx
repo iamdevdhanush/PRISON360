@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Loader2, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 interface PrisonerOpt {
@@ -73,9 +73,34 @@ export default function AllotVisitPage() {
   const [constableId, setConstableId] = useState("");
 
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [autoAllotting, setAutoAllotting] = useState(false);
+  const [autoReason, setAutoReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [success, setSuccess] = useState("");
+
+  async function handleAutoAllot() {
+    if (!visitDate || !startTimeStr || !duration) return;
+    const parsed = new Date(`${visitDate}T${startTimeStr}:00+05:30`);
+    if (Number.isNaN(parsed.getTime())) return;
+    setAutoAllotting(true);
+    setAutoReason("");
+    setAvailabilityError("");
+    try {
+      const res = await apiFetch<{
+        recommended_room: RoomOpt | null;
+        recommended_constable: ConstableOpt | null;
+        reason: string;
+      }>(`/assignments/auto-recommend?start_time=${encodeURIComponent(parsed.toISOString())}&duration_minutes=${duration}`);
+      if (res.recommended_room) setRoomId(res.recommended_room.id);
+      if (res.recommended_constable) setConstableId(res.recommended_constable.id);
+      setAutoReason(res.reason || "");
+    } catch (err) {
+      setAvailabilityError(err instanceof Error ? err.message : "Auto-allot failed.");
+    } finally {
+      setAutoAllotting(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -307,7 +332,27 @@ export default function AllotVisitPage() {
         </div>
 
         {/* 4 & 5. Free Rooms & Free Constables */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E5E5E0]">
+        <div className="space-y-3 pt-2 border-t border-[#E5E5E0]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold text-slate-600">
+              Room &amp; Constable Assignment
+            </span>
+            <button
+              type="button"
+              disabled={checking || autoAllotting}
+              onClick={handleAutoAllot}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-gradient-to-r from-[#E5B84B] to-[#C9962B] text-[#05070B] hover:brightness-105 disabled:opacity-50 transition shadow-sm"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {autoAllotting ? "Picking best…" : "Auto-Allot Best Available"}
+            </button>
+          </div>
+          {autoReason && (
+            <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[12px] text-amber-900">
+              {autoReason}
+            </div>
+          )}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
               <span>4. Free Meeting Room</span>
@@ -371,6 +416,7 @@ export default function AllotVisitPage() {
               <p className="text-[11.5px] text-[#9A5B13] mt-1">{availability.constables_empty_reason}</p>
             )}
           </div>
+        </div>
         </div>
 
         {/* 6. Summary */}

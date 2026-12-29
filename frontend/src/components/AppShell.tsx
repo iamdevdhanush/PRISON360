@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { apiFetch, WS_BASE } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { SidebarMotif } from "@/components/ui/AbstractPattern";
 
 type NavGroup = "Operations" | "Review" | "Administration";
 
@@ -164,7 +163,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [isPublicCall, loading, user, pathname, router]);
 
-  // Initial fetch + auto-reconnecting WebSocket for live notifications
+  // Initial fetch + auto-reconnecting WebSocket (only polls as fallback when WS is down & tab visible)
   useEffect(() => {
     if (isPublicCall || !token || !user) return;
     loadNotifications();
@@ -172,11 +171,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let closedByCleanup = false;
+    let wsOpen = false;
 
     const connect = () => {
       if (closedByCleanup) return;
       ws = new WebSocket(`${WS_BASE}/ws/notifications?token=${encodeURIComponent(token)}`);
       ws.onopen = () => {
+        wsOpen = true;
         reconnectAttemptRef.current = 0;
         loadNotifications();
       };
@@ -197,15 +198,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       };
       ws.onclose = () => {
+        wsOpen = false;
         if (closedByCleanup) return;
-        const delay = Math.min(1000 * Math.pow(2, reconnectAttemptRef.current), 10000);
+        const delay = Math.min(2000 * Math.pow(2, reconnectAttemptRef.current), 15000);
         reconnectAttemptRef.current += 1;
         reconnectTimer = setTimeout(connect, delay);
       };
     };
 
     connect();
-    const pollTimer = setInterval(loadNotifications, 5000);
+    const pollTimer = setInterval(() => {
+      if (!wsOpen && !document.hidden) {
+        loadNotifications();
+      }
+    }, 15000);
     return () => {
       closedByCleanup = true;
       clearInterval(pollTimer);
@@ -256,15 +262,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const sidebarContent = () => (
-    <div className="relative flex flex-col h-full bg-[#000000] text-[#F0F0F0] border-r border-[#1C1C1C] select-none overflow-hidden">
-      <SidebarMotif className="absolute bottom-8 left-0 w-full h-[260px] opacity-80" />
-      <nav className="relative z-10 flex-1 overflow-y-auto px-2.5 py-3 space-y-3" aria-label="Primary navigation">
+    <div className="relative flex flex-col h-full p360-sidebar-gradient text-[#F1F5F9] border-r border-white/10 select-none overflow-hidden">
+      <nav className="relative z-10 flex-1 overflow-y-auto px-3 py-4 space-y-4" aria-label="Primary navigation">
         {GROUP_ORDER.map((group) => {
           const items = visibleItems.filter((i) => i.group === group);
           if (items.length === 0) return null;
           return (
-            <div key={group} className="space-y-0.5">
-              <div className="px-3 pb-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#8A8A8A]">
+            <div key={group} className="space-y-1">
+              <div className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
                 {group}
               </div>
               {items.map((item) => {
@@ -278,13 +283,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-1.5 text-[12.5px] rounded transition-colors ${
+                    className={`flex items-center gap-2.5 px-3 py-2 text-[13px] rounded-lg transition-colors ${
                       isActive
-                        ? "bg-[#171717] text-white font-semibold border-l-2 border-[#D4A843]"
-                        : "text-[#D4D4D4] hover:bg-[#141414] hover:text-white border-l-2 border-transparent"
+                        ? "bg-gradient-to-r from-[#D4A843]/20 via-[#D4A843]/8 to-transparent text-white font-semibold border-l-2 border-[#D4A843]"
+                        : "text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white border-l-2 border-transparent"
                     }`}
                   >
-                    <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#D4A843]" : "text-[#A3A3A3]"}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#E5B84B]" : "text-[#94A3B8]"}`} />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 );
@@ -294,12 +299,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Compact Karnataka Prisons Footer */}
-      <div className="relative z-10 shrink-0 border-t border-[#1C1C1C] bg-[#000000]/90 px-4 py-3 text-center backdrop-blur-[2px]">
-        <div className="font-display text-[12px] font-bold text-white tracking-tight leading-tight">
+      {/* Compact Footer */}
+      <div className="shrink-0 border-t border-white/10 px-4 py-3 text-center">
+        <div className="font-display text-[11.5px] font-semibold text-[#E2E8F0] tracking-tight">
           Karnataka Prisons
         </div>
-        <div className="text-[10px] text-[#A3A3A3] tracking-wide mt-0.5">
+        <div className="text-[10px] text-[#64748B] tracking-wide mt-0.5">
           Security · Reform · Rehabilitation
         </div>
       </div>
@@ -308,44 +313,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas-editorial text-ink">
-      {/* Top Karnataka Prisons Header */}
-      <header className="h-16 bg-[#000000] text-white border-b border-[#1F1F1F] sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4 relative">
+      {/* Top Executive Gradient Header */}
+      <header className="h-16 p360-header-gradient text-white border-b border-white/10 sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4">
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-[#D4A843]/55 via-[#262626] to-transparent pointer-events-none"
+          className="absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-[#D4A843]/70 via-blue-400/35 to-transparent pointer-events-none"
         />
         <div className="flex items-center gap-3.5 min-w-0 relative z-10">
           <button
             onClick={() => setMobileOpen(true)}
-            className="lg:hidden p-1.5 text-[#D4D4D4] hover:text-white border border-[#2E2E2E] rounded"
+            className="lg:hidden p-1.5 text-[#CBD5E1] hover:text-white border border-white/15 rounded-lg"
             aria-label="Open navigation"
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          <Link href={roleCode === "CONSTABLE" ? "/constable" : "/"} className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-md bg-[#141414] border border-[#D4A843]/40 flex items-center justify-center shrink-0">
-              <Shield className="w-[18px] h-[18px] text-[#D4A843]" strokeWidth={1.9} />
-            </div>
-            <div className="hidden sm:block leading-tight">
-              <div className="text-[13px] font-semibold text-white tracking-tight">
-                Government of Karnataka
-              </div>
-              <div className="text-[11px] text-[#A3A3A3]">Home Department – Prisons</div>
-            </div>
-          </Link>
-
-          <div className="hidden sm:block h-8 w-px bg-[#262626] mx-1" />
-
-          <div className="min-w-0">
+          <Link href={roleCode === "CONSTABLE" ? "/constable" : "/"} className="min-w-0 flex items-center">
             <div className="font-display text-[20px] font-extrabold tracking-tight leading-none">
               <span className="text-white">PRISON</span>
-              <span className="text-[#D4A843]">360</span>
+              <span className="bg-gradient-to-r from-[#F1D58B] to-[#D4A843] bg-clip-text text-transparent">360</span>
             </div>
-            <div className="text-[11px] text-[#D4D4D4] truncate mt-0.5 hidden md:block">
-              Voice Intelligence &amp; Visit Operations
-            </div>
-          </div>
+          </Link>
         </div>
 
         {/* Right Header Controls */}

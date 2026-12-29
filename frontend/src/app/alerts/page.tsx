@@ -225,7 +225,7 @@ export default function AlertsPage() {
               <div className="flex flex-wrap gap-2">
                 <button disabled={saving} onClick={() => applyAction("ACKNOWLEDGED")} className="px-3 py-1.5 text-[12.5px] font-medium bg-obsidian text-white rounded-sm hover:bg-obsidian-soft">Acknowledge</button>
                 <button disabled={saving} onClick={() => applyAction("UNDER_REVIEW")} className="px-3 py-1.5 text-[12.5px] font-medium bg-canvas border border-canvas-border hover:border-obsidian rounded-sm">Mark Under Review</button>
-                <button disabled={saving} onClick={() => applyAction("ESCALATED")} className="px-3 py-1.5 text-[12.5px] font-medium bg-amberx text-obsidian rounded-sm">Escalate</button>
+                <button disabled={saving} onClick={() => applyAction("ESCALATED")} className="px-3 py-1.5 text-[12.5px] font-semibold bg-gradient-to-r from-[#E5B84B] to-[#C9962B] text-[#05070B] rounded-md hover:brightness-105 transition">Escalate</button>
                 <button disabled={saving} onClick={() => applyAction("RESOLVED")} className="px-3 py-1.5 text-[12.5px] font-medium bg-success text-white rounded-sm">Resolve</button>
                 <button disabled={saving} onClick={() => applyAction("FALSE_POSITIVE")} className="px-3 py-1.5 text-[12.5px] font-medium bg-critical-soft border border-critical/30 text-critical-dark rounded-sm">Mark False Positive</button>
               </div>
