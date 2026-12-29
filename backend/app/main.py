@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.call_router import call_router, call_ws_router
 from app.api.integration_router import integration_router
 from app.api.annotations_router import annotations_router
 from app.api.prisoners_router import prisoners_router
@@ -59,9 +60,11 @@ app.add_middleware(
 app.include_router(api_router, prefix=settings.api_v1_prefix)
 app.include_router(prisoners_router, prefix=settings.api_v1_prefix)
 app.include_router(visits_router, prefix=settings.api_v1_prefix)
+app.include_router(call_router, prefix=settings.api_v1_prefix)
 app.include_router(annotations_router, prefix=settings.api_v1_prefix)
 app.include_router(ws_router, prefix=settings.api_v1_prefix)
 app.include_router(visits_ws_router, prefix=settings.api_v1_prefix)
+app.include_router(call_ws_router, prefix=settings.api_v1_prefix)
 app.include_router(integration_router)
 
 

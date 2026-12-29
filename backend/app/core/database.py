@@ -43,7 +43,7 @@ def ensure_additive_columns() -> None:
 
     additions = {
         "transcript_segments": [
-            ("speaker_uncertainty", "BOOLEAN DEFAULT 1"),
+            ("speaker_uncertainty", "BOOLEAN DEFAULT TRUE"),
             ("source_language_code", "VARCHAR(20)"),
             ("text_mode", "VARCHAR(30) DEFAULT 'ORIGINAL'"),
             ("translated_text", "TEXT"),
@@ -58,7 +58,7 @@ def ensure_additive_columns() -> None:
             ("photo_url", "VARCHAR(500)"),
             ("age", "INTEGER"),
             ("gender", "VARCHAR(20)"),
-            ("is_active", "BOOLEAN DEFAULT 1"),
+            ("is_active", "BOOLEAN DEFAULT TRUE"),
         ],
     }
     inspector = inspect(engine)

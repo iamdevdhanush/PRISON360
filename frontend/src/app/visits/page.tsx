@@ -7,6 +7,7 @@ import {
   BellRing,
   Calendar,
   History,
+  PhoneCall,
   Plus,
   RefreshCw,
   Repeat,
@@ -435,6 +436,14 @@ export default function AdminVisitsDashboard() {
                       </span>
                     </td>
                     <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                      {canCancel && (
+                        <Link
+                          href={`/visits/call/${a.id}`}
+                          className="text-[#246A3D] font-semibold hover:underline inline-flex items-center gap-1"
+                        >
+                          <PhoneCall className="w-3.5 h-3.5" /> Live Call
+                        </Link>
+                      )}
                       {canReassign && (
                         <button
                           type="button"
