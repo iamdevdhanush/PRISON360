@@ -192,11 +192,7 @@ export default function AlertsPage() {
                     </span>
                     <div className="flex items-center gap-2 text-[11.5px] font-medium">
                       <Link href={`/recordings?id=${selected.recording_id}`} className="text-[#4A5D3F] hover:underline">
-                        Full Recording →
-                      </Link>
-                      <span className="text-canvas-border">|</span>
-                      <Link href="/evidence" className="text-[#4A5D3F] hover:underline">
-                        Evidence Vault →
+                        Full Recording &amp; SHA-256 →
                       </Link>
                       <span className="text-canvas-border">|</span>
                       <Link href="/incidents" className="text-[#4A5D3F] hover:underline">
