@@ -58,7 +58,6 @@ export default function MobileVisitCallPage() {
   const [callState, setCallState] = useState<"idle" | "connecting" | "waiting" | "connected" | "ended">("idle");
   const [peerConnected, setPeerConnected] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [language, setLanguage] = useState("auto");
   const [chunkSeconds, setChunkSeconds] = useState(4);
   const [iceServers, setIceServers] = useState<RTCIceServer[]>(RTC_CONFIG.iceServers || []);
   const [chunksSent, setChunksSent] = useState(0);
@@ -89,12 +88,8 @@ export default function MobileVisitCallPage() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const callStartMsRef = useRef<number>(0);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
-  const langRef = useRef(language);
+  const langRef = useRef("auto");
   const mutedRef = useRef(muted);
-
-  useEffect(() => {
-    langRef.current = language;
-  }, [language]);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -522,20 +517,8 @@ export default function MobileVisitCallPage() {
           </div>
         </div>
 
-        {/* Language selector */}
         <div className="bg-white/[0.05] border border-white/10 rounded-xl p-3.5 text-left text-[12.5px] space-y-2">
-          <label className="block text-slate-300 font-semibold">Spoken Language</label>
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-[#0B1220] border border-white/15 text-white text-[13px]"
-          >
-            <option value="auto">Auto Detect (KN / HI / EN)</option>
-            <option value="kn">Kannada (ಕನ್ನಡ)</option>
-            <option value="hi">Hindi (हिन्दी)</option>
-            <option value="en">English</option>
-          </select>
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-[10.5px] text-slate-400 mb-0.5">Clip Interval</label>
               <select
@@ -543,15 +526,15 @@ export default function MobileVisitCallPage() {
                 onChange={(e) => setChunkSeconds(Number(e.target.value))}
                 className="w-full px-2 py-1 rounded bg-[#0B1220] border border-white/15 text-white text-[12px]"
               >
-                <option value={4}>4s (faster near-real-time)</option>
+                <option value={4}>4s (faster)</option>
                 <option value={6}>6s (balanced)</option>
-                <option value={8}>8s (stable on slow net)</option>
+                <option value={8}>8s (stable)</option>
               </select>
             </div>
             <div className="flex flex-col justify-end text-right text-[11px] text-slate-400">
               <span>Clips sent: {chunksSent}</span>
               <span className={`truncate ${asrFailed ? "text-rose-400 font-semibold" : ""}`}>
-                {asrNote || "Consented live demo"}
+                {asrNote || "Auto language detection"}
               </span>
             </div>
           </div>

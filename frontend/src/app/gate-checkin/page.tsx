@@ -105,7 +105,7 @@ function GateCheckinInner() {
           </div>
           <div>
             <div className="text-[11px] uppercase tracking-[0.12em] text-[#D4A843] font-semibold">
-              Karnataka Prisons · Gate Security
+              PRISON360 · Gate Security
             </div>
             <h1 className="text-[17px] font-bold leading-tight">Visitor Gate-Pass Check-In</h1>
           </div>

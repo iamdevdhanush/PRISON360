@@ -168,11 +168,8 @@ export default function IntelligencePage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-canvas-border pb-4">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
-          Module 3 · Multilingual Speech &amp; Contextual Detection
-        </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink mt-1">
-          AI Conversation Intelligence
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          Conversation Intelligence
         </h1>
       </div>
 
@@ -240,11 +237,11 @@ export default function IntelligencePage() {
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amberx" />
           <h2 className="text-[15px] font-semibold text-ink">
-            Contextual Analysis Sandbox (Non-Persistent)
+            Test Statement Analysis
           </h2>
         </div>
         <p className="text-[12.5px] text-ink-secondary mt-1">
-          Enter any text statement in English, ಕನ್ನಡ, हिन्दी, or mixed language to evaluate how the active contextual classifier responds. Results are not persisted.
+          Test English, ಕನ್ನಡ, हिन्दी, or mixed text.
         </p>
 
         <div className="mt-4 flex flex-col sm:flex-row gap-3">
@@ -493,11 +490,9 @@ export default function IntelligencePage() {
         <div className="flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-[#0A0A0A] shrink-0 mt-0.5" />
           <div className="text-[12.5px] leading-relaxed">
-            <div className="font-semibold text-[#0A0A0A]">Responsible AI Guardrails &amp; Training Readiness</div>
-            {status?.training_readiness?.honest_disclosure ||
-              "PRISON360 never infers guilt, dangerousness, emotional state, or identity from voice acoustics. Voice characteristics are not treated as proof of identity. Every alert is a preliminary indicator that requires verification by an authorised officer."}
+            <div className="font-semibold text-[#0A0A0A]">Training Readiness</div>
             {status?.training_readiness && (
-              <div className="mt-1 font-mono text-[11px] text-[#525E49]">
+              <div className="mt-0.5 font-mono text-[11px] text-[#525E49]">
                 Reviewed Detections: {status.training_readiness.human_reviewed_detections} · Annotation Studio Items:{" "}
                 {status.training_readiness.annotation_studio_items}
               </div>

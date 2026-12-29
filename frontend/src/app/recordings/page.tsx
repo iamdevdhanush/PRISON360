@@ -415,7 +415,7 @@ export default function RecordingsPage() {
             </span>
           </div>
           <p className="text-[13px] text-[#575B62] mt-0.5">
-            Encrypted audio vault, native-script transcripts, and timestamped flag review.
+            Audio recordings and transcripts.
           </p>
         </div>
 
@@ -1109,15 +1109,6 @@ export default function RecordingsPage() {
                     </button>
                   </div>
                 </div>
-
-                {flaggedDetections.length > 0 && (
-                  <div className="px-5 sm:px-6 py-2 bg-[#FAFAF6] border-b border-[#ECECE7] flex items-center gap-2 text-[11.5px] text-[#575B62]">
-                    <Info className="w-3.5 h-3.5 shrink-0 text-[#9A7424]" />
-                    <span>
-                      Rule-based preliminary indicators only (not calibrated probabilities). Human review required — expand <strong>Details</strong> for context.
-                    </span>
-                  </div>
-                )}
 
                 {showAddSeg && (
                   <form onSubmit={handleAddSegment} className="p-5 bg-[#FAFAF8] border-b border-[#E2E2DB] space-y-3">

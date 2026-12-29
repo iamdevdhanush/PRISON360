@@ -46,10 +46,7 @@ export default function TranscriptsPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-canvas-border pb-4">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
-          Searchable Multilingual Conversation Archive
-        </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink mt-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
           Transcript Explorer
         </h1>
       </div>

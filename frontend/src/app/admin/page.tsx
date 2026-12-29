@@ -188,8 +188,8 @@ export default function AdminPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1>Administration</h1>
-          <p className="text-[13.5px] text-ink-secondary mt-0.5">
-            Register officers, authorised audio sources, and manage detection rules.
+          <p className="text-[13px] text-ink-secondary mt-0.5">
+            Users, audio sources, and rules.
           </p>
         </div>
         {versions.length > 0 && (

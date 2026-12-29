@@ -135,11 +135,8 @@ export default function AlertsPage() {
     <div className="space-y-6">
       <div className="border-b border-canvas-border pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
-            Module 4 · Real-Time Notification &amp; Triage
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink mt-1">
-            Alert Management
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            Alerts
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -414,9 +411,6 @@ export default function AlertsPage() {
                 <button disabled={saving} onClick={() => applyAction("DISMISSED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-critical-soft border border-critical/30 text-critical-dark rounded-md hover:bg-critical/15 disabled:opacity-50">Dismiss</button>
                 <button disabled={saving} onClick={() => applyAction("ESCALATED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-[#B54708] text-white rounded-md hover:bg-[#93370D] transition disabled:opacity-50">Escalate for Further Review</button>
               </div>
-              <p className="text-[11px] text-ink-tertiary">
-                Review decisions record your officer ID, reason, and timestamp and update the alert queue only — never dispatch staff or recommend punishment automatically.
-              </p>
 
               <div className="pt-4 border-t border-canvas-border">
                 <div className="text-[11px] uppercase tracking-wider font-semibold text-ink-secondary mb-2.5">

@@ -333,13 +333,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Clean Unclipped Footer */}
       <div className="shrink-0 border-t border-[#DEDED7] px-4 py-3.5">
         <div className="text-[11px] font-semibold text-[#3C4047] tracking-tight">
-          Karnataka Prisons
+          PRISON360
         </div>
         <div className="text-[10.5px] text-[#7C8088] mt-0.5 leading-snug">
-          Decision support · Officer verified
+          Officer verified oversight
         </div>
       </div>
     </div>

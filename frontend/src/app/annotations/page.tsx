@@ -331,7 +331,7 @@ export default function AnnotationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Annotation Studio"
-        description="Human contextual review with blind independent Pass 2, disagreement adjudication, and strict provenance tracking."
+        description="Label and review conversation segments."
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <select
