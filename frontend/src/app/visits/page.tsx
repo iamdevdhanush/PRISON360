@@ -391,8 +391,30 @@ export default function AdminVisitsDashboard() {
         {loading ? (
           <div className="p-8 text-center text-[13px] text-[#525252]">Loading assignments…</div>
         ) : assignments.length === 0 ? (
-          <div className="p-8 text-center text-[13px] text-[#525252]">
-            No assignments match the selected filters.
+          <div className="p-10 text-center space-y-3">
+            <div className="w-10 h-10 rounded-full bg-[#F5F5F3] border border-[#E0E0DA] flex items-center justify-center mx-auto text-[#525252]">
+              <PhoneCall className="w-4 h-4" />
+            </div>
+            <div className="text-[13.5px] font-semibold text-[#0A0A0A]">
+              No visit assignments yet
+            </div>
+            <p className="text-[12.5px] text-[#525252] max-w-md mx-auto">
+              Each active booked visit shows a <strong>Live Call</strong> action (for 2-phone WebRTC audio + real-time AI monitoring). Add records in <strong>Records &amp; Shifts</strong> and click <strong>+ Book Visit</strong> to create one.
+            </p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <Link
+                href="/visits/records"
+                className="px-3.5 py-2 text-[12.5px] font-medium bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[#0A0A0A]"
+              >
+                Records &amp; Shifts
+              </Link>
+              <Link
+                href="/visits/allot"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold bg-[#0A0A0A] hover:bg-[#1F1F1F] text-white rounded"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#D4A843]" /> Book Visit
+              </Link>
+            </div>
           </div>
         ) : (
           <table className="w-full text-left border-collapse text-[13px]">
@@ -439,9 +461,9 @@ export default function AdminVisitsDashboard() {
                       {canCancel && (
                         <Link
                           href={`/visits/call/${a.id}`}
-                          className="text-[#246A3D] font-semibold hover:underline inline-flex items-center gap-1"
+                          className="px-2.5 py-1 bg-[#0A0A0A] hover:bg-[#262626] text-white rounded text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
                         >
-                          <PhoneCall className="w-3.5 h-3.5" /> Live Call
+                          <PhoneCall className="w-3 h-3 text-[#D4A843]" /> Live Call
                         </Link>
                       )}
                       {canReassign && (

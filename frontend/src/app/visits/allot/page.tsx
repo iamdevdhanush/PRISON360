@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, ClipboardList } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Loader2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 interface PrisonerOpt {
@@ -40,60 +41,98 @@ interface AvailabilityRes {
   constables_empty_reason?: string | null;
 }
 
+function getDefaultIstSlot(): { date: string; time: string } {
+  // Pick an upcoming slot in IST: at least 15 minutes from now, rounded up to the next 15-minute mark.
+  const stepMs = 15 * 60 * 1000;
+  const upcomingUtcMs = Math.ceil((Date.now() + stepMs) / stepMs) * stepMs;
+  const istIso = new Date(upcomingUtcMs + 5.5 * 3600 * 1000).toISOString();
+  return {
+    date: istIso.slice(0, 10),
+    time: istIso.slice(11, 16),
+  };
+}
+
 export default function AllotVisitPage() {
   const router = useRouter();
   const [prisoners, setPrisoners] = useState<PrisonerOpt[]>([]);
   const [visitors, setVisitors] = useState<VisitorOpt[]>([]);
+  const [loadingRecords, setLoadingRecords] = useState(true);
+  const [recordsError, setRecordsError] = useState("");
 
+  const [initialSlot] = useState(getDefaultIstSlot);
   const [prisonerId, setPrisonerId] = useState("");
   const [visitorId, setVisitorId] = useState("");
-  const [visitDate, setVisitDate] = useState(() => {
-    const now = new Date(Date.now() + 5.5 * 3600 * 1000);
-    return now.toISOString().slice(0, 10);
-  });
-  const [startTimeStr, setStartTimeStr] = useState("10:00");
+  const [visitDate, setVisitDate] = useState(initialSlot.date);
+  const [startTimeStr, setStartTimeStr] = useState(initialSlot.time);
   const [duration, setDuration] = useState(30);
 
   const [availability, setAvailability] = useState<AvailabilityRes | null>(null);
   const [checking, setChecking] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState("");
   const [roomId, setRoomId] = useState("");
   const [constableId, setConstableId] = useState("");
 
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
+    setLoadingRecords(true);
+    setRecordsError("");
     Promise.all([
       apiFetch<PrisonerOpt[]>("/visit-prisoners?active_only=true"),
       apiFetch<VisitorOpt[]>("/visitors?active_only=true"),
     ])
       .then(([p, v]) => {
-        setPrisoners(p);
-        setVisitors(v);
+        if (cancelled) return;
+        setPrisoners(Array.isArray(p) ? p : []);
+        setVisitors(Array.isArray(v) ? v : []);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load prisoners/visitors."));
+      .catch((err) => {
+        if (cancelled) return;
+        setRecordsError(err instanceof Error ? err.message : "Failed to load prisoners/visitors.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRecords(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Reload free rooms & constables whenever date, start time, or duration changes
   useEffect(() => {
     if (!visitDate || !startTimeStr || !duration) return;
-    const startIso = new Date(`${visitDate}T${startTimeStr}:00+05:30`).toISOString();
+    let cancelled = false;
+    const parsed = new Date(`${visitDate}T${startTimeStr}:00+05:30`);
+    if (Number.isNaN(parsed.getTime())) return;
+    const startIso = parsed.toISOString();
     setChecking(true);
-    setError("");
+    setAvailabilityError("");
     apiFetch<AvailabilityRes>(
       `/assignments/availability?start_time=${encodeURIComponent(startIso)}&duration_minutes=${duration}`
     )
       .then((res) => {
+        if (cancelled) return;
         setAvailability(res);
         // Clear invalid selections automatically
         setRoomId((prev) => (res.free_rooms.some((r) => r.id === prev) ? prev : ""));
         setConstableId((prev) => (res.free_constables.some((c) => c.id === prev) ? prev : ""));
         setIdempotencyKey(crypto.randomUUID());
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to check availability."))
-      .finally(() => setChecking(false));
+      .catch((err) => {
+        if (cancelled) return;
+        setAvailability(null);
+        setAvailabilityError(err instanceof Error ? err.message : "Failed to check availability.");
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [visitDate, startTimeStr, duration]);
 
   const selectedPrisoner = prisoners.find((p) => p.id === prisonerId);
@@ -105,11 +144,13 @@ export default function AllotVisitPage() {
     prisonerId && visitorId && visitDate && startTimeStr && roomId && constableId && !submitting
   );
 
+  const displayError = submitError || recordsError || availabilityError;
+
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     if (!canConfirm) return;
     setSubmitting(true);
-    setError("");
+    setSubmitError("");
     setSuccess("");
     try {
       const startIso = new Date(`${visitDate}T${startTimeStr}:00+05:30`).toISOString();
@@ -128,7 +169,7 @@ export default function AllotVisitPage() {
       setSuccess(`Assignment ${created.assignment_code} confirmed and constable notified!`);
       setTimeout(() => router.push("/visits"), 1200);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Booking failed.");
+      setSubmitError(err instanceof Error ? err.message : "Booking failed.");
     } finally {
       setSubmitting(false);
     }
@@ -136,25 +177,33 @@ export default function AllotVisitPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      <div>
-        <h1 className="font-display text-[24px] font-bold text-[#0A0A0A] flex items-center gap-2">
-          <ClipboardList className="w-6 h-6 text-[#246A3D]" /> Book Visit &amp; Allot Constable
-        </h1>
-        <p className="text-[13px] text-[#525252]">
-          Select prisoner, visitor, and time slot (IST). Only available rooms and on-shift constables are shown.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="font-display text-[24px] font-bold text-[#0A0A0A] flex items-center gap-2">
+            <ClipboardList className="w-6 h-6 text-[#D4A843]" /> Book Visit &amp; Allot Constable
+          </h1>
+          <p className="text-[13px] text-[#525252]">
+            Select prisoner, visitor, and time slot (IST). Only available rooms and on-shift constables are shown.
+          </p>
+        </div>
+        <Link
+          href="/visits"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A] self-start sm:self-auto"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Back to Visits
+        </Link>
       </div>
 
-      {error && (
+      {displayError && (
         <div className="p-3.5 rounded bg-[#FDF3F3] border border-[#EAC6C6] text-[13px] text-[#8A2424] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+          <span>{displayError}</span>
         </div>
       )}
       {success && (
-        <div className="p-3.5 rounded bg-[#EAF3ED] border border-[#B6D6C1] text-[13px] text-[#254C33] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{success}</span>
+        <div className="p-3.5 rounded bg-[#F5F5F3] border border-[#D4A843] text-[13px] text-[#0A0A0A] flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#B88C28]" />
+          <span className="font-medium">{success}</span>
         </div>
       )}
 
@@ -162,71 +211,89 @@ export default function AllotVisitPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* 1. Prisoner */}
           <div>
-            <label className="block text-[12px] font-semibold text-[#24372B] mb-1">1. Select Prisoner</label>
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">
+              1. Select Prisoner {loadingRecords && <span className="font-normal text-[#737373]">(loading…)</span>}
+            </label>
             <select
               required
+              disabled={loadingRecords}
               value={prisonerId}
               onChange={(e) => setPrisonerId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0A0A0A]"
             >
-              <option value="">-- Choose Prisoner --</option>
+              <option value="">{loadingRecords ? "Loading prisoners…" : "-- Choose Prisoner --"}</option>
               {prisoners.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.prisoner_code} — {p.full_name} (Block {p.block_ward || "-"} / Cell {p.cell_number || "-"})
                 </option>
               ))}
             </select>
-            {prisoners.length === 0 && (
-              <p className="text-[11.5px] text-[#8A2424] mt-1">No active prisoners found. Add prisoners in Records first.</p>
+            {!loadingRecords && !recordsError && prisoners.length === 0 && (
+              <p className="text-[11.5px] text-[#8A2424] mt-1">
+                No active prisoners found. Add prisoners in{" "}
+                <Link href="/visits/records" className="underline font-semibold">
+                  Records &amp; Shifts
+                </Link>{" "}
+                first.
+              </p>
             )}
           </div>
 
           {/* 2. Visitor */}
           <div>
-            <label className="block text-[12px] font-semibold text-[#24372B] mb-1">2. Select Visitor</label>
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">
+              2. Select Visitor {loadingRecords && <span className="font-normal text-[#737373]">(loading…)</span>}
+            </label>
             <select
               required
+              disabled={loadingRecords}
               value={visitorId}
               onChange={(e) => setVisitorId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0A0A0A]"
             >
-              <option value="">-- Choose Visitor --</option>
+              <option value="">{loadingRecords ? "Loading visitors…" : "-- Choose Visitor --"}</option>
               {visitors.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.visitor_code} — {v.full_name} ({v.relationship_type})
                 </option>
               ))}
             </select>
-            {visitors.length === 0 && (
-              <p className="text-[11.5px] text-[#8A2424] mt-1">No active visitors found. Add visitors in Records first.</p>
+            {!loadingRecords && !recordsError && visitors.length === 0 && (
+              <p className="text-[11.5px] text-[#8A2424] mt-1">
+                No active visitors found. Add visitors in{" "}
+                <Link href="/visits/records" className="underline font-semibold">
+                  Records &amp; Shifts
+                </Link>{" "}
+                first.
+              </p>
             )}
           </div>
         </div>
 
         {/* 3. Date, Start Time, Duration */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#ECE9DC]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E5E5E0]">
           <div>
-            <label className="block text-[12px] font-semibold text-[#24372B] mb-1">3. Visit Date (IST)</label>
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">3. Visit Date (IST)</label>
             <input
               type="date"
               required
               value={visitDate}
               onChange={(e) => setVisitDate(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-[#24372B] mb-1">Start Time (IST)</label>
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Start Time (IST)</label>
             <input
               type="time"
               required
               value={startTimeStr}
               onChange={(e) => setStartTimeStr(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-[#24372B] mb-1">Duration (Minutes)</label>
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Duration (Minutes)</label>
             <input
               type="number"
               min={5}
@@ -234,22 +301,32 @@ export default function AllotVisitPage() {
               required
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value) || 30)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
             />
           </div>
         </div>
 
         {/* 4 & 5. Free Rooms & Free Constables */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#ECE9DC]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E5E5E0]">
           <div>
-            <label className="block text-[12px] font-semibold text-[#24372B] mb-1">
-              4. Free Meeting Room {checking && "(checking…)"}
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
+              <span>4. Free Meeting Room</span>
+              {checking && (
+                <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
+                  <Loader2 className="w-3 h-3 animate-spin" /> checking…
+                </span>
+              )}
+              {!checking && availability && (
+                <span className="font-mono text-[11px] font-medium text-[#525252]">
+                  ({availability.free_rooms.length} free)
+                </span>
+              )}
             </label>
             <select
               required
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
             >
               <option value="">-- Choose Free Room --</option>
               {(availability?.free_rooms || []).map((r) => (
@@ -258,20 +335,30 @@ export default function AllotVisitPage() {
                 </option>
               ))}
             </select>
-            {availability && availability.free_rooms.length === 0 && (
+            {!checking && availability && availability.free_rooms.length === 0 && (
               <p className="text-[11.5px] text-[#9A5B13] mt-1">{availability.rooms_empty_reason}</p>
             )}
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold text-[#24372B] mb-1">
-              5. Free On-Shift Constable {checking && "(checking…)"}
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
+              <span>5. Free On-Shift Constable</span>
+              {checking && (
+                <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
+                  <Loader2 className="w-3 h-3 animate-spin" /> checking…
+                </span>
+              )}
+              {!checking && availability && (
+                <span className="font-mono text-[11px] font-medium text-[#525252]">
+                  ({availability.free_constables.length} free)
+                </span>
+              )}
             </label>
             <select
               required
               value={constableId}
               onChange={(e) => setConstableId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
             >
               <option value="">-- Choose Free Constable --</option>
               {(availability?.free_constables || []).map((c) => (
@@ -280,7 +367,7 @@ export default function AllotVisitPage() {
                 </option>
               ))}
             </select>
-            {availability && availability.free_constables.length === 0 && (
+            {!checking && availability && availability.free_constables.length === 0 && (
               <p className="text-[11.5px] text-[#9A5B13] mt-1">{availability.constables_empty_reason}</p>
             )}
           </div>
@@ -310,7 +397,7 @@ export default function AllotVisitPage() {
           <button
             type="submit"
             disabled={!canConfirm}
-            className="px-5 py-2.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm"
+            className="px-5 py-2.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm transition-colors"
           >
             {submitting ? "Confirming…" : "Confirm Allotment"}
           </button>

@@ -124,10 +124,18 @@ export default function LiveMonitoringPage() {
       }
       setAudioLevel(Math.min(100, Math.round(Math.sqrt(sum / bufferLength) * 240)));
 
-      ctx.fillStyle = "#F5F5F3";
+      ctx.fillStyle = "#080808";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Subtle center reference hairline
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(212, 168, 67, 0.22)";
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height / 2);
+      ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.stroke();
+      // Crisp live audio waveform in muted brass
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#0A0A0A";
+      ctx.strokeStyle = "#D4A843";
       ctx.beginPath();
       const sliceWidth = canvas.width / bufferLength;
       let x = 0;
@@ -452,28 +460,23 @@ export default function LiveMonitoringPage() {
     <div className="space-y-6">
       <PageHeader
         title="Live Monitoring"
-        description={
-          isSarvam
-            ? `Native-script Indian-language transcription via ${engineLabel} — works in all browsers.`
-            : `Offline transcription via ${engineLabel} — works in Brave, Chrome, Edge, and Firefox.`
-        }
         actions={
           <div className="flex items-center gap-2.5">
             <StatusBadge status={state} />
-            <span className="font-mono text-[13px] px-2.5 py-1 bg-canvas-subtle border border-canvas-border rounded-sm text-[#0A0A0A] tabular-nums">
+            <span className="font-mono text-[13px] font-semibold px-2.5 py-1 bg-[#F5F5F3] border border-[#E0E0DA] rounded-sm text-[#0A0A0A] tabular-nums">
               {formatDuration(elapsed)}
             </span>
             {!isRunning ? (
               <button
                 onClick={startMonitoring}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#0A0A0A] hover:bg-[#0A0A0A] text-white text-[13px] font-semibold rounded-sm"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#0A0A0A] hover:bg-[#1F1F1F] text-white text-[13px] font-semibold rounded-sm transition-colors shadow-sm"
               >
-                <Mic className="w-4 h-4" /> Connect Mic
+                <Mic className="w-4 h-4 text-[#D4A843]" /> Connect Mic
               </button>
             ) : (
               <button
                 onClick={stopMonitoring}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-critical hover:bg-[#962e2e] text-white text-[13px] font-semibold rounded-sm"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#C62828] hover:bg-[#9E1F1F] text-white text-[13px] font-semibold rounded-sm transition-colors shadow-sm"
               >
                 <MicOff className="w-4 h-4" /> Stop &amp; Save
               </button>
@@ -483,10 +486,10 @@ export default function LiveMonitoringPage() {
       />
 
       {isSarvam && (
-        <div className="p-3 bg-[#F5F5F3] border border-[#D49A45]/40 rounded-sm text-[12px] text-[#0A0A0A] flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-[#B57B27] shrink-0" />
+        <div className="px-3.5 py-2.5 bg-[#FFF9EB] border border-[#E8CFA0] border-l-2 border-l-[#D4A843] rounded-sm text-[12px] text-[#5C3D0E] flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 text-[#B7791F] shrink-0" />
           <span>
-            <strong>Cloud API Active ({engineLabel})</strong> — Consented demo mode only. Audio chunks are sent to Sarvam AI API for native-script transcription (no English translation).
+            <strong className="text-[#3D2808]">Cloud API Active ({engineLabel})</strong> — Consented demo mode only. Audio chunks are sent to Sarvam AI API for native-script transcription (no English translation).
           </span>
         </div>
       )}
@@ -576,9 +579,10 @@ export default function LiveMonitoringPage() {
 
       <div className="grid lg:grid-cols-12 gap-5 items-stretch">
         {/* LEFT PANEL */}
-        <section className="lg:col-span-3 bg-white border border-canvas-border rounded-sm flex flex-col">
-          <div className="px-4 py-3 border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-            Audio Sources
+        <section className="lg:col-span-3 bg-white border border-canvas-border border-t-2 border-t-[#0A0A0A] rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="px-4 py-3 bg-[#FAFAFA] border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A] flex items-center justify-between">
+            <span>Audio Sources</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#D4A843]" />
           </div>
           <div className="p-4 space-y-4 flex-1">
             <div>
@@ -655,15 +659,32 @@ export default function LiveMonitoringPage() {
         </section>
 
         {/* CENTRE PANEL */}
-        <section className="lg:col-span-6 bg-white border border-canvas-border rounded-sm flex flex-col">
-          <div className="p-4 border-b border-canvas-border space-y-3">
-            <canvas ref={canvasRef} width={540} height={80} className="w-full h-[80px] bg-[#F5F5F3] border border-canvas-border rounded-sm" />
-            <div className="flex items-center justify-between gap-3 pt-1 text-[11.5px] leading-normal text-ink-secondary">
+        <section className="lg:col-span-6 bg-white border border-canvas-border border-t-2 border-t-[#D4A843] rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="p-4 border-b border-canvas-border space-y-2.5 bg-[#FCFCFB]">
+            <div className="relative rounded-sm overflow-hidden border border-[#1F1F1F] bg-[#080808]">
+              <canvas ref={canvasRef} width={540} height={84} className="w-full h-[84px] block bg-[#080808]" />
+              {!isRunning && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <span className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#D4A843]/55">
+                    Audio Input Standby
+                  </span>
+                </div>
+              )}
+              {isRunning && (
+                <div className="pointer-events-none absolute top-2 left-2.5 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-white/85">LIVE</span>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3 pt-0.5 text-[11.5px] leading-normal text-ink-secondary">
               <span className="flex items-center gap-1.5 truncate">
-                <Radio className={`w-3.5 h-3.5 shrink-0 ${isRunning ? "text-success" : "text-ink-tertiary"}`} />
+                <Radio className={`w-3.5 h-3.5 shrink-0 ${isRunning ? "text-[#1B7A43]" : "text-ink-tertiary"}`} />
                 <span className="truncate">{statusMessage}</span>
               </span>
-              <span className="tabular-nums shrink-0 font-mono">LVL {audioLevel}%</span>
+              <span className={`tabular-nums shrink-0 font-mono font-semibold px-2 py-0.5 rounded-sm text-[10.5px] ${isRunning ? "bg-[#EDF7F1] text-[#145A32]" : "bg-[#F2F2EE] text-[#525252]"}`}>
+                LVL {audioLevel}%
+              </span>
             </div>
           </div>
 
@@ -718,9 +739,15 @@ export default function LiveMonitoringPage() {
         </section>
 
         {/* RIGHT PANEL */}
-        <section className="lg:col-span-3 bg-white border border-canvas-border rounded-sm flex flex-col">
-          <div className="px-4 py-3 border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-2">
-            <Bell className="w-3.5 h-3.5 text-[#0A0A0A]" /> AI Review Flags ({alerts.length})
+        <section className={`lg:col-span-3 bg-white border border-canvas-border border-t-2 rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${alerts.length > 0 ? "border-t-[#C62828]" : "border-t-[#0A0A0A]"}`}>
+          <div className="px-4 py-3 bg-[#FAFAFA] border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
+            <span className="flex items-center gap-2 text-[#0A0A0A]">
+              <Bell className={`w-3.5 h-3.5 ${alerts.length > 0 ? "text-[#C62828]" : "text-[#D4A843]"}`} />
+              AI Review Flags
+            </span>
+            <span className={`font-mono text-[10.5px] px-1.5 py-0.5 rounded-sm tabular-nums ${alerts.length > 0 ? "bg-[#FDF2F2] text-[#8E1B1B]" : "bg-[#F0F0EC] text-[#525252]"}`}>
+              {alerts.length}
+            </span>
           </div>
           <div className="flex-1 divide-y divide-canvas-border min-h-[280px] max-h-[520px] overflow-y-auto">
             {alerts.length === 0 ? (
