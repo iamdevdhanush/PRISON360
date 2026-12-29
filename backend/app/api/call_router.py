@@ -273,6 +273,7 @@ def get_call_state(
         "prisoner_name": a.prisoner.full_name,
         "prisoner_code": a.prisoner.prisoner_code,
         "visitor_name": a.visitor.full_name,
+        "visitor_code": a.visitor.visitor_code,
     }
     if is_admin:
         assignment_info.update({
@@ -288,7 +289,11 @@ def get_call_state(
         "assignment": assignment_info,
         "role": auth["role"],
         "live_session_id": session.id if session else None,
+        "session_code": session.session_code if session else f"CALL-{a.assignment_code}",
         "session_status": session.status if session else "WAITING",
+        "started_at": as_utc(session.started_at).isoformat() if session and session.started_at else None,
+        "ended_at": as_utc(session.ended_at).isoformat() if session and session.ended_at else None,
+        "duration_seconds": round(float(session.duration_seconds or 0.0), 1) if session else 0.0,
         "chunks_received": session.chunks_received if session else 0,
         "presence": presence,
         "asr_engine": get_asr_adapter().status_info(),
@@ -468,12 +473,27 @@ async def stop_call_session(
     _authorize_call_access(a.id, db, bearer_token=bearer_token, query_token=token)
     session_code = f"CALL-{a.assignment_code}"
     session = db.query(LiveSession).filter(LiveSession.session_code == session_code).first()
+    ended_at_iso = datetime.now(timezone.utc).isoformat()
+    duration_sec = 0.0
     if session:
+        now_utc = datetime.now(timezone.utc)
         session.status = "STOPPED"
-        session.ended_at = datetime.now(timezone.utc)
+        session.ended_at = now_utc
+        if session.started_at:
+            duration_sec = max(0.0, (now_utc - as_utc(session.started_at)).total_seconds())
+            session.duration_seconds = round(duration_sec, 1)
+        ended_at_iso = now_utc.isoformat()
         db.commit()
-    await call_hub.broadcast_all(a.id, {"type": "call.ended", "assignment_id": a.id})
-    return {"status": "STOPPED", "assignment_id": a.id}
+    await call_hub.broadcast_all(
+        a.id,
+        {
+            "type": "call.ended",
+            "assignment_id": a.id,
+            "ended_at": ended_at_iso,
+            "duration_seconds": round(duration_sec, 1),
+        },
+    )
+    return {"status": "STOPPED", "assignment_id": a.id, "ended_at": ended_at_iso, "duration_seconds": round(duration_sec, 1)}
 
 
 # ==============================================================================

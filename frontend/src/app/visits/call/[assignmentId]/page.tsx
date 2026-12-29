@@ -76,12 +76,17 @@ interface CallStateRes {
     prisoner_block?: string;
     prisoner_cell?: string;
     visitor_name: string;
+    visitor_code?: string;
     visitor_relationship?: string;
     constable_name?: string;
     constable_badge?: string;
     status: string;
   };
+  session_code?: string;
   session_status: string;
+  started_at?: string | null;
+  ended_at?: string | null;
+  duration_seconds?: number;
   chunks_received: number;
   presence: {
     prisoner_connected: boolean;
@@ -111,6 +116,13 @@ const CONTEXT_BADGE: Record<string, string> = {
   ROUTINE_CONTEXT: "bg-[#EAF3ED] text-[#254C33] border-[#B6D6C1]",
 };
 
+function fmtMMSS(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
 export default function JuryCallMonitorPage() {
   const params = useParams<{ assignmentId: string }>();
   const assignmentId = params?.assignmentId || "";
@@ -127,6 +139,9 @@ export default function JuryCallMonitorPage() {
   });
   const [copiedRole, setCopiedRole] = useState<"prisoner" | "visitor" | null>(null);
   const [statusNote, setStatusNote] = useState("");
+  const [asrWarning, setAsrWarning] = useState("");
+  const [endedAt, setEndedAt] = useState<string | null>(null);
+  const [callDurationSec, setCallDurationSec] = useState(0);
   const [error, setError] = useState("");
   const [wsConnected, setWsConnected] = useState(false);
 
@@ -149,6 +164,8 @@ export default function JuryCallMonitorPage() {
       setItems(st.items || []);
       setPresence(st.presence);
       setJoinLinks(links);
+      if (st.ended_at) setEndedAt(st.ended_at);
+      if (st.duration_seconds) setCallDurationSec(st.duration_seconds);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load live call monitor.");
@@ -193,8 +210,13 @@ export default function JuryCallMonitorPage() {
             setStatusNote("");
           } else if (data.type === "call.status" && data.note) {
             setStatusNote(data.note);
+            if (data.status === "FAILED" || data.status === "TRANSCRIPTION_PENDING") {
+              setAsrWarning(data.note);
+            }
           } else if (data.type === "call.ended") {
             setPresence((p) => ({ ...p, call_status: "STOPPED" }));
+            if (data.ended_at) setEndedAt(data.ended_at);
+            if (typeof data.duration_seconds === "number") setCallDurationSec(data.duration_seconds);
             setStatusNote("Call session ended.");
           }
         } catch {
@@ -214,6 +236,13 @@ export default function JuryCallMonitorPage() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [items.length]);
+
+  // Live ticking call duration while CALL_ACTIVE
+  useEffect(() => {
+    if (presence.call_status !== "CALL_ACTIVE") return;
+    const t = setInterval(() => setCallDurationSec((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [presence.call_status]);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const prisonerUrl = joinLinks ? `${origin}${joinLinks.prisoner_path}` : "";
@@ -311,6 +340,59 @@ export default function JuryCallMonitorPage() {
       {error && (
         <div className="p-3 rounded bg-[#FDF3F3] border border-[#EAC6C6] text-[13px] text-[#8A2424]">{error}</div>
       )}
+
+      {/* End-Call Status Banner */}
+      {endedAt && (
+        <div className="p-3 rounded bg-[#F3F2EC] border border-[#DCD8C8] text-[12.5px] text-[#24372B] flex items-center justify-between gap-2">
+          <span>
+            <strong>Call Ended:</strong>{" "}
+            {new Date(endedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+          </span>
+          <span className="font-mono font-semibold">Total Duration: {fmtMMSS(callDurationSec)}</span>
+        </div>
+      )}
+
+      {/* Transcription Failure / Pending Warning */}
+      {asrWarning && (
+        <div className="p-3 rounded bg-[#FEF2DA] border border-[#EBD2A0] text-[12.5px] text-[#8A4D09] flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span><strong>Transcription Notice:</strong> {asrWarning}</span>
+        </div>
+      )}
+
+      {/* Officer Summary Strip: Active Call ID, Participants, Duration, Connection Status */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-[#DCD8C8] rounded-lg p-3 shadow-sm">
+          <div className="text-[11px] uppercase font-semibold text-[#5B6B5E]">Active Call ID</div>
+          <div className="font-mono text-[13.5px] font-bold text-[#14291D] mt-0.5 truncate">
+            {state?.session_code || `CALL-${state?.assignment.assignment_code || ""}`}
+          </div>
+        </div>
+        <div className="bg-white border border-[#DCD8C8] rounded-lg p-3 shadow-sm">
+          <div className="text-[11px] uppercase font-semibold text-[#5B6B5E]">Participants</div>
+          <div className="font-mono text-[12.5px] font-semibold text-[#14291D] mt-0.5 truncate">
+            {state?.assignment.prisoner_code || "—"} ↔ {state?.assignment.visitor_code || "—"}
+          </div>
+        </div>
+        <div className="bg-white border border-[#DCD8C8] rounded-lg p-3 shadow-sm">
+          <div className="text-[11px] uppercase font-semibold text-[#5B6B5E]">Call Duration</div>
+          <div className="font-mono text-[16px] font-bold text-[#184029] tabular-nums mt-0.5">
+            {fmtMMSS(callDurationSec)}
+          </div>
+        </div>
+        <div className="bg-white border border-[#DCD8C8] rounded-lg p-3 shadow-sm">
+          <div className="text-[11px] uppercase font-semibold text-[#5B6B5E]">Connection Status</div>
+          <div className="text-[13px] font-bold text-[#14291D] mt-0.5">
+            {presence.call_status === "CALL_ACTIVE"
+              ? "Both Connected"
+              : presence.call_status === "STOPPED"
+                ? "Ended"
+                : presence.prisoner_connected || presence.visitor_connected
+                  ? "Waiting for Peer"
+                  : "Waiting"}
+          </div>
+        </div>
+      </div>
 
       {/* Mobile Join Links Bar */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -425,6 +507,9 @@ export default function JuryCallMonitorPage() {
                         >
                           {entry.segment.speaker_label}
                         </span>
+                        <span className="font-mono text-[11px] font-semibold text-[#184029]">
+                          [{fmtMMSS(entry.segment.start_time_sec)}–{fmtMMSS(entry.segment.end_time_sec)}]
+                        </span>
                         <span className="font-mono text-[11px] text-[#526358]">
                           {entry.segment.language_label || entry.segment.language_code}
                         </span>
@@ -527,8 +612,11 @@ export default function JuryCallMonitorPage() {
                     </span>
                   </div>
                   <div className="text-[12.5px] text-[#14291D] font-medium">“{entry.alert!.excerpt}”</div>
-                  <div className="text-[11px] text-[#617065] font-mono">
-                    {entry.segment.speaker_label} · {entry.alert!.alert_code}
+                  <div className="flex items-center justify-between text-[11px] text-[#617065] font-mono">
+                    <span>{entry.segment.speaker_label} · {entry.alert!.alert_code}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#EAC6C6] text-[#8A2424] font-semibold">
+                      {entry.alert!.status}
+                    </span>
                   </div>
                 </div>
               ))

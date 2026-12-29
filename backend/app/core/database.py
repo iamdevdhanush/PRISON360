@@ -60,6 +60,10 @@ def ensure_additive_columns() -> None:
             ("gender", "VARCHAR(20)"),
             ("is_active", "BOOLEAN DEFAULT TRUE"),
         ],
+        "recordings": [
+            ("processing_progress", "INTEGER DEFAULT 0"),
+            ("processing_stage", "VARCHAR(40) DEFAULT 'UPLOADED'"),
+        ],
     }
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
