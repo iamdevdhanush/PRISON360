@@ -69,6 +69,12 @@ export default function AdminPage() {
 
   useEffect(() => {
     refreshAll();
+    if (typeof window !== "undefined") {
+      const requestedTab = new URLSearchParams(window.location.search).get("tab");
+      if (requestedTab && TABS.some((t) => t.id === requestedTab)) {
+        setTab(requestedTab);
+      }
+    }
   }, []);
 
   async function registerUser(e: React.FormEvent) {

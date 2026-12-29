@@ -8,6 +8,72 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 
+def validate_audio_bytes(data: bytes, filename: str) -> Tuple[bool, str, float, Optional[int], Optional[int], List[float]]:
+    """Validate actual container & decodable audio stream via stdlib wave / PyAV.
+
+    Rejects fake extensions, empty payloads, truncated/corrupt headers, and files without an audio stream.
+    Returns (is_valid, error_message, duration_sec, sample_rate, channels, peaks).
+    """
+    import tempfile
+
+    if not data or len(data) < 32:
+        return False, "Uploaded file is empty or too small to be a valid audio recording.", 0.0, None, None, []
+
+    ext = Path(filename or "audio.wav").suffix.lower() or ".wav"
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
+            tmp.write(data)
+            tmp_path = Path(tmp.name)
+
+        # Quick check for uncompressed WAV header + non-truncated data
+        if ext == ".wav":
+            if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+                return False, "Invalid WAV container header (expected RIFF/WAVE).", 0.0, None, None, []
+            try:
+                with wave.open(str(tmp_path), "rb") as wf:
+                    sr = wf.getframerate()
+                    ch = wf.getnchannels()
+                    n_frames = wf.getnframes()
+                    if sr <= 0 or ch <= 0 or n_frames <= 0:
+                        return False, "WAV file contains no decodable audio frames.", 0.0, None, None, []
+                    duration = round(n_frames / float(sr), 2)
+                    peaks = _extract_wav_peaks(wf, n_frames, ch, wf.getsampwidth(), bars=72)
+                    return True, "", duration, sr, ch, peaks
+            except Exception as exc:
+                return False, f"Corrupt or truncated WAV file: {str(exc)[:140]}", 0.0, None, None, []
+
+        # General container & codec probe via PyAV (MP3, M4A, OGG, WebM, FLAC)
+        try:
+            import av
+
+            with av.open(str(tmp_path)) as container:
+                audio_stream = next((s for s in container.streams if s.type == "audio"), None)
+                if audio_stream is None:
+                    return False, "No audio stream found inside uploaded container.", 0.0, None, None, []
+                sr = audio_stream.rate
+                ch = audio_stream.channels
+                duration = 0.0
+                if container.duration:
+                    duration = round(float(container.duration) / av.time_base, 2)
+                elif audio_stream.duration and audio_stream.time_base:
+                    duration = round(float(audio_stream.duration * audio_stream.time_base), 2)
+                peaks, decoded_dur = _extract_av_peaks(container, audio_stream, bars=72)
+                if decoded_dur <= 0.0 and not peaks:
+                    return False, "Audio stream could not be decoded (corrupt or unsupported codec).", 0.0, None, None, []
+                if duration <= 0.0:
+                    duration = decoded_dur
+                return True, "", duration, sr, ch, peaks
+        except Exception as exc:
+            return False, f"Corrupt or unsupported audio file: {str(exc)[:140]}", 0.0, None, None, []
+    finally:
+        if tmp_path and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass
+
+
 def inspect_audio_metadata(audio_path: Path) -> Tuple[float, Optional[int], Optional[int], List[float]]:
     """Return (duration_sec, sample_rate, channels, waveform_peaks[<=80])."""
     ext = audio_path.suffix.lower()

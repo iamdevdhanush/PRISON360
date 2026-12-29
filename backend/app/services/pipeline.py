@@ -112,7 +112,13 @@ def analyze_and_persist_segment(
     now_iso = datetime.now(timezone.utc).isoformat()
 
     if result.should_alert:
-        # Duplicate-alert guard across reprocessing for identical recording/session + window + category
+        # Strict duplicate-alert guard per transcript segment AND recording/session window
+        seg_dup = (
+            db.query(Alert)
+            .join(Detection, Alert.detection_id == Detection.id)
+            .filter(Detection.segment_id == segment.id)
+            .first()
+        )
         dup_query = db.query(Alert).filter(
             Alert.category_code == result.category_code,
             Alert.timestamp_sec == segment.start_time_sec,
@@ -122,7 +128,7 @@ def analyze_and_persist_segment(
             dup_query = dup_query.filter(Alert.recording_id == recording.id)
         elif live_session:
             dup_query = dup_query.filter(Alert.live_session_id == live_session.id)
-        existing_alert = dup_query.first()
+        existing_alert = seg_dup or dup_query.first()
 
         if existing_alert is None:
             source_label = recording.reference_code if recording else (live_session.session_code if live_session else "STREAM")

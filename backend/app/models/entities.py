@@ -82,10 +82,15 @@ class Prisoner(Base):
     full_name: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
     prison_id: Mapped[str] = mapped_column(String(36), ForeignKey("prisons.id"), nullable=False, index=True)
     block_ward: Mapped[str] = mapped_column(String(80), default="")
+    cell_number: Mapped[str] = mapped_column(String(40), default="")
+    photo_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    age: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    gender: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     admission_date: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)  # ISO YYYY-MM-DD
     record_status: Mapped[str] = mapped_column(
         String(30), default="ACTIVE", index=True
     )  # ACTIVE | TRANSFERRED | RELEASED | ARCHIVED
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     calling_allowed: Mapped[bool] = mapped_column(Boolean, default=True)
     calling_restriction_reason: Mapped[str] = mapped_column(Text, default="")
     admin_notes: Mapped[str] = mapped_column(Text, default="")
@@ -187,7 +192,9 @@ class Recording(Base):
     consent_status: Mapped[str] = mapped_column(String(40), default="AUTHORISED_RECORDING")
     processing_status: Mapped[str] = mapped_column(
         String(30), default="UPLOADED"
-    )  # UPLOADED | PROCESSING | COMPLETED | TRANSCRIPTION_PENDING | FAILED
+    )  # UPLOADED | QUEUED | PROCESSING | COMPLETED | TRANSCRIPTION_PENDING | FAILED
+    processing_progress: Mapped[int] = mapped_column(Integer, default=0)
+    processing_stage: Mapped[str] = mapped_column(String(40), default="UPLOADED")
     processing_note: Mapped[str] = mapped_column(Text, default="")
     asr_engine_used: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     detected_languages: Mapped[list] = mapped_column(JSON, default=list)
@@ -423,4 +430,125 @@ class SystemSetting(Base):
     value: Mapped[dict] = mapped_column(JSON, default=dict)
     description: Mapped[str] = mapped_column(String(255), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+# ==============================================================================
+# PRISON VISIT & CONSTABLE ALLOTMENT MODELS
+# ==============================================================================
+
+
+class Visitor(Base):
+    __tablename__ = "visitors"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    visitor_code: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    phone: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    relationship_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    id_proof_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    id_proof_number: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class Constable(Base):
+    __tablename__ = "constables"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    constable_code: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), unique=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    badge_number: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    phone: Mapped[str] = mapped_column(String(30), default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    user: Mapped["User"] = relationship("User")
+    shifts: Mapped[List["DutyShift"]] = relationship(
+        "DutyShift", back_populates="constable", cascade="all, delete-orphan"
+    )
+
+
+class DutyShift(Base):
+    __tablename__ = "duty_shifts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    constable_id: Mapped[str] = mapped_column(String(36), ForeignKey("constables.id"), nullable=False, index=True)
+    start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    constable: Mapped["Constable"] = relationship("Constable", back_populates="shifts")
+
+
+class Room(Base):
+    __tablename__ = "rooms"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    room_number: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    location: Mapped[str] = mapped_column(String(160), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class Assignment(Base):
+    __tablename__ = "assignments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    assignment_code: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    prisoner_id: Mapped[str] = mapped_column(String(36), ForeignKey("prisoners.id"), nullable=False, index=True)
+    visitor_id: Mapped[str] = mapped_column(String(36), ForeignKey("visitors.id"), nullable=False, index=True)
+    constable_id: Mapped[str] = mapped_column(String(36), ForeignKey("constables.id"), nullable=False, index=True)
+    room_id: Mapped[str] = mapped_column(String(36), ForeignKey("rooms.id"), nullable=False, index=True)
+    start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(
+        String(30), default="ASSIGNED", nullable=False, index=True
+    )  # ASSIGNED | ACKNOWLEDGED | ARRIVED_AT_ROOM | COMPLETED | CANCELLED
+    idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
+    cancel_reason: Mapped[str] = mapped_column(Text, default="")
+    created_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    prisoner: Mapped["Prisoner"] = relationship("Prisoner")
+    visitor: Mapped["Visitor"] = relationship("Visitor")
+    constable: Mapped["Constable"] = relationship("Constable")
+    room: Mapped["Room"] = relationship("Room")
+    history: Mapped[List["AssignmentHistory"]] = relationship(
+        "AssignmentHistory", back_populates="assignment", cascade="all, delete-orphan"
+    )
+
+
+class AssignmentHistory(Base):
+    __tablename__ = "assignment_history"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    assignment_id: Mapped[str] = mapped_column(String(36), ForeignKey("assignments.id"), nullable=False, index=True)
+    actor_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(120), default="")
+    actor_role: Mapped[str] = mapped_column(String(40), default="")
+    action: Mapped[str] = mapped_column(String(60), nullable=False)
+    old_value: Mapped[dict] = mapped_column(JSON, default=dict)
+    new_value: Mapped[dict] = mapped_column(JSON, default=dict)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
+
+    assignment: Mapped["Assignment"] = relationship("Assignment", back_populates="history")
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    assignment_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("assignments.id"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
 

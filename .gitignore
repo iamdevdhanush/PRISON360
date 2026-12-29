@@ -29,11 +29,13 @@ backend/data/
 *.flac
 *.ogg
 
-# Node / Next.js
+# Node / Next.js / Cloudflare Workers build output
 node_modules/
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+frontend/.open-next/
+frontend/.wrangler/
 *.tsbuildinfo
 *.log
 npm-debug.log*

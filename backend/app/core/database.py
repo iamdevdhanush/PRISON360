@@ -18,9 +18,16 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
+# Normalize Render / Railway / Heroku style postgres:// or postgresql:// URLs for SQLAlchemy + psycopg2
+_db_url = settings.database_url
+if _db_url.startswith("postgres://"):
+    _db_url = "postgresql+psycopg2://" + _db_url[len("postgres://") :]
+elif _db_url.startswith("postgresql://"):
+    _db_url = "postgresql+psycopg2://" + _db_url[len("postgresql://") :]
+
 connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
 engine = create_engine(
-    settings.database_url,
+    _db_url,
     connect_args=connect_args,
     pool_pre_ping=True,
     future=True,
@@ -43,7 +50,7 @@ def ensure_additive_columns() -> None:
 
     additions = {
         "transcript_segments": [
-            ("speaker_uncertainty", "BOOLEAN DEFAULT 1"),
+            ("speaker_uncertainty", "BOOLEAN DEFAULT TRUE"),
             ("source_language_code", "VARCHAR(20)"),
             ("text_mode", "VARCHAR(30) DEFAULT 'ORIGINAL'"),
             ("translated_text", "TEXT"),
@@ -52,6 +59,17 @@ def ensure_additive_columns() -> None:
             ("surrounding_context", "TEXT DEFAULT ''"),
             ("english_translation", "TEXT"),
             ("evidence_strength", "VARCHAR(40) DEFAULT 'RULE_BASED_SCORE'"),
+        ],
+        "prisoners": [
+            ("cell_number", "VARCHAR(40) DEFAULT ''"),
+            ("photo_url", "VARCHAR(500)"),
+            ("age", "INTEGER"),
+            ("gender", "VARCHAR(20)"),
+            ("is_active", "BOOLEAN DEFAULT TRUE"),
+        ],
+        "recordings": [
+            ("processing_progress", "INTEGER DEFAULT 0"),
+            ("processing_stage", "VARCHAR(40) DEFAULT 'UPLOADED'"),
         ],
     }
     inspector = inspect(engine)

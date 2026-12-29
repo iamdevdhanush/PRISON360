@@ -101,7 +101,7 @@ export default function TranscriptsPage() {
                   </span>
                   <span className="text-[11.5px] px-1.5 py-0.5 bg-canvas-subtle rounded-sm text-ink-secondary">{r.language_label}</span>
                   {r.text_mode === "ENGLISH_TRANSLATION" && (
-                    <span className="text-[10.5px] px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#36462E] font-medium">
+                    <span className="text-[10.5px] px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#0A0A0A] font-medium">
                       English Translation
                     </span>
                   )}
@@ -111,7 +111,7 @@ export default function TranscriptsPage() {
                   <ContextBadge context={r.context_classification} />
                   {r.detection_category !== "ROUTINE" && <PriorityBadge priority={r.detection_priority} />}
                   {r.recording_id && (
-                    <Link href={`/recordings?id=${r.recording_id}&t=${r.start_time_sec}`} className="text-[12px] text-[#36462E] font-medium hover:underline">
+                    <Link href={`/recordings?id=${r.recording_id}&t=${r.start_time_sec}`} className="text-[12px] text-[#0A0A0A] font-medium hover:underline">
                       Open Audio
                     </Link>
                   )}

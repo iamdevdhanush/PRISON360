@@ -8,7 +8,7 @@ interface AuthContextValue {
   user: UserSummary | null;
   token: string | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<UserSummary>;
   logout: () => void;
   hasPermission: (perm: string) => boolean;
 }
@@ -51,6 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStoredToken(data.access_token);
     setToken(data.access_token);
     setUser(data.user);
+    return data.user;
   }, []);
 
   const hasPermission = useCallback(
@@ -74,4 +75,3 @@ export function useAuth() {
   if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
 }
-

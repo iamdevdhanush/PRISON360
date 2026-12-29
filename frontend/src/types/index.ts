@@ -103,7 +103,10 @@ export interface Recording {
   participant_label: string;
   consent_status: string;
   processing_status: string;
+  processing_progress?: number;
+  processing_stage?: string;
   processing_note: string;
+  review_status?: string;
   asr_engine_used?: string | null;
   detected_languages: string[];
   waveform_peaks: number[];
@@ -135,12 +138,15 @@ export interface AlertItem {
   detection_id: string;
   recording_id?: string | null;
   live_session_id?: string | null;
+  conversation_id?: string | null;
   category_code: string;
   category_name: string;
   priority: string;
   status: string;
   summary: string;
   excerpt: string;
+  ai_explanation?: string;
+  surrounding_context?: string;
   timestamp_sec: number;
   assigned_to_id?: string | null;
   assigned_to_name?: string | null;

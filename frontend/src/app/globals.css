@@ -4,17 +4,27 @@
 
 :root {
   --font-inter: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-manrope: "Manrope", "Inter", system-ui, sans-serif;
-  --surface-bg: #ffffff;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Unified Warm-Stone & Deep-Graphite Architectural Palette */
+  --surface-bg: #f6f6f3;
+  --surface-rail: #ecece7;
   --surface-panel: #ffffff;
-  --surface-elevated: #faf6e6;
-  --surface-border: #e2dcc5;
-  --text-primary: #1d2418;
-  --text-secondary: #525e49;
-  --text-muted: #737f69;
-  --olive: #4a5d3f;
-  --olive-deep: #36462e;
-  --sand: #faf3d6;
+  --surface-elevated: #fafaf8;
+  --surface-border: #e2e2db;
+  --surface-border-strong: #cfcfc6;
+
+  --text-primary: #141619;
+  --text-secondary: #575b62;
+  --text-muted: #7c8088;
+
+  --accent-black: #141619;
+  --accent-oled: #0e1012;
+  --accent-brass: #9a7424;
+  --accent-critical: #b42318;
+  --accent-warning: #b54708;
+  --accent-success: #067647;
 }
 
 @layer base {
@@ -24,66 +34,56 @@
     color: var(--text-primary);
     font-family: var(--font-inter);
     font-size: 14px;
-    line-height: 1.55;
-    letter-spacing: -0.006em;
+    line-height: 1.5;
+    letter-spacing: -0.008em;
     color-scheme: light;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   h1 {
-    font-family: var(--font-manrope);
-    font-size: 1.625rem;
-    line-height: 1.2;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    line-height: 1.18;
     font-weight: 700;
     letter-spacing: -0.028em;
-    color: var(--olive-deep);
-  }
-
-  h2 {
-    font-family: var(--font-manrope);
-    font-size: 0.975rem;
-    line-height: 1.35;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    color: var(--olive-deep);
-  }
-
-  h3 {
-    font-family: var(--font-manrope);
-    font-size: 0.875rem;
-    line-height: 1.4;
-    font-weight: 600;
-    letter-spacing: -0.01em;
     color: var(--text-primary);
   }
 
-  p {
-    line-height: 1.55;
+  h2 {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -0.016em;
+    color: var(--text-primary);
   }
 
-  /* Aligned table typography */
+  h3 {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    color: var(--text-primary);
+  }
+
   table th {
-    font-family: var(--font-manrope);
+    font-family: var(--font-inter);
     font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    font-weight: 600;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--text-secondary);
+    color: var(--text-muted);
     vertical-align: middle;
     line-height: 1.2;
   }
 
   table td {
     vertical-align: middle;
-    line-height: 1.4;
-  }
-
-  /* Consistent form & button baseline alignment */
-  button,
-  a {
-    line-height: 1.25;
+    line-height: 1.45;
   }
 
   input,
@@ -91,7 +91,7 @@
   textarea {
     font-family: var(--font-inter);
     font-size: 0.875rem;
-    line-height: 1.4;
+    line-height: 1.45;
     color: var(--text-primary);
   }
 
@@ -100,13 +100,8 @@
   textarea:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    outline: 2px solid rgba(74, 93, 63, 0.45);
+    outline: 2px solid rgba(20, 22, 25, 0.28);
     outline-offset: 1px;
-  }
-
-  /* Crisp white text on olive green solid buttons */
-  .bg-amberx {
-    color: #ffffff !important;
   }
 }
 
@@ -115,18 +110,117 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #ffffff;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d9d2b6;
-  border-radius: 3px;
+  background: #d2d2c9;
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--olive);
+  background: #8f939a;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural canvas — calm, zero neon orbs */
+.bg-canvas-editorial {
+  background-color: var(--surface-bg);
+}
+
+/* Primary surface classes (preserved class names for full cross-page harmony) */
+.p360-hero-gradient {
+  background-color: #16181c;
+  background-image: linear-gradient(160deg, #1b1e24 0%, #121417 100%);
+}
+
+.p360-header-gradient {
+  background-color: rgba(246, 246, 243, 0.88);
+  backdrop-filter: blur(12px);
+}
+
+.p360-sidebar-gradient {
+  background-color: var(--surface-rail);
+}
+
+.p360-btn-primary {
+  background-color: #141619;
+  color: #ffffff;
+}
+.p360-btn-primary:hover {
+  background-color: #252930;
+}
+
+.p360-card {
+  background-color: var(--surface-panel);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.625rem;
+  box-shadow: 0 1px 2px rgba(17, 19, 21, 0.035);
+}
+
+/* Quiet, tactile motion system */
+@keyframes p360-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes p360-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes p360-bar-wave {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes p360-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  70% {
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-p360-enter {
+  animation: p360-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-p360-shimmer {
+  animation: p360-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-p360-bar {
+  transform-origin: center bottom;
+  animation: p360-bar-wave 950ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-p360-check {
+  animation: p360-check-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

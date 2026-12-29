@@ -390,7 +390,7 @@ export default function AnnotationsPage() {
               onClick={() => setTab(t.key)}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-[13px] border-b-2 whitespace-nowrap transition-colors ${
                 active
-                  ? "border-[#4A5D3F] text-[#36462E] font-semibold bg-canvas-subtle/60"
+                  ? "border-[#0A0A0A] text-[#0A0A0A] font-semibold bg-canvas-subtle/60"
                   : "border-transparent text-ink-secondary hover:text-ink"
               }`}
             >
@@ -414,7 +414,7 @@ export default function AnnotationsPage() {
               <div className="flex justify-center">
                 <button
                   onClick={loadSyntheticFixtures}
-                  className="px-4 py-2 bg-[#4A5D3F] hover:bg-[#36462E] text-white text-[13px] font-medium rounded-sm"
+                  className="px-4 py-2 bg-[#0A0A0A] hover:bg-[#0A0A0A] text-white text-[13px] font-medium rounded-sm"
                 >
                   Load 30 Marked SYNTHETIC Dev Examples
                 </button>
@@ -429,7 +429,7 @@ export default function AnnotationsPage() {
                 {/* Queue nav bar */}
                 <div className="px-5 py-3 flex items-center justify-between gap-3 flex-wrap bg-canvas-subtle/50">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[12px] font-semibold text-[#36462E]">
+                    <span className="font-mono text-[12px] font-semibold text-[#0A0A0A]">
                       {current.sample_id}
                     </span>
                     <span className="font-mono text-[11px] text-ink-tertiary">
@@ -474,7 +474,7 @@ export default function AnnotationsPage() {
                     <span>Consent: <strong className="text-ink">{current.consent_status}</strong></span>
                     <span className="font-mono">v{current.dataset_version}</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 font-medium text-[#36462E]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#0A0A0A]">
                     {current.peer_labels_revealed ? (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5 text-success" />
@@ -482,7 +482,7 @@ export default function AnnotationsPage() {
                       </>
                     ) : (
                       <>
-                        <EyeOff className="w-3.5 h-3.5 text-[#4A5D3F]" />
+                        <EyeOff className="w-3.5 h-3.5 text-[#0A0A0A]" />
                         Blind Review ({current.submitted_pass_count >= 1 ? "Pass 2" : "Pass 1"})
                       </>
                     )}
@@ -507,7 +507,7 @@ export default function AnnotationsPage() {
                         type="button"
                         onClick={captureSelection}
                         disabled={!canAnnotate || isLocked}
-                        className="text-[11px] font-medium text-[#4A5D3F] hover:underline disabled:opacity-40"
+                        className="text-[11px] font-medium text-[#0A0A0A] hover:underline disabled:opacity-40"
                       >
                         Use Highlight as Evidence Span (Alt+E)
                       </button>
@@ -537,7 +537,7 @@ export default function AnnotationsPage() {
 
                   {!current.peer_labels_revealed && (
                     <div className="p-3 bg-canvas-subtle border border-canvas-border rounded-sm text-[12px] text-ink-secondary flex items-center gap-2">
-                      <EyeOff className="w-4 h-4 text-[#4A5D3F] shrink-0" />
+                      <EyeOff className="w-4 h-4 text-[#0A0A0A] shrink-0" />
                       Peer annotator labels are hidden server-side until both independent passes are submitted.
                     </div>
                   )}
@@ -578,7 +578,7 @@ export default function AnnotationsPage() {
                           }}
                           className={`w-full text-left px-3 py-2 text-[12.5px] rounded-sm border flex items-center justify-between gap-2 transition-colors disabled:opacity-65 ${
                             active
-                              ? "bg-[#FAF6E6] border-[#4A5D3F] text-[#36462E] font-semibold"
+                              ? "bg-[#F5F5F3] border-[#0A0A0A] text-[#0A0A0A] font-semibold"
                               : "bg-white border-canvas-border text-ink hover:bg-canvas-subtle/60"
                           }`}
                         >
@@ -634,8 +634,8 @@ export default function AnnotationsPage() {
                             }}
                             className={`text-[11px] px-2 py-1 rounded-sm border transition-colors ${
                               checked
-                                ? "bg-[#4A5D3F] text-white border-[#4A5D3F]"
-                                : "bg-white text-ink-secondary border-canvas-border hover:border-[#4A5D3F]"
+                                ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
+                                : "bg-white text-ink-secondary border-canvas-border hover:border-[#0A0A0A]"
                             }`}
                           >
                             {lb.label}
@@ -681,7 +681,7 @@ export default function AnnotationsPage() {
                       setConfidence(Number(e.target.value));
                       markDirty();
                     }}
-                    className="w-full accent-[#4A5D3F]"
+                    className="w-full accent-[#0A0A0A]"
                   />
                 </div>
 
@@ -705,7 +705,7 @@ export default function AnnotationsPage() {
                         type="button"
                         disabled={!canAnnotate || !primaryLabel || submitting}
                         onClick={() => persistAnnotation(true)}
-                        className="px-4 py-2 text-[12.5px] font-semibold bg-[#4A5D3F] hover:bg-[#36462E] text-white rounded-sm disabled:opacity-50"
+                        className="px-4 py-2 text-[12.5px] font-semibold bg-[#0A0A0A] hover:bg-[#0A0A0A] text-white rounded-sm disabled:opacity-50"
                       >
                         {submitting ? "Submitting…" : "Submit Pass"}
                       </button>
@@ -735,7 +735,7 @@ export default function AnnotationsPage() {
               <div key={s.id} className="bg-white border border-canvas-border rounded-sm p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[12px] font-semibold text-[#36462E]">{s.sample_id}</span>
+                    <span className="font-mono text-[12px] font-semibold text-[#0A0A0A]">{s.sample_id}</span>
                     <span className="text-[11px] text-ink-secondary">{LANG_NAMES[s.language] || s.language}</span>
                     {s.is_synthetic && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 bg-[#FAF3D6] border border-[#C9A227]/60 text-[#5C4600] rounded-sm">SYNTHETIC</span>
@@ -797,7 +797,7 @@ export default function AnnotationsPage() {
                     <button
                       disabled={adjBusy || !adjLabel || adjNote.trim().length < 3}
                       onClick={() => submitAdjudication(s)}
-                      className="sm:col-span-2 px-3 py-2 bg-[#4A5D3F] text-white text-[12.5px] font-semibold rounded-sm disabled:opacity-50"
+                      className="sm:col-span-2 px-3 py-2 bg-[#0A0A0A] text-white text-[12.5px] font-semibold rounded-sm disabled:opacity-50"
                     >
                       Adjudicate
                     </button>

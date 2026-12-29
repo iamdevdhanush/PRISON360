@@ -77,6 +77,7 @@ def get_current_user(
             detail="Authentication required.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
     payload = decode_access_token(raw_token)
     user_id = payload.get("sub")
     if not user_id:
