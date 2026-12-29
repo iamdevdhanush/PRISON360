@@ -13,9 +13,10 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
-import { API_BASE, apiFetch, getStoredToken } from "@/lib/api";
+import { API_BASE, apiFetch, getStoredToken, tunnelHeaders } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { ContextBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
+import { TranscriptLine } from "@/components/TranscriptLine";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/ui/Primitives";
 import type { AlertItem, AudioSource, Detection, LiveSession, RecordingDetail, TranscriptSegment } from "@/types";
@@ -372,6 +373,9 @@ export default function LiveMonitoringPage() {
             const xhr = new XMLHttpRequest();
             xhr.open("POST", `${API_BASE}/recordings/upload`);
             if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+            for (const [k, v] of Object.entries(tunnelHeaders())) {
+              xhr.setRequestHeader(k, v);
+            }
             xhr.upload.onprogress = (ev) => {
               if (ev.lengthComputable && ev.total > 0) {
                 const pct = Math.min(82, 18 + Math.round((ev.loaded / ev.total) * 64));
@@ -702,7 +706,7 @@ export default function LiveMonitoringPage() {
             </form>
           )}
 
-          <div className="flex-1 divide-y divide-canvas-border min-h-[280px] max-h-[520px] overflow-y-auto">
+          <div className="flex-1 divide-y divide-[#F1F1EC] min-h-[280px] max-h-[520px] overflow-y-auto">
             {segments.length === 0 ? (
               <EmptyState
                 icon={ShieldCheck}
@@ -711,28 +715,23 @@ export default function LiveMonitoringPage() {
               />
             ) : (
               segments.map(({ seg, det }) => (
-                <div key={seg.id} className={`animate-p360-enter p-4 transition-colors ${seg.is_flagged ? "bg-critical-soft/50 border-l-2 border-l-critical" : ""}`}>
-                  <div className="flex items-center justify-between gap-2 flex-wrap text-[11.5px] text-ink-secondary">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono shrink-0">{formatDuration(seg.start_time_sec)}</span>
-                      <span className="font-medium text-ink shrink-0">
-                        {seg.speaker_label}
-                        {seg.speaker_uncertainty && <span className="ml-1 text-[10px] font-normal text-ink-tertiary">(unverified)</span>}
-                      </span>
-                      <span className="truncate">{seg.language_label}</span>
-                      {seg.text_mode === "ENGLISH_TRANSLATION" && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#0A0A0A] shrink-0">
-                          EN Translation
-                        </span>
-                      )}
-                    </div>
-                    <ContextBadge context={det.context_classification} />
-                  </div>
-                  <p className="mt-1.5 text-[13.5px] text-ink">{seg.text}</p>
-                  {det.category_code !== "ROUTINE" && (
-                    <p className="mt-1 text-[11.5px] text-ink-secondary">{det.explanation}</p>
-                  )}
-                </div>
+                <TranscriptLine
+                  key={seg.id}
+                  speakerLabel={seg.speaker_label}
+                  text={seg.text}
+                  startSec={seg.start_time_sec}
+                  endSec={seg.end_time_sec}
+                  languageLabel={seg.language_label}
+                  isFlagged={seg.is_flagged && det.category_code !== "ROUTINE"}
+                  priority={det.priority}
+                  categoryName={det.category_name}
+                  contextLabel={det.context_classification}
+                  explanation={det.explanation}
+                  matchedSignals={det.matched_signals}
+                  asrConfidence={seg.asr_confidence}
+                  riskConfidence={det.confidence}
+                  textMode={seg.text_mode}
+                />
               ))
             )}
           </div>

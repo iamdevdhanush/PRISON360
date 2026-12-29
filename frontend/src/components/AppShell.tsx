@@ -7,6 +7,7 @@ import {
   Activity,
   BarChart3,
   Bell,
+  BookOpenText,
   CalendarCheck,
   CheckCheck,
   ClipboardCheck,
@@ -59,6 +60,7 @@ const NAV_ITEMS: NavItem[] = [
   // Review
   { href: "/alerts", label: "AI Alerts", icon: Bell, group: "Review", permission: "alerts:view" },
   { href: "/incidents", label: "Case Management", icon: ShieldAlert, group: "Review", permission: "incidents:view" },
+  { href: "/codewords", label: "Code-Word Intelligence", icon: BookOpenText, group: "Review", permission: "alerts:view" },
   { href: "/annotations", label: "Annotation Studio", icon: ClipboardCheck, group: "Review", roles: ["ANNOTATOR"] },
 
   // Administration

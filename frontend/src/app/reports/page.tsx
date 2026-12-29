@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { API_BASE, apiFetch, getStoredToken } from "@/lib/api";
+import { API_BASE, apiFetch, getStoredToken, tunnelHeaders } from "@/lib/api";
 
 interface AnalyticsData {
   data_disclaimer: string;
@@ -46,7 +46,7 @@ export default function ReportsPage() {
   async function downloadCsv() {
     const token = getStoredToken() || "";
     const res = await fetch(`${API_BASE}/reports/export.csv`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...tunnelHeaders() },
     });
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);

@@ -26,7 +26,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { API_BASE, apiFetch, getStoredToken, protectedAudioUrl } from "@/lib/api";
+import { API_BASE, apiFetch, getStoredToken, protectedAudioUrl, tunnelHeaders } from "@/lib/api";
 import { formatBytes, formatDateTime, formatDuration } from "@/lib/format";
 import { ContextBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import type { Detection, Recording, RecordingDetail } from "@/types";
@@ -207,6 +207,9 @@ export default function RecordingsPage() {
         const xhr = new XMLHttpRequest();
         xhr.open("POST", `${API_BASE}/recordings/upload`);
         if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+        for (const [k, v] of Object.entries(tunnelHeaders())) {
+          xhr.setRequestHeader(k, v);
+        }
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable) setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
         };

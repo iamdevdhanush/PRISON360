@@ -10,6 +10,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Info,
   MessageSquare,
   PhoneCall,
   PhoneOff,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { apiFetch, WS_BASE } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { TranscriptLine } from "@/components/TranscriptLine";
 
 interface CallSegment {
   id: string;
@@ -150,6 +152,7 @@ export default function JuryCallMonitorPage() {
   const [manualLang, setManualLang] = useState("auto");
   const [manualText, setManualText] = useState("");
   const [manualBusy, setManualBusy] = useState(false);
+  const [txFilter, setTxFilter] = useState<"all" | "flagged">("all");
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -497,120 +500,94 @@ export default function JuryCallMonitorPage() {
       </div>
 
       {/* Main Split: Live Transcript Stream + Live Flagged Alerts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Live Transcript */}
-        <section className="lg:col-span-8 bg-white border border-[#E0E0DA] rounded-lg shadow-sm overflow-hidden flex flex-col">
-          <div className="px-4 py-2.5 bg-[#0A0A0A] text-white flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-              <MessageSquare className="w-4 h-4 text-[#D4A843]" />
-              <span>Live Conversation Transcript ({items.length})</span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Clean Live Transcript Card */}
+        <section className="lg:col-span-8 p360-card overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 border-b border-[#ECECE7] flex flex-wrap items-center justify-between gap-2 bg-white">
+            <div className="flex items-center gap-2.5">
+              <MessageSquare className="w-4 h-4 text-[#141619]" />
+              <h2 className="text-[14px] font-semibold text-[#141619]">Conversation Transcript</h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#F4F4F0] text-[11px] font-medium text-[#575B62] tabular-nums">
+                {items.length}
+              </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[#B5B5B5] hidden sm:inline">Native script preserved (KN / HI / EN)</span>
+              <div className="inline-flex items-center bg-[#F4F4F0] p-0.5 rounded-md border border-[#E6E6DE]">
+                <button
+                  type="button"
+                  onClick={() => setTxFilter("all")}
+                  className={`px-2 py-0.5 text-[11px] font-medium rounded transition cursor-pointer ${
+                    txFilter === "all" ? "bg-white text-[#141619] shadow-sm" : "text-[#575B62]"
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTxFilter("flagged")}
+                  className={`px-2 py-0.5 text-[11px] font-medium rounded transition cursor-pointer ${
+                    txFilter === "flagged" ? "bg-[#B42318] text-white shadow-sm" : "text-[#575B62]"
+                  }`}
+                >
+                  Flagged ({flaggedAlerts.length})
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={refreshStateOnly}
-                className="px-2 py-0.5 text-[11px] font-medium bg-[#1A1A1A] hover:bg-[#2A2A2A] border border-[#333333] rounded text-[#E5E5E5]"
+                className="px-2.5 py-1 text-[11px] font-medium bg-white hover:bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[#3C4047] cursor-pointer"
               >
                 Refresh
               </button>
             </div>
           </div>
 
-          <div ref={listRef} className="p-4 space-y-3 max-h-[460px] overflow-y-auto flex-1">
+          <div className="px-5 py-2 bg-[#FAFAF6] border-b border-[#ECECE7] flex items-center gap-2 text-[11.5px] text-[#575B62]">
+            <Info className="w-3.5 h-3.5 text-[#9A7424] shrink-0" />
+            <span>
+              Native script preserved ({asrProvider}). Indicators are preliminary — click <strong>Details</strong> on any flagged line to inspect rule context.
+            </span>
+          </div>
+
+          <div ref={listRef} className="divide-y divide-[#F1F1EC] max-h-[500px] overflow-y-auto flex-1">
             {items.length === 0 ? (
-              <div className="py-12 text-center text-[13px] text-[#525252] space-y-1">
-                <Activity className="w-6 h-6 mx-auto text-[#737373] opacity-70" />
-                <div className="font-semibold text-[#0A0A0A]">Waiting for live speech…</div>
-                <p>Join both phones via the links above, or test a sentence below.</p>
+              <div className="py-14 text-center text-[13px] text-[#7C8088] space-y-1.5">
+                <Activity className="w-6 h-6 mx-auto text-[#B0B3B8]" />
+                <div className="font-semibold text-[#141619]">Waiting for live speech…</div>
+                <p className="text-[12px]">Join both booths via the links above, or type a test line below.</p>
               </div>
             ) : (
-              items.map((entry) => {
-                const isPrisoner = entry.segment.speaker_label.toLowerCase().includes("prisoner");
-                const ctx = entry.detection?.context_classification || "ROUTINE_CONTEXT";
-                const asrConf =
-                  typeof entry.segment.asr_confidence === "number"
-                    ? Math.round(entry.segment.asr_confidence * 100)
-                    : null;
-                const detConf =
-                  typeof entry.detection?.confidence === "number"
-                    ? Math.round(entry.detection.confidence * 100)
-                    : null;
-                const isLowAsr = asrConf !== null && asrConf < 50;
-                return (
-                  <div
+              items
+                .filter((entry) => (txFilter === "flagged" ? Boolean(entry.alert) : true))
+                .map((entry) => (
+                  <TranscriptLine
                     key={entry.segment.id}
-                    className={`p-3 rounded-lg border text-[13px] ${
-                      entry.alert
-                        ? "bg-[#FDF3F3] border-[#E5B4B4]"
-                        : isPrisoner
-                          ? "bg-[#F8F8F6] border-[#E0E0DA]"
-                          : "bg-[#F6FAFD] border-[#D4E2EE]"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                            isPrisoner ? "bg-[#0A0A0A] text-white" : "bg-[#1F5C8B] text-white"
-                          }`}
-                        >
-                          {entry.segment.speaker_label}
-                        </span>
-                        <span className="font-mono text-[11px] font-medium text-slate-600 tabular-nums">
-                          {fmtMMSS(entry.segment.start_time_sec)}–{fmtMMSS(entry.segment.end_time_sec)}
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          {entry.segment.language_label || entry.segment.language_code}
-                        </span>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded border text-[10.5px] font-bold ${
-                          CONTEXT_BADGE[ctx] || "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {ctx}
-                      </span>
-                    </div>
-
-                    <div className="text-[14.5px] text-[#0A0A0A] font-medium leading-relaxed">
-                      {entry.segment.text}
-                    </div>
-
-                    <div className="mt-1.5 text-[11.5px] text-[#525252] flex flex-wrap gap-x-3 gap-y-0.5">
-                      {entry.detection && (
-                        <span>
-                          <strong>Category:</strong> {entry.detection.category_name}
-                        </span>
-                      )}
-                      {asrConf !== null && (
-                        <span className={isLowAsr ? "text-[#9A5B13] font-medium" : ""}>
-                          <strong>ASR:</strong> {asrConf}%{isLowAsr ? " (low)" : ""}
-                        </span>
-                      )}
-                      {detConf !== null && (
-                        <span>
-                          <strong>Risk Confidence:</strong> {detConf}%
-                        </span>
-                      )}
-                      <span className="font-mono text-[#737373]">({entry.engine})</span>
-                    </div>
-                    {entry.detection?.explanation && entry.alert && (
-                      <div className="mt-1 text-[11.5px] text-[#8A2424]">{entry.detection.explanation}</div>
-                    )}
-                  </div>
-                );
-              })
+                    speakerLabel={entry.segment.speaker_label}
+                    text={entry.segment.text}
+                    startSec={entry.segment.start_time_sec}
+                    endSec={entry.segment.end_time_sec}
+                    languageLabel={entry.segment.language_label || entry.segment.language_code}
+                    isFlagged={Boolean(entry.alert)}
+                    priority={entry.alert?.priority || entry.detection?.priority}
+                    categoryName={entry.detection?.category_name}
+                    contextLabel={entry.detection?.context_classification}
+                    explanation={entry.detection?.explanation}
+                    matchedSignals={entry.detection?.matched_signals}
+                    asrConfidence={entry.segment.asr_confidence}
+                    riskConfidence={entry.detection?.confidence}
+                    engine={entry.engine}
+                  />
+                ))
             )}
             <div ref={endRef} />
           </div>
 
-          {/* Optional Demo / Manual Contextual Check Bar */}
-          <form onSubmit={submitManual} className="p-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row gap-2">
+          {/* Optional Manual Contextual Check Bar */}
+          <form onSubmit={submitManual} className="p-3 bg-[#FAFAF8] border-t border-[#ECECE7] flex flex-col sm:flex-row gap-2">
             <select
               value={manualSpeaker}
               onChange={(e) => setManualSpeaker(e.target.value as "prisoner" | "visitor")}
-              className="px-2.5 py-2 border border-slate-200 rounded-lg text-[12.5px] bg-white"
+              className="px-2.5 py-2 border border-[#E2E2DB] rounded-md text-[12px] bg-white text-[#141619]"
             >
               <option value="prisoner">Prisoner</option>
               <option value="visitor">Visitor</option>
@@ -618,7 +595,7 @@ export default function JuryCallMonitorPage() {
             <select
               value={manualLang}
               onChange={(e) => setManualLang(e.target.value)}
-              className="px-2.5 py-2 border border-slate-200 rounded-lg text-[12.5px] bg-white"
+              className="px-2.5 py-2 border border-[#E2E2DB] rounded-md text-[12px] bg-white text-[#141619]"
             >
               <option value="auto">Auto</option>
               <option value="kn">KN</option>
@@ -629,51 +606,65 @@ export default function JuryCallMonitorPage() {
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
               placeholder="Optional manual test line (English / ಕನ್ನಡ / हिन्दी)…"
-              className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-white"
+              className="flex-1 px-3 py-2 border border-[#E2E2DB] rounded-md text-[13px] bg-white focus:outline-none focus:border-[#141619]"
             />
             <button
               type="submit"
               disabled={manualBusy || !manualText.trim()}
-              className="p360-btn-primary px-4 py-2 disabled:opacity-50 text-white text-[12.5px] font-semibold rounded-lg inline-flex items-center justify-center gap-1.5"
+              className="px-4 py-2 bg-[#141619] hover:bg-[#252930] disabled:opacity-45 text-white text-[12.5px] font-semibold rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" /> Test
             </button>
           </form>
         </section>
 
-        {/* Flagged Threats & Alerts */}
+        {/* Clean Flagged Alerts Card */}
         <section className="lg:col-span-4 p360-card overflow-hidden flex flex-col">
-          <div className="px-4 py-2.5 bg-gradient-to-r from-[#7F1D1D] to-[#991B1B] text-white flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-              <ShieldAlert className="w-4 h-4 text-amber-300" />
-              <span>Flagged Alerts ({flaggedAlerts.length})</span>
+          <div className="px-4 py-3.5 border-b border-[#ECECE7] flex items-center justify-between bg-white">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[#141619]">
+              <ShieldAlert className={`w-4 h-4 ${flaggedAlerts.length > 0 ? "text-[#B42318]" : "text-[#8A8F98]"}`} />
+              <span>Flagged Alerts</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                  flaggedAlerts.length > 0
+                    ? "bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA]"
+                    : "bg-[#F4F4F0] text-[#575B62]"
+                }`}
+              >
+                {flaggedAlerts.length}
+              </span>
             </div>
-            <Link href="/alerts" className="text-[11.5px] text-red-100 hover:underline">
+            <Link href="/alerts" className="text-[12px] font-medium text-[#575B62] hover:text-[#141619]">
               Review →
             </Link>
           </div>
-          <div className="p-3 space-y-2.5 flex-1 overflow-y-auto max-h-[520px]">
+          <div className="divide-y divide-[#F1F1EC] flex-1 overflow-y-auto max-h-[560px]">
             {flaggedAlerts.length === 0 ? (
-              <div className="py-10 text-center text-[12.5px] text-slate-500">
+              <div className="py-12 px-4 text-center text-[12.5px] text-[#7C8088]">
                 No threat indicators flagged in this call yet.
               </div>
             ) : (
               flaggedAlerts.map((entry) => (
-                <div key={entry.alert!.id} className="p-3 rounded-xl border border-red-200 bg-red-50/70 space-y-1">
+                <div key={entry.alert!.id} className="p-4 space-y-1.5 hover:bg-[#FAFAF8] transition">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-red-800">
-                      <AlertTriangle className="w-3.5 h-3.5" /> {entry.alert!.category_name}
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#141619] min-w-0 truncate">
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#B42318] shrink-0" />
+                      <span className="truncate">{entry.alert!.category_name}</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${
+                        entry.alert!.priority === "CRITICAL"
+                          ? "bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]"
+                          : "bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]"
+                      }`}
+                    >
                       {entry.alert!.priority}
                     </span>
                   </div>
-                  <div className="text-[12.5px] text-slate-900 font-medium">“{entry.alert!.excerpt}”</div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                    <span>{entry.segment.speaker_label} · {entry.alert!.alert_code}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-white border border-rose-200 text-rose-800 font-semibold">
-                      {entry.alert!.status}
-                    </span>
+                  <div className="text-[13px] text-[#2A2D32] leading-snug">“{entry.alert!.excerpt}”</div>
+                  <div className="flex items-center justify-between text-[11px] text-[#8A8F98] font-mono pt-0.5">
+                    <span>{entry.alert!.alert_code}</span>
+                    <span className="text-[#575B62] font-medium">{entry.alert!.status}</span>
                   </div>
                 </div>
               ))

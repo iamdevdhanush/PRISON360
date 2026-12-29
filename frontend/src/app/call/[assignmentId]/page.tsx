@@ -12,7 +12,7 @@ import {
   Shield,
   Volume2,
 } from "lucide-react";
-import { API_BASE, WS_BASE } from "@/lib/api";
+import { API_BASE, tunnelHeaders, WS_BASE } from "@/lib/api";
 
 interface CallAssignment {
   id: string;
@@ -109,6 +109,7 @@ export default function MobileVisitCallPage() {
     }
     fetch(`${API_BASE}/calls/${encodeURIComponent(assignmentId)}/state?token=${encodeURIComponent(token)}`, {
       cache: "no-store",
+      headers: tunnelHeaders(),
     })
       .then(async (r) => {
         if (!r.ok) {
@@ -178,7 +179,7 @@ export default function MobileVisitCallPage() {
       try {
         const res = await fetch(
           `${API_BASE}/calls/${encodeURIComponent(assignmentId)}/chunk?token=${encodeURIComponent(token)}`,
-          { method: "POST", body: fd }
+          { method: "POST", body: fd, headers: tunnelHeaders() }
         );
         if (res.ok) {
           const data = await res.json();
