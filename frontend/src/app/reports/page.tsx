@@ -67,10 +67,7 @@ export default function ReportsPage() {
     <div className="space-y-6">
       <div className="border-b border-canvas-border pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
-            Module 5 · Operational Reporting &amp; Evaluation
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink mt-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
             Reports &amp; Analytics
           </h1>
         </div>
@@ -80,11 +77,6 @@ export default function ReportsPage() {
         >
           <Download className="w-4 h-4 text-amberx" /> Export Incidents CSV
         </button>
-      </div>
-
-      <div className="px-4 py-2.5 bg-amberx-soft/70 border border-amberx/35 rounded-sm flex items-start gap-2.5 text-[12.5px] text-amberx-dark">
-        <Info className="w-4 h-4 shrink-0 mt-0.5" />
-        <span>{data.data_disclaimer}</span>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-canvas-border divide-y lg:divide-y-0 lg:divide-x divide-canvas-border rounded-sm">

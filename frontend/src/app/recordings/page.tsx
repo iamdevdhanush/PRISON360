@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,7 +9,9 @@ import {
   ChevronUp,
   Clock,
   FileAudio,
+  FileText,
   HardDrive,
+  History,
   Info,
   Lock,
   MapPin,
@@ -115,7 +118,25 @@ export default function RecordingsPage() {
   const [zone, setZone] = useState("Visitor Wing A");
   const [manualTranscript, setManualTranscript] = useState("");
   const [runAsr, setRunAsr] = useState(true);
+  const [linkedAssignmentId, setLinkedAssignmentId] = useState("");
+  const [selectedPrisonerId, setSelectedPrisonerId] = useState("");
+  const [selectedVisitorId, setSelectedVisitorId] = useState("");
+  const [prisonerOpts, setPrisonerOpts] = useState<{ id: string; prisoner_code: string; full_name: string }[]>([]);
+  const [visitorOpts, setVisitorOpts] = useState<{ id: string; visitor_code: string; full_name: string; relationship_type: string }[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const aid = new URLSearchParams(window.location.search).get("assignment_id");
+      if (aid) setLinkedAssignmentId(aid);
+    }
+    apiFetch<{ id: string; prisoner_code: string; full_name: string }[]>("/visitor-history/prisoners")
+      .then((list) => setPrisonerOpts(Array.isArray(list) ? list : []))
+      .catch(() => setPrisonerOpts([]));
+    apiFetch<{ id: string; visitor_code: string; full_name: string; relationship_type: string }[]>("/visitors?active_only=true")
+      .then((list) => setVisitorOpts(Array.isArray(list) ? list : []))
+      .catch(() => setVisitorOpts([]));
+  }, []);
 
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [reprocessing, setReprocessing] = useState(false);
@@ -199,6 +220,9 @@ export default function RecordingsPage() {
       form.append("file", file);
       form.append("title", title);
       form.append("facility_zone", zone);
+      if (selectedPrisonerId) form.append("prisoner_id", selectedPrisonerId);
+      if (selectedVisitorId) form.append("visitor_id", selectedVisitorId);
+      if (linkedAssignmentId) form.append("assignment_id", linkedAssignmentId);
       form.append("manual_transcript", manualTranscript);
       form.append("run_asr", String(runAsr));
 
@@ -275,6 +299,24 @@ export default function RecordingsPage() {
       setNotice({ kind: "error", text: err instanceof Error ? err.message : "Verification request failed." });
     } finally {
       setVerifying(false);
+    }
+  }
+
+  async function handleCourtBundle() {
+    if (!selected) return;
+    try {
+      const token = getStoredToken() || "";
+      const res = await fetch(`${API_BASE}/reports/court-bundle/${selected.id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) throw new Error("Failed to generate court evidence bundle.");
+      const htmlText = await res.text();
+      const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Could not open court bundle." });
     }
   }
 
@@ -373,19 +415,27 @@ export default function RecordingsPage() {
             </span>
           </div>
           <p className="text-[13px] text-[#575B62] mt-0.5">
-            Encrypted audio vault, native-script transcripts, and timestamped flag review.
+            Audio recordings and transcripts.
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setUploadError("");
-            setUploadOpen(true);
-          }}
-          className="h-9 px-4 inline-flex items-center justify-center gap-2 bg-[#141619] hover:bg-[#252930] text-white text-[12.5px] font-semibold rounded-md transition shrink-0 cursor-pointer"
-        >
-          <Upload className="w-3.5 h-3.5" /> Upload Audio
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/recordings/visitor-history"
+            className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 bg-white border border-[#E2E2DB] hover:border-[#141619] text-[#3C4047] hover:text-[#141619] text-[12.5px] font-medium rounded-md transition"
+          >
+            <History className="w-3.5 h-3.5" /> Visitor History
+          </Link>
+          <button
+            onClick={() => {
+              setUploadError("");
+              setUploadOpen(true);
+            }}
+            className="h-9 px-4 inline-flex items-center justify-center gap-2 bg-[#141619] hover:bg-[#252930] text-white text-[12.5px] font-semibold rounded-md transition shrink-0 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" /> Upload Audio
+          </button>
+        </div>
       </div>
 
       {/* Upload Modal */}
@@ -446,6 +496,41 @@ export default function RecordingsPage() {
                   />
                 </div>
               </div>
+
+              {(prisonerOpts.length > 0 || visitorOpts.length > 0) && (
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Prisoner (optional)</label>
+                    <select
+                      value={selectedPrisonerId}
+                      onChange={(e) => setSelectedPrisonerId(e.target.value)}
+                      className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#141619]"
+                    >
+                      <option value="">-- Optional Prisoner --</option>
+                      {prisonerOpts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.prisoner_code} — {p.full_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Visitor (optional)</label>
+                    <select
+                      value={selectedVisitorId}
+                      onChange={(e) => setSelectedVisitorId(e.target.value)}
+                      className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#141619]"
+                    >
+                      <option value="">-- Optional Visitor --</option>
+                      {visitorOpts.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.visitor_code} — {v.full_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">
@@ -733,10 +818,25 @@ export default function RecordingsPage() {
                           ? `${flaggedDetections.length} flag${flaggedDetections.length !== 1 ? "s" : ""}`
                           : "No flags"}
                       </span>
+                      {selected.prisoner_name && (
+                        <span className="text-[#3C4047] font-medium">
+                          {selected.prisoner_name} ({selected.prisoner_code})
+                          {selected.visitor_name ? ` · ${selected.visitor_name}` : ""}
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                    {selected.prisoner_id && (
+                      <Link
+                        href={`/recordings/visitor-history?prisoner_id=${selected.prisoner_id}${selected.visitor_id ? `&visitor_id=${selected.visitor_id}` : ""}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAFAF8] border border-[#E2E2DB] hover:border-[#141619] rounded-md text-[11.5px] font-medium text-[#3C4047] transition"
+                      >
+                        <History className="w-3.5 h-3.5" />
+                        <span className="hidden xl:inline">History</span>
+                      </Link>
+                    )}
                     {selected.has_audio_file && (
                       <div className="inline-flex items-center bg-[#FAFAF8] border border-[#E2E2DB] rounded-md p-0.5">
                         <select
@@ -771,6 +871,15 @@ export default function RecordingsPage() {
                     >
                       <ShieldCheck className={`w-3.5 h-3.5 ${verifying ? "animate-pulse" : ""}`} />
                       <span className="hidden xl:inline">Verify</span>
+                    </button>
+
+                    <button
+                      onClick={handleCourtBundle}
+                      title="Printable Court Evidence Bundle"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#141619] hover:bg-[#252930] rounded-md text-[11.5px] font-medium text-white transition cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span className="hidden xl:inline">Court Bundle</span>
                     </button>
 
                     <button
@@ -1000,15 +1109,6 @@ export default function RecordingsPage() {
                     </button>
                   </div>
                 </div>
-
-                {flaggedDetections.length > 0 && (
-                  <div className="px-5 sm:px-6 py-2 bg-[#FAFAF6] border-b border-[#ECECE7] flex items-center gap-2 text-[11.5px] text-[#575B62]">
-                    <Info className="w-3.5 h-3.5 shrink-0 text-[#9A7424]" />
-                    <span>
-                      Rule-based preliminary indicators only (not calibrated probabilities). Human review required — expand <strong>Details</strong> for context.
-                    </span>
-                  </div>
-                )}
 
                 {showAddSeg && (
                   <form onSubmit={handleAddSegment} className="p-5 bg-[#FAFAF8] border-b border-[#E2E2DB] space-y-3">

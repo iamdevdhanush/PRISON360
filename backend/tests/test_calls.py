@@ -195,3 +195,162 @@ def test_call_join_links_signaling_analysis_and_stop(client: TestClient):
     stopped = client.post(f"/api/v1/calls/{asn['id']}/stop", headers=admin_hdr)
     assert stopped.status_code == 200
     assert stopped.json()["status"] == "STOPPED"
+
+
+def test_live_call_chunks_preserve_surrounding_dialogue_context(client: TestClient):
+    import io
+    import wave
+    from unittest.mock import patch
+    from app.core.database import SessionLocal
+    from app.models.entities import Detection
+    from app.services.asr_adapter import ASRResult, ASRSegment
+
+    admin_tok = _login(client, "super@example.gov.in", "SuperSecret@2026!")
+    admin_hdr = {"Authorization": f"Bearer {admin_tok}"}
+    asn = _setup_assignment(client, admin_hdr)
+    links = client.post(f"/api/v1/calls/{asn['id']}/join-links", headers=admin_hdr).json()
+    p_tok = links["prisoner_token"]
+    v_tok = links["visitor_token"]
+
+    wb = io.BytesIO()
+    with wave.open(wb, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"\x10\x00" * 8000)
+    wav_bytes = wb.getvalue()
+
+    class _StubASR:
+        def __init__(self, text: str, lang: str):
+            self._res = ASRResult(
+                status="COMPLETED",
+                engine="stub-asr",
+                note="ok",
+                segments=[ASRSegment(start_time_sec=0.0, end_time_sec=3.5, text=text, detected_language=lang)],
+            )
+
+        def transcribe_file(self, _path, language=None):
+            return self._res
+
+    # Chunk 1 sets hypothetical movie context
+    with patch("app.api.call_router.get_asr_adapter", return_value=_StubASR("In the movie last night it was a dialogue", "en")):
+        c1 = client.post(
+            f"/api/v1/calls/{asn['id']}/chunk?token={p_tok}",
+            data={"speaker_role": "prisoner", "language": "en", "start_time_sec": "0.0"},
+            files={"file": ("c1.wav", wav_bytes, "audio/wav")},
+        )
+        assert c1.status_code == 200, c1.text
+
+    # Chunk 2 uses trigger words; classifier must receive Chunk 1 as surrounding_context
+    with patch("app.api.call_router.get_asr_adapter", return_value=_StubASR("I will kill him tomorrow", "en")):
+        c2 = client.post(
+            f"/api/v1/calls/{asn['id']}/chunk?token={v_tok}",
+            data={"speaker_role": "visitor", "language": "en", "start_time_sec": "4.0"},
+            files={"file": ("c2.wav", wav_bytes, "audio/wav")},
+        )
+        assert c2.status_code == 200, c2.text
+        item2 = c2.json()["items"][0]
+        assert item2["detection"]["context_classification"] == "HYPOTHETICAL"
+        assert item2["alert"] is None
+
+    with SessionLocal() as db:
+        det = db.query(Detection).filter(Detection.id == item2["detection"]["id"]).first()
+        assert "In the movie last night" in (det.surrounding_context or "")
+
+
+def test_realtime_alerts_dedup_reconnect_and_latency(client: TestClient):
+    """Verify /ws/alerts live delivery + latency, call_id/surrounding transcript, deduplication, and missed-alert recovery."""
+    import io
+    import time
+    import wave
+    from unittest.mock import patch
+    from app.services.asr_adapter import ASRResult, ASRSegment
+
+    admin_tok = _login(client, "super@example.gov.in", "SuperSecret@2026!")
+    admin_hdr = {"Authorization": f"Bearer {admin_tok}"}
+    asn = _setup_assignment(client, admin_hdr)
+    links = client.post(f"/api/v1/calls/{asn['id']}/join-links", headers=admin_hdr).json()
+    p_tok = links["prisoner_token"]
+
+    wb = io.BytesIO()
+    with wave.open(wb, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"\x10\x00" * 8000)
+    wav_bytes = wb.getvalue()
+
+    class _Stub:
+        def __init__(self, text: str):
+            self._res = ASRResult(
+                status="COMPLETED",
+                engine="stub-asr",
+                note="ok",
+                segments=[ASRSegment(start_time_sec=0.0, end_time_sec=4.0, text=text, detected_language="en")],
+            )
+
+        def transcribe_file(self, _path, language=None):
+            return self._res
+
+    # Turn 1: routine context before flagged statement
+    with patch("app.api.call_router.get_asr_adapter", return_value=_Stub("Did you meet the clerk outside?")):
+        client.post(
+            f"/api/v1/calls/{asn['id']}/chunk?token={p_tok}",
+            data={"speaker_role": "prisoner", "language": "en", "start_time_sec": "0.0"},
+            files={"file": ("t1.wav", wav_bytes, "audio/wav")},
+        )
+
+    # Connect authorised officer to /ws/alerts and measure live delivery latency for Turn 2 flagged statement
+    with client.websocket_connect(f"/api/v1/ws/alerts?token={admin_tok}") as ws_alerts:
+        t_start = time.perf_counter()
+        with patch("app.api.call_router.get_asr_adapter", return_value=_Stub("I will kill him tonight at the gate")):
+            res2 = client.post(
+                f"/api/v1/calls/{asn['id']}/chunk?token={p_tok}",
+                data={"speaker_role": "prisoner", "language": "en", "start_time_sec": "5.0"},
+                files={"file": ("t2.wav", wav_bytes, "audio/wav")},
+            )
+            assert res2.status_code == 200, res2.text
+
+        ws_msg = ws_alerts.receive_json()
+        delay_ms = round((time.perf_counter() - t_start) * 1000, 2)
+        print(f"OBSERVED_LIVE_ALERT_DELAY_MS={delay_ms}")
+
+        assert ws_msg["event"] == "alert.created"
+        payload = ws_msg["data"]
+        assert payload["call_id"].startswith("CALL-")
+        assert payload["timestamp_sec"] == 5.0
+        assert payload["category_name"]
+        assert payload["priority"] == "CRITICAL"
+        assert "Did you meet the clerk outside?" in payload["surrounding_context"]
+
+    # Duplicate check: re-submitting identical segment at exact same timestamp must NOT create a second alert
+    with patch("app.api.call_router.get_asr_adapter", return_value=_Stub("I will kill him tonight at the gate")):
+        dup_res = client.post(
+            f"/api/v1/calls/{asn['id']}/chunk?token={p_tok}",
+            data={"speaker_role": "prisoner", "language": "en", "start_time_sec": "5.0"},
+            files={"file": ("t2_dup.wav", wav_bytes, "audio/wav")},
+        )
+        assert dup_res.status_code == 200
+        assert dup_res.json()["items"][0]["alert"] is None
+
+    # Disconnect -> new flagged segment arrives while offline -> reconnect & fetch missed alert
+    with patch("app.api.call_router.get_asr_adapter", return_value=_Stub("Bring a knife tomorrow morning")):
+        missed_res = client.post(
+            f"/api/v1/calls/{asn['id']}/chunk?token={p_tok}",
+            data={"speaker_role": "prisoner", "language": "en", "start_time_sec": "10.0"},
+            files={"file": ("t3.wav", wav_bytes, "audio/wav")},
+        )
+        assert missed_res.status_code == 200
+        missed_code = missed_res.json()["items"][0]["alert"]["alert_code"]
+
+    with client.websocket_connect(f"/api/v1/ws/alerts?token={admin_tok}"):
+        alerts = client.get("/api/v1/alerts", headers=admin_hdr).json()
+        assert len(alerts) == 2
+        codes = {a["alert_code"] for a in alerts}
+        assert missed_code in codes
+        target = next(a for a in alerts if a["alert_code"] != missed_code)
+        assert target["call_id"].startswith("CALL-")
+        assert len(target["surrounding_segments"]) >= 2
+        assert any(s["is_target"] for s in target["surrounding_segments"])
+
+

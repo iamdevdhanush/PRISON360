@@ -11,6 +11,7 @@ import {
   CheckCheck,
   ClipboardCheck,
   FileAudio,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -34,6 +35,7 @@ interface NavItem {
   group: NavGroup;
   roles?: string[];
   permission?: string;
+  isSubItem?: boolean;
 }
 
 interface NotificationItem {
@@ -53,6 +55,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "RECORDS_OFFICER", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
   { href: "/live", label: "Live Monitoring", icon: Radio, group: "Operations", permission: "live:monitor" },
   { href: "/recordings", label: "Recorded Audio", icon: FileAudio, group: "Operations", permission: "recordings:view" },
+  { href: "/recordings/visitor-history", label: "Visitor History", icon: History, group: "Operations", permission: "recordings:view", isSubItem: true },
   { href: "/visits", label: "Visits & Duty", icon: CalendarCheck, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN"] },
   { href: "/constable", label: "My Assignments", icon: UserCheck, group: "Operations", roles: ["CONSTABLE"] },
 
@@ -301,15 +304,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {items.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  item.href === "/"
-                    ? pathname === "/"
+                  item.href === "/" || item.href === "/recordings"
+                    ? pathname === item.href
                     : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-2.5 py-[7px] text-[13px] rounded-md transition-all ${
+                    className={`flex items-center gap-2.5 ${item.isSubItem ? "pl-7 pr-2.5 py-[6px] text-[12px]" : "px-2.5 py-[7px] text-[13px]"} rounded-md transition-all ${
                       isActive
                         ? "bg-white text-[#141619] font-semibold shadow-[0_1px_2px_rgba(17,19,21,0.06)] border border-[#DFDFD8]"
                         : "text-[#4D5158] hover:bg-[#E2E2DC]/75 hover:text-[#141619] border border-transparent font-medium"
@@ -330,13 +333,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Clean Unclipped Footer */}
       <div className="shrink-0 border-t border-[#DEDED7] px-4 py-3.5">
         <div className="text-[11px] font-semibold text-[#3C4047] tracking-tight">
-          Karnataka Prisons
+          PRISON360
         </div>
         <div className="text-[10.5px] text-[#7C8088] mt-0.5 leading-snug">
-          Decision support · Officer verified
+          Officer verified oversight
         </div>
       </div>
     </div>

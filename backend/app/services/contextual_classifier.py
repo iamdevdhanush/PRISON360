@@ -29,6 +29,7 @@ REPORTED_SPEECH_MARKERS = [
     "he told me", "she told me", "they told me", "he said", "she said", "they said",
     "someone threatened", "heard him say", "heard them say", "lawyer said", "police said",
     "told the officer", "in my statement", "complaint that", "reported that",
+    "quoted", "quoting", "read out", "reading aloud",
     "news report", "in the news", "newspaper", "article said", "on tv", "headline",
     "according to police", "court hearing", "read in the paper",
     "ಅವರು ಹೇಳಿದರು", "ಅವನು ಹೇಳಿದ", "ಅವಳು ಹೇಳಿದಳು", "ಹೇಳಿದ್ದಾನೆ", "ಸುದ್ದಿಯಲ್ಲಿ", "ಪೇಪರ್‌ನಲ್ಲಿ", "ಟಿವಿಯಲ್ಲಿ",
@@ -37,12 +38,16 @@ REPORTED_SPEECH_MARKERS = [
     "avanu helida", "avaru helidru", "usne kaha", "unhone bataya",
 ]
 
-# Context markers indicating hypothetical, fictional, or negated statements
+# Context markers indicating hypothetical, fictional, or negated/denied statements
 HYPOTHETICAL_MARKERS = [
     "in the movie", "in that film", "tv serial", "like a joke", "just joking",
     "if someone", "hypothetical", "never would", "would never", "i don't want to hurt",
     "not threatening", "don't hurt", "no violence", "stop fighting", "avoid trouble",
+    "did not threaten", "didn't threaten", "never threatened", "not going to kill",
+    "not going to hurt", "won't hurt", "would not hurt", "did not say", "didn't say",
+    "never said", "i am not threatening", "i never threatened", "never hit", "did not hit",
     "ಸಿನಿಮಾದಲ್ಲಿ", "ಚಿತ್ರದಲ್ಲಿ", "ತಮಾಷೆ", "ಜೋಕ್", "ಸುಮ್ಮನೆ ಹೇಳಿದೆ",
+    "ಬೆದರಿಕೆ ಹಾಕಿಲ್ಲ", "ಹಾಕಿಲ್ಲ", "ಹೇಳಿಲ್ಲ", "ಕೊಲ್ಲುವುದಿಲ್ಲ", "ಮಾಡುವುದಿಲ್ಲ",
     "படத்தில்", "சினிமாவில்", "தமாஷ்", "ஜோக்",
     "फिल्म में", "मज़ाक", "मजाक", "अगर कोई", "कहानी में",
     "movie nalli", "joke maadte", "mazak tha", "film mein",

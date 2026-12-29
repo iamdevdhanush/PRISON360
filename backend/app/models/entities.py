@@ -186,6 +186,8 @@ class Recording(Base):
     facility_zone: Mapped[str] = mapped_column(String(120), default="Visitor Wing A")
     prison_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("prisons.id"), nullable=True, index=True)
     prisoner_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("prisoners.id"), nullable=True, index=True)
+    visitor_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("visitors.id"), nullable=True, index=True)
+    assignment_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("assignments.id"), nullable=True, index=True)
     contact_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("approved_contacts.id"), nullable=True)
     source_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("audio_sources.id"), nullable=True)
     participant_label: Mapped[str] = mapped_column(String(160), default="Unverified Participants (Call Booth)")
@@ -225,6 +227,8 @@ class LiveSession(Base):
     source_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("audio_sources.id"), nullable=True)
     prison_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("prisons.id"), nullable=True, index=True)
     prisoner_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("prisoners.id"), nullable=True, index=True)
+    visitor_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("visitors.id"), nullable=True, index=True)
+    assignment_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("assignments.id"), nullable=True, index=True)
     contact_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("approved_contacts.id"), nullable=True)
     operator_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
     status: Mapped[str] = mapped_column(
@@ -511,6 +515,8 @@ class Assignment(Base):
     )  # ASSIGNED | ACKNOWLEDGED | ARRIVED_AT_ROOM | COMPLETED | CANCELLED
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
     cancel_reason: Mapped[str] = mapped_column(Text, default="")
+    gate_pass_token: Mapped[Optional[str]] = mapped_column(String(120), unique=True, index=True, nullable=True)
+    visitor_checked_in_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)

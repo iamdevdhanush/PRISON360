@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   ChevronRight,
@@ -205,7 +206,10 @@ export default function OperationsDashboardPage() {
     const connect = () => {
       if (closed) return;
       ws = new WebSocket(`${WS_BASE}/ws/alerts?token=${encodeURIComponent(token)}`);
-      ws.onopen = () => setWsLive(true);
+      ws.onopen = () => {
+        setWsLive(true);
+        void loadDashboard();
+      };
       ws.onmessage = () => void loadDashboard();
       ws.onclose = () => {
         setWsLive(false);
@@ -317,6 +321,16 @@ export default function OperationsDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2.5 py-1.5 rounded-md border text-[11.5px] font-medium inline-flex items-center gap-1.5 ${
+              wsLive
+                ? "bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]"
+                : "bg-white border-[#E2E2DB] text-[#575B62]"
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            {wsLive ? "Live Alerts Connected" : "Disconnected — Reconnecting…"}
+          </span>
           <select
             value={days}
             onChange={(e) => setDays(e.target.value)}

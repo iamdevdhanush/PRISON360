@@ -203,3 +203,101 @@ def test_module3_officer_review_confirm_dismiss_correct(client: TestClient):
     # Standardized results list returns updated status
     listed = client.get(f"/api/v1/intelligence/results?conversation_id={rec['id']}", headers=hdr).json()
     assert any(x["review_status"] == "DISMISSED" for x in listed)
+
+
+def test_statement_flagging_persistence_quotation_denial_and_failure(client: TestClient, monkeypatch):
+    """Test real concerning vs quotation/denial statements, saved context/timestamps, and honest failure."""
+    import io
+    import wave
+
+    hdr = _login(client, "admin-m3@example.gov.in", "SuperSecret@2026!")
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"\x00\x00" * 8000)
+
+    # Create a recording with an initial harmless turn, then add concerning + quotation + denial segments
+    up = client.post(
+        "/api/v1/recordings/upload",
+        headers=hdr,
+        files={"file": ("flag_ctx.wav", buf.getvalue(), "audio/wav")},
+        data={
+            "title": "Flagging Context & Denial Check",
+            "manual_transcript": "Did you speak with the ward clerk?\nYes, meet me outside and I will kill him tonight.",
+        },
+    )
+    assert up.status_code == 201, up.text
+    rec_id = up.json()["id"]
+
+    # Check persisted Detection in standardized results includes conversation_id, segment, timestamps, category, explanation, review_status, surrounding_context
+    results = client.get(f"/api/v1/intelligence/results?conversation_id={rec_id}", headers=hdr).json()
+    assert len(results) == 1
+    flagged = results[0]
+    assert flagged["conversation_id"] == rec_id
+    assert flagged["segment_id"]
+    assert "kill him tonight" in flagged["original_text"]
+    assert flagged["start_timestamp"] < flagged["end_timestamp"]
+    assert flagged["category"] == "Threatening language"
+    assert flagged["review_status"] == "PENDING_REVIEW"
+    assert flagged["confidence"] is not None
+    assert "Did you speak with the ward clerk?" in flagged["surrounding_context"]
+    assert len(flagged["explanation"]) > 15
+
+    # Harmless quotation containing similar words ("kill you")
+    quote_res = client.post(
+        "/api/v1/intelligence/evaluate-text",
+        headers=hdr,
+        json={"text": 'He told me in court, "I will kill you tomorrow"'},
+    )
+    assert quote_res.status_code == 200
+    q_cls = quote_res.json()["classification"]
+    assert q_cls["context_classification"] == "REPORTED_SPEECH"
+    assert q_cls["should_alert"] is False
+
+    # Harmless English denial containing similar words ("threaten", "kill")
+    denial_en = client.post(
+        "/api/v1/intelligence/evaluate-text",
+        headers=hdr,
+        json={"text": "I did not threaten anyone and I am not going to kill anyone"},
+    )
+    assert denial_en.status_code == 200
+    d_en_cls = denial_en.json()["classification"]
+    assert d_en_cls["context_classification"] == "HYPOTHETICAL"
+    assert d_en_cls["should_alert"] is False
+
+    # Harmless Kannada denial containing threat phrase ("ಬೆದರಿಕೆ")
+    denial_kn = client.post(
+        "/api/v1/intelligence/evaluate-text",
+        headers=hdr,
+        json={"text": "ನಾನು ಯಾರಿಗೂ ಬೆದರಿಕೆ ಹಾಕಿಲ್ಲ"},
+    )
+    assert denial_kn.status_code == 200
+    d_kn_cls = denial_kn.json()["classification"]
+    assert d_kn_cls["context_classification"] == "HYPOTHETICAL"
+    assert d_kn_cls["should_alert"] is False
+
+    # Failure handling: classifier unavailable must fail cleanly (503 + FAILED status), never mark safe
+    from app.api import router as main_router
+    from app.services import pipeline as pipeline_mod
+
+    monkeypatch.setattr(main_router, "get_contextual_classifier", lambda: None)
+    monkeypatch.setattr(pipeline_mod, "get_contextual_classifier", lambda: None)
+    eval_fail = client.post(
+        "/api/v1/intelligence/evaluate-text",
+        headers=hdr,
+        json={"text": "Test failure state"},
+    )
+    assert eval_fail.status_code == 503
+
+    seg_fail = client.post(
+        f"/api/v1/recordings/{rec_id}/analyze-text",
+        headers=hdr,
+        json={"text": "Should fail honestly", "start_time_sec": 12, "end_time_sec": 16},
+    )
+    assert seg_fail.status_code == 503
+    rec_after = client.get(f"/api/v1/recordings/{rec_id}", headers=hdr).json()
+    assert rec_after["processing_status"] == "FAILED"
+

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Building2,
   Clock,
@@ -400,7 +401,10 @@ export default function VisitRecordsPage() {
                         {p.is_active ? "ACTIVE" : "INACTIVE"}
                       </span>
                     </td>
-                    <td className="p-3 text-right space-x-2">
+                    <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                      <Link href={`/prisoners/${p.id}/360`} className="text-[#153523] font-semibold hover:underline">
+                        360° View
+                      </Link>
                       <button type="button" onClick={() => openEdit(p as unknown as Record<string, unknown>)} className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1">
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </button>

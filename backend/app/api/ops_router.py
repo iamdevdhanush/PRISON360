@@ -1,0 +1,598 @@
+"""High-impact operational endpoints for Karnataka Prisons workload reduction.
+
+1. Smart Auto-Allotment ("Suggest Best Constable")
+2. Visitor Gate-Pass QR Code Check-In (auto-alerts assigned constable)
+3. 5-Minute "No-Ack" SLA Escalation Timer
+4. Prisoner Visit Quota & Cooldown Rule Engine (legal advocate exempt)
+5. 1-Tap Kannada / English Voice-to-Incident Memo (via active ASR adapter)
+6. Daily Visit Register CSV & Court-Ready Evidence Bundle (printable HTML -> PDF)
+7. Unified Prisoner 360° Single-Pane Dossier
+"""
+
+from __future__ import annotations
+
+import csv
+import html
+import io
+import os
+import secrets
+import tempfile
+from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import HTMLResponse, StreamingResponse
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import get_current_user, require_permissions, require_roles
+from app.models.entities import (
+    Alert,
+    ApprovedContact,
+    Assignment,
+    AssignmentHistory,
+    AuditLog,
+    Detection,
+    Incident,
+    Notification,
+    Prisoner,
+    PrisonerHistoryEvent,
+    Recording,
+    TranscriptSegment,
+    User,
+    Visitor,
+)
+from app.repositories.visit_repo import VisitRepository
+from app.services.asr_adapter import get_asr_adapter
+from app.services.audit import record_audit_event
+from app.services.visit_hub import visit_notification_hub
+from app.services.visit_service import VisitService, as_utc, evaluate_visit_quota, format_ist
+
+ops_router = APIRouter(tags=["Operations · Smart Automation"])
+IST = ZoneInfo("Asia/Kolkata")
+ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"]
+GATE_ROLES = ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR", "OFFICER", "CONSTABLE"]
+
+
+def _rank_free_constables(
+    db: Session,
+    start_utc: datetime,
+    duration_minutes: int,
+    prisoner_block: str = "",
+    exclude_assignment_id: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    svc = VisitService(db)
+    av = svc.check_availability(start_utc, duration_minutes, exclude_assignment_id)
+    if not av.free_constables:
+        return []
+
+    day_ist = start_utc.astimezone(IST).date()
+    day_start = datetime.combine(day_ist, time.min, tzinfo=IST).astimezone(timezone.utc)
+    day_end = (datetime.combine(day_ist, time.min, tzinfo=IST) + timedelta(days=1)).astimezone(timezone.utc)
+    norm_block = (prisoner_block or "").strip().lower()
+
+    ranked: List[Dict[str, Any]] = []
+    for c in av.free_constables:
+        escorts_today = (
+            db.query(func.count(Assignment.id))
+            .filter(
+                Assignment.constable_id == c.id,
+                Assignment.status != "CANCELLED",
+                Assignment.start_time >= day_start,
+                Assignment.start_time < day_end,
+            )
+            .scalar()
+            or 0
+        )
+        last_asn = (
+            db.query(Assignment)
+            .filter(
+                Assignment.constable_id == c.id,
+                Assignment.status != "CANCELLED",
+                Assignment.end_time <= start_utc,
+            )
+            .order_by(Assignment.end_time.desc())
+            .first()
+        )
+        if last_asn:
+            rest_minutes = max(0, int((start_utc - as_utc(last_asn.end_time)).total_seconds() // 60))
+            last_block = (last_asn.prisoner.block_ward if last_asn.prisoner else "") or ""
+            block_match = bool(norm_block and last_block.strip().lower() == norm_block)
+        else:
+            rest_minutes = 999
+            block_match = False
+
+        # Fair workload score: strongly favor fewer escorts today, then block match, then longer rest
+        score = (100 - escorts_today * 20) + (15 if block_match else 0) + min(rest_minutes, 180) // 12
+        reasons = [f"{escorts_today} escort(s) today"]
+        if rest_minutes >= 999:
+            reasons.append("fresh (no prior escort)")
+        else:
+            reasons.append(f"{rest_minutes}m rest gap")
+        if block_match:
+            reasons.append(f"familiar with {prisoner_block}")
+
+        ranked.append({
+            "constable_id": c.id,
+            "constable_code": c.constable_code,
+            "full_name": c.full_name,
+            "badge_number": c.badge_number,
+            "escorts_today": escorts_today,
+            "minutes_since_last_escort": rest_minutes if rest_minutes < 999 else None,
+            "block_match": block_match,
+            "score": score,
+            "reason": " · ".join(reasons),
+        })
+
+    ranked.sort(key=lambda r: (-r["score"], r["escorts_today"], r["constable_code"]))
+    return ranked
+
+
+# ==============================================================================
+# 2. VISITOR GATE-PASS QR CODE CHECK-IN (Note: smart auto-allotment lives in visits_router.py /assignments/auto-recommend)
+# ==============================================================================
+@ops_router.post("/assignments/{assignment_id}/gate-pass")
+def issue_gate_pass(
+    assignment_id: str,
+    _admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    repo = VisitRepository(db)
+    a = repo.get_assignment(assignment_id) or repo.get_assignment_by_code(assignment_id)
+    if not a:
+        raise HTTPException(status_code=404, detail="Assignment not found.")
+    if a.status in ("COMPLETED", "CANCELLED"):
+        raise HTTPException(status_code=400, detail=f"Cannot issue gate pass for {a.status} assignment.")
+    if not a.gate_pass_token:
+        a.gate_pass_token = f"GP-{secrets.token_urlsafe(12)}"
+        db.commit()
+        db.refresh(a)
+    return {
+        "assignment_id": a.id,
+        "assignment_code": a.assignment_code,
+        "gate_pass_token": a.gate_pass_token,
+        "checkin_path": f"/gate-checkin?token={a.gate_pass_token}",
+        "prisoner_code": a.prisoner.prisoner_code,
+        "prisoner_name": a.prisoner.full_name,
+        "visitor_name": a.visitor.full_name,
+        "visitor_id_proof_type": a.visitor.id_proof_type,
+        "room_number": a.room.room_number,
+        "start_time": as_utc(a.start_time).isoformat(),
+        "end_time": as_utc(a.end_time).isoformat(),
+        "visitor_checked_in_at": as_utc(a.visitor_checked_in_at).isoformat() if a.visitor_checked_in_at else None,
+    }
+
+
+@ops_router.get("/gate-pass/info")
+def get_gate_pass_info(
+    token: str = Query(...),
+    _guard: User = Depends(require_roles(GATE_ROLES)),
+    db: Session = Depends(get_db),
+):
+    a = db.query(Assignment).filter(Assignment.gate_pass_token == token.strip()).first()
+    if not a:
+        raise HTTPException(status_code=404, detail="Invalid or expired gate pass token.")
+    return {
+        "assignment_code": a.assignment_code,
+        "prisoner_code": a.prisoner.prisoner_code,
+        "prisoner_name": a.prisoner.full_name,
+        "visitor_name": a.visitor.full_name,
+        "visitor_id_proof_type": a.visitor.id_proof_type,
+        "room_number": a.room.room_number,
+        "room_location": a.room.location,
+        "constable_name": a.constable.full_name,
+        "status": a.status,
+        "start_time": as_utc(a.start_time).isoformat(),
+        "end_time": as_utc(a.end_time).isoformat(),
+        "visitor_checked_in_at": as_utc(a.visitor_checked_in_at).isoformat() if a.visitor_checked_in_at else None,
+    }
+
+
+@ops_router.post("/gate-pass/checkin")
+async def gate_pass_checkin(
+    token: str = Query(...),
+    current_user: User = Depends(require_roles(GATE_ROLES)),
+    db: Session = Depends(get_db),
+):
+    a = db.query(Assignment).filter(Assignment.gate_pass_token == token.strip()).first()
+    if not a:
+        raise HTTPException(status_code=404, detail="Invalid or expired gate pass token.")
+    if a.status in ("COMPLETED", "CANCELLED"):
+        raise HTTPException(status_code=400, detail=f"Visit is already {a.status}.")
+    if a.visitor_checked_in_at:
+        return {
+            "status": "ALREADY_CHECKED_IN",
+            "assignment_code": a.assignment_code,
+            "visitor_checked_in_at": as_utc(a.visitor_checked_in_at).isoformat(),
+        }
+
+    now = datetime.now(timezone.utc)
+    a.visitor_checked_in_at = now
+    db.add(
+        AssignmentHistory(
+            assignment_id=a.id,
+            actor_name=current_user.full_name,
+            actor_role=current_user.role.code if current_user.role else "OFFICER",
+            action="VISITOR_CHECKED_IN",
+            old_value={"visitor_checked_in_at": None},
+            new_value={"visitor_checked_in_at": now.isoformat()},
+            reason="Visitor gate pass verified at entry gate.",
+        )
+    )
+    notif = Notification(
+        user_id=a.constable.user_id,
+        assignment_id=a.id,
+        title=f"Visitor Arrived — {a.assignment_code}",
+        message=(
+            f"Visitor {a.visitor.full_name} checked in at the gate. Please bring "
+            f"{a.prisoner.full_name} ({a.prisoner.prisoner_code}, Block {a.prisoner.block_ward or '-'} / "
+            f"Cell {a.prisoner.cell_number or '-'}) to Room {a.room.room_number} now."
+        ),
+    )
+    db.add(notif)
+    db.commit()
+    db.refresh(notif)
+
+    payload = {
+        "type": "notification",
+        "notification": {
+            "id": notif.id,
+            "user_id": notif.user_id,
+            "assignment_id": notif.assignment_id,
+            "title": notif.title,
+            "message": notif.message,
+            "is_read": notif.is_read,
+            "created_at": as_utc(notif.created_at).isoformat(),
+        },
+    }
+    await visit_notification_hub.send_to_user(notif.user_id, payload)
+
+    return {
+        "status": "CHECKED_IN",
+        "assignment_code": a.assignment_code,
+        "room_number": a.room.room_number,
+        "constable_notified": a.constable.full_name,
+        "visitor_checked_in_at": now.isoformat(),
+    }
+
+
+# ==============================================================================
+# 3. 5-MINUTE "NO-ACK" SLA ESCALATION TIMER
+# ==============================================================================
+@ops_router.get("/assignments/sla-overdue")
+def list_sla_overdue(
+    minutes: int = Query(default=5, ge=1, le=240),
+    _admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(minutes=minutes)
+    rows = (
+        db.query(Assignment)
+        .filter(Assignment.status == "ASSIGNED", Assignment.updated_at <= cutoff)
+        .order_by(Assignment.updated_at.asc())
+        .all()
+    )
+    items: List[Dict[str, Any]] = []
+    for a in rows:
+        wait_min = int((now - as_utc(a.updated_at)).total_seconds() // 60)
+        dur_min = max(5, int((as_utc(a.end_time) - as_utc(a.start_time)).total_seconds() // 60))
+        candidates = _rank_free_constables(
+            db, as_utc(a.start_time), dur_min, a.prisoner.block_ward or "", exclude_assignment_id=a.id
+        )
+        alt = next((c for c in candidates if c["constable_id"] != a.constable_id), None)
+        items.append({
+            "assignment_id": a.id,
+            "assignment_code": a.assignment_code,
+            "constable_id": a.constable_id,
+            "constable_name": a.constable.full_name,
+            "prisoner_name": a.prisoner.full_name,
+            "room_number": a.room.room_number,
+            "waiting_minutes": wait_min,
+            "sla_threshold_minutes": minutes,
+            "suggested_replacement": alt,
+        })
+    return {"threshold_minutes": minutes, "count": len(items), "overdue": items}
+
+
+# ==============================================================================
+# 4. PRISONER VISIT QUOTA & COOLDOWN RULE ENGINE
+# ==============================================================================
+@ops_router.get("/assignments/quota-check")
+def check_prisoner_visit_quota(
+    prisoner_id: str = Query(...),
+    visitor_id: str = Query(...),
+    start_time: Optional[datetime] = Query(default=None),
+    _admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    repo = VisitRepository(db)
+    p = repo.get_prisoner(prisoner_id)
+    v = repo.get_visitor(visitor_id)
+    if not p or not v:
+        raise HTTPException(status_code=404, detail="Prisoner or visitor not found.")
+
+    ref_time = as_utc(start_time) if start_time else datetime.now(timezone.utc)
+    return evaluate_visit_quota(db, p, v, ref_time)
+
+
+# ==============================================================================
+# 5. 1-TAP KANNADA / ENGLISH VOICE-TO-INCIDENT MEMO
+# ==============================================================================
+@ops_router.post("/voice-memo/transcribe")
+async def transcribe_voice_memo(
+    file: UploadFile = File(...),
+    language: str = Form("auto"),
+    _user: User = Depends(get_current_user),
+):
+    data = await file.read()
+    if len(data) < 200:
+        raise HTTPException(status_code=400, detail="Voice memo audio is too short or empty.")
+    ext = Path(file.filename or "memo.webm").suffix.lower() or ".webm"
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
+            tmp.write(data)
+            tmp_path = Path(tmp.name)
+        lang_arg = None if language in ("auto", "", "und") else language.split("-")[0]
+        asr_res = await run_in_threadpool(get_asr_adapter().transcribe_file, tmp_path, lang_arg)
+    finally:
+        if tmp_path and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass
+
+    if asr_res.status != "COMPLETED":
+        return {"status": asr_res.status, "engine": asr_res.engine, "draft_text": "", "note": asr_res.note}
+
+    draft = " ".join(s.text.strip() for s in asr_res.segments if s.text.strip())
+    det_lang = next((s.detected_language for s in asr_res.segments if s.detected_language), lang_arg or "auto")
+    return {
+        "status": "COMPLETED",
+        "engine": asr_res.engine,
+        "draft_text": draft,
+        "detected_language": det_lang,
+        "note": "Draft memo transcribed — please review and edit before saving.",
+    }
+
+
+# ==============================================================================
+# 6. DAILY VISIT REGISTER CSV & COURT-READY EVIDENCE BUNDLE (PRINTABLE PDF HTML)
+# ==============================================================================
+@ops_router.get("/reports/daily-register-export")
+def export_daily_visit_register(
+    date_ist: Optional[str] = Query(default=None, alias="date"),
+    _admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    repo = VisitRepository(db)
+    day_start = None
+    day_end = None
+    label = "all"
+    if date_ist:
+        d = date.fromisoformat(date_ist)
+        ist_s = datetime.combine(d, time.min, tzinfo=IST)
+        day_start = ist_s.astimezone(timezone.utc)
+        day_end = (ist_s + timedelta(days=1)).astimezone(timezone.utc)
+        label = date_ist
+    rows = repo.list_assignments(day_start_utc=day_start, day_end_utc=day_end)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "Assignment Code", "Date/Time (IST)", "End (IST)", "Prisoner ID", "Prisoner Name",
+        "Block/Cell", "Visitor ID", "Visitor Name", "Relationship", "ID Proof Type",
+        "Constable ID", "Constable Name", "Badge", "Room", "Gate Check-In (IST)", "Status", "Cancel Reason",
+    ])
+    for a in rows:
+        writer.writerow([
+            a.assignment_code,
+            format_ist(a.start_time),
+            format_ist(a.end_time),
+            a.prisoner.prisoner_code,
+            a.prisoner.full_name,
+            f"{a.prisoner.block_ward}/{a.prisoner.cell_number}",
+            a.visitor.visitor_code,
+            a.visitor.full_name,
+            a.visitor.relationship_type,
+            a.visitor.id_proof_type,
+            a.constable.constable_code,
+            a.constable.full_name,
+            a.constable.badge_number,
+            a.room.room_number,
+            format_ist(a.visitor_checked_in_at) if a.visitor_checked_in_at else "",
+            a.status,
+            a.cancel_reason or "",
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=daily_visit_register_{label}.csv"},
+    )
+
+
+@ops_router.get("/reports/court-bundle/{recording_id}", response_class=HTMLResponse)
+def court_evidence_bundle_html(
+    recording_id: str,
+    _user: User = Depends(require_permissions("recordings:view")),
+    db: Session = Depends(get_db),
+):
+    rec = db.query(Recording).filter(Recording.id == recording_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+    segs = db.query(TranscriptSegment).filter(TranscriptSegment.recording_id == rec.id).order_by(TranscriptSegment.segment_index.asc()).all()
+    dets = {d.segment_id: d for d in db.query(Detection).filter(Detection.recording_id == rec.id).all()}
+    alerts = db.query(Alert).filter(Alert.recording_id == rec.id).order_by(Alert.created_at.asc()).all()
+    audits = db.query(AuditLog).filter(AuditLog.resource_id == rec.id).order_by(AuditLog.created_at.asc()).all()
+
+    seg_rows = "".join(
+        f"<tr><td>{int(s.start_time_sec)}s–{int(s.end_time_sec)}s</td><td>{html.escape(s.speaker_label)}</td>"
+        f"<td>{html.escape(s.language_label)}</td><td>{html.escape(s.text)}</td>"
+        f"<td>{html.escape(dets[s.id].category_name if s.id in dets else 'Normal')}</td>"
+        f"<td>{html.escape(dets[s.id].context_classification if s.id in dets else 'ROUTINE_CONTEXT')}</td></tr>"
+        for s in segs
+    ) or "<tr><td colspan='6'>No transcript segments recorded.</td></tr>"
+
+    alert_rows = "".join(
+        f"<tr><td>{html.escape(a.alert_code)}</td><td>{html.escape(a.priority)}</td><td>{html.escape(a.status)}</td>"
+        f"<td>{html.escape(a.excerpt)}</td><td>{html.escape(a.officer_remarks or '—')}</td></tr>"
+        for a in alerts
+    ) or "<tr><td colspan='5'>No alerts generated.</td></tr>"
+
+    audit_rows = "".join(
+        f"<tr><td>{html.escape(format_ist(l.created_at))}</td><td>{html.escape(l.actor_email)}</td>"
+        f"<td>{html.escape(l.action)}</td></tr>"
+        for l in audits
+    ) or "<tr><td colspan='3'>No audit events recorded.</td></tr>"
+
+    page = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Court Evidence Bundle — {html.escape(rec.reference_code)}</title>
+<style>
+  body {{ font-family: Arial, 'Noto Sans Kannada', sans-serif; color: #14291D; margin: 28px; font-size: 12px; }}
+  h1 {{ margin: 0 0 4px; font-size: 20px; }} h2 {{ margin: 20px 0 8px; font-size: 14px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }}
+  .meta td {{ padding: 4px 10px 4px 0; }}
+  table {{ width: 100%; border-collapse: collapse; margin-top: 6px; }}
+  th, td {{ border: 1px solid #ccc; padding: 6px; text-align: left; vertical-align: top; }}
+  th {{ background: #F0EFEA; }}
+  .btn {{ background: #153523; color: #fff; border: 0; padding: 8px 14px; cursor: pointer; margin-bottom: 14px; }}
+  @media print {{ .no-print {{ display: none; }} }}
+</style></head><body>
+<button class="btn no-print" onclick="window.print()">Print / Save as PDF</button>
+<h1>Government of Karnataka — Home Department (Prisons)</h1>
+<p><strong>Court-Ready Audio Evidence &amp; Review Bundle</strong> · Generated {html.escape(format_ist(datetime.now(timezone.utc)))}</p>
+<p><em>Notice: AI flags are preliminary indicators only. Final determination rests solely with authorised human officers.</em></p>
+<h2>1. Recording Metadata &amp; Integrity</h2>
+<table class="meta">
+  <tr><td><strong>Reference:</strong> {html.escape(rec.reference_code)}</td><td><strong>Title:</strong> {html.escape(rec.title)}</td></tr>
+  <tr><td><strong>File:</strong> {html.escape(rec.original_filename)}</td><td><strong>Duration:</strong> {rec.duration_seconds:.1f}s</td></tr>
+  <tr><td><strong>SHA-256 Hash:</strong> <code>{html.escape(rec.integrity_hash_sha256)}</code></td><td><strong>ASR Engine:</strong> {html.escape(rec.asr_engine_used or 'N/A')}</td></tr>
+</table>
+<h2>2. Timestamped Transcript &amp; Contextual Analysis</h2>
+<table><tr><th>Time</th><th>Speaker</th><th>Language</th><th>Original Text</th><th>Category</th><th>Context</th></tr>{seg_rows}</table>
+<h2>3. Officer Alert Review</h2>
+<table><tr><th>Alert Code</th><th>Priority</th><th>Status</th><th>Excerpt</th><th>Officer Remarks</th></tr>{alert_rows}</table>
+<h2>4. Chain-of-Custody Audit Trail</h2>
+<table><tr><th>Timestamp (IST)</th><th>Actor</th><th>Action</th></tr>{audit_rows}</table>
+</body></html>"""
+    return HTMLResponse(content=page)
+
+
+# ==============================================================================
+# 7. UNIFIED PRISONER 360° DOSSIER
+# ==============================================================================
+@ops_router.get("/prisoners/{prisoner_id}/360")
+def prisoner_360_dossier(
+    prisoner_id: str,
+    _user: User = Depends(require_permissions("prisoners:view")),
+    db: Session = Depends(get_db),
+):
+    p = (
+        db.query(Prisoner)
+        .filter((Prisoner.id == prisoner_id) | (Prisoner.prisoner_code == prisoner_id))
+        .first()
+    )
+    if not p:
+        raise HTTPException(status_code=404, detail="Prisoner not found.")
+
+    contacts = db.query(ApprovedContact).filter(ApprovedContact.prisoner_id == p.id).order_by(ApprovedContact.created_at.desc()).all()
+    visits = db.query(Assignment).filter(Assignment.prisoner_id == p.id).order_by(Assignment.start_time.desc()).all()
+    recordings = db.query(Recording).filter(Recording.prisoner_id == p.id).order_by(Recording.created_at.desc()).all()
+    rec_ids = [r.id for r in recordings]
+    alerts = db.query(Alert).filter(Alert.recording_id.in_(rec_ids)).order_by(Alert.created_at.desc()).all() if rec_ids else []
+    incidents = db.query(Incident).filter(Incident.recording_id.in_(rec_ids)).order_by(Incident.created_at.desc()).all() if rec_ids else []
+    history = db.query(PrisonerHistoryEvent).filter(PrisonerHistoryEvent.prisoner_id == p.id).order_by(PrisonerHistoryEvent.created_at.desc()).limit(50).all()
+
+    return {
+        "prisoner": {
+            "id": p.id,
+            "prisoner_code": p.prisoner_code,
+            "full_name": p.full_name,
+            "photo_url": p.photo_url,
+            "age": p.age,
+            "gender": p.gender,
+            "block_ward": p.block_ward,
+            "cell_number": p.cell_number,
+            "admission_date": p.admission_date,
+            "record_status": p.record_status,
+            "is_active": p.is_active,
+            "admin_notes": p.admin_notes,
+        },
+        "contacts": [
+            {
+                "id": c.id,
+                "contact_name": c.contact_name,
+                "relationship_type": c.relationship_type,
+                "approval_status": c.approval_status,
+                "is_legal_privileged": c.is_legal_privileged,
+            }
+            for c in contacts
+        ],
+        "visits": [
+            {
+                "id": a.id,
+                "assignment_code": a.assignment_code,
+                "visitor_name": a.visitor.full_name,
+                "visitor_relationship": a.visitor.relationship_type,
+                "constable_name": a.constable.full_name,
+                "constable_badge": a.constable.badge_number,
+                "room_number": a.room.room_number,
+                "start_time": as_utc(a.start_time).isoformat(),
+                "end_time": as_utc(a.end_time).isoformat(),
+                "status": a.status,
+                "visitor_checked_in_at": as_utc(a.visitor_checked_in_at).isoformat() if a.visitor_checked_in_at else None,
+            }
+            for a in visits
+        ],
+        "recordings": [
+            {
+                "id": r.id,
+                "reference_code": r.reference_code,
+                "title": r.title,
+                "duration_seconds": r.duration_seconds,
+                "processing_status": r.processing_status,
+                "integrity_hash_sha256": r.integrity_hash_sha256,
+                "created_at": as_utc(r.created_at).isoformat(),
+            }
+            for r in recordings
+        ],
+        "alerts": [
+            {
+                "id": al.id,
+                "alert_code": al.alert_code,
+                "priority": al.priority,
+                "status": al.status,
+                "category_name": al.category_name,
+                "excerpt": al.excerpt,
+                "created_at": as_utc(al.created_at).isoformat(),
+            }
+            for al in alerts
+        ],
+        "incidents": [
+            {
+                "id": inc.id,
+                "reference_code": inc.reference_code,
+                "title": inc.title,
+                "priority": inc.priority,
+                "status": inc.status,
+                "created_at": as_utc(inc.created_at).isoformat(),
+            }
+            for inc in incidents
+        ],
+        "history": [
+            {
+                "id": h.id,
+                "event_type": h.event_type,
+                "summary": h.summary,
+                "actor_email": h.actor_email,
+                "created_at": as_utc(h.created_at).isoformat(),
+            }
+            for h in history
+        ],
+    }
+

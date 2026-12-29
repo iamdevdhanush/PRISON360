@@ -100,6 +100,13 @@ export interface Recording {
   integrity_hash_sha256: string;
   facility_zone: string;
   source_id?: string | null;
+  prisoner_id?: string | null;
+  prisoner_code?: string | null;
+  prisoner_name?: string | null;
+  visitor_id?: string | null;
+  visitor_code?: string | null;
+  visitor_name?: string | null;
+  assignment_id?: string | null;
   participant_label: string;
   consent_status: string;
   processing_status: string;
@@ -127,8 +134,11 @@ export interface RecordingDetail extends Recording {
 
 export interface HistoryItem {
   timestamp: string;
+  officer_id?: string;
   actor: string;
+  decision?: string;
   action: string;
+  reason?: string;
   note: string;
 }
 
@@ -139,6 +149,8 @@ export interface AlertItem {
   recording_id?: string | null;
   live_session_id?: string | null;
   conversation_id?: string | null;
+  call_id?: string | null;
+  audio_recording_id?: string | null;
   category_code: string;
   category_name: string;
   priority: string;
@@ -147,6 +159,14 @@ export interface AlertItem {
   excerpt: string;
   ai_explanation?: string;
   surrounding_context?: string;
+  surrounding_segments?: {
+    id: string;
+    speaker_label: string;
+    start_time_sec: number;
+    end_time_sec: number;
+    text: string;
+    is_target?: boolean;
+  }[];
   timestamp_sec: number;
   assigned_to_id?: string | null;
   assigned_to_name?: string | null;
