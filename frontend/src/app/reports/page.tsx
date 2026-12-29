@@ -113,11 +113,11 @@ export default function ReportsPage() {
             <div className="h-[240px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.language_breakdown}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2DCC5" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E0" />
                   <XAxis dataKey="language" tick={{ fontSize: 11, fill: "#525E49" }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#525E49" }} />
-                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #E2DCC5", color: "#1D2418", fontSize: "12px" }} />
-                  <Bar dataKey="segments" fill="#4A5D3F" radius={[2, 2, 0, 0]} barSize={32} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #E5E5E0", color: "#1D2418", fontSize: "12px" }} />
+                  <Bar dataKey="segments" fill="#0A0A0A" radius={[2, 2, 0, 0]} barSize={32} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -134,10 +134,10 @@ export default function ReportsPage() {
             <div className="h-[240px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.review_outcomes}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2DCC5" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E0" />
                   <XAxis dataKey="status" tick={{ fontSize: 11, fill: "#525E49" }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#525E49" }} />
-                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #E2DCC5", color: "#1D2418", fontSize: "12px" }} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #E5E5E0", color: "#1D2418", fontSize: "12px" }} />
                   <Bar dataKey="count" fill="#7C8D5B" radius={[2, 2, 0, 0]} barSize={32} />
                 </BarChart>
               </ResponsiveContainer>

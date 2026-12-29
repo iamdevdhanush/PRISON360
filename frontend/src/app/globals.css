@@ -4,17 +4,18 @@
 
 :root {
   --font-inter: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-manrope: "Manrope", "Inter", system-ui, sans-serif;
-  --surface-bg: #f6f5ef;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --surface-bg: #f6f6f4;
   --surface-panel: #ffffff;
-  --surface-elevated: #faf6e6;
-  --surface-border: #e2dfd2;
-  --text-primary: #17231b;
-  --text-secondary: #4e5d52;
-  --text-muted: #728075;
-  --olive: #173826;
-  --olive-deep: #10281b;
-  --sand: #faf3d6;
+  --surface-elevated: #f3f3ef;
+  --surface-border: #e4e4de;
+  --text-primary: #0a0a0a;
+  --text-secondary: #4a4a46;
+  --text-muted: #73736d;
+  --accent-black: #0a0a0a;
+  --accent-oled: #000000;
+  --accent-brass: #d4a843;
 }
 
 @layer base {
@@ -25,37 +26,38 @@
     font-family: var(--font-inter);
     font-size: 14px;
     line-height: 1.55;
-    letter-spacing: -0.006em;
+    letter-spacing: -0.008em;
     color-scheme: light;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   h1 {
-    font-family: var(--font-manrope);
-    font-size: 1.625rem;
-    line-height: 1.2;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    line-height: 1.16;
     font-weight: 700;
-    letter-spacing: -0.028em;
-    color: var(--olive-deep);
+    letter-spacing: -0.035em;
+    color: var(--accent-oled);
   }
 
   h2 {
-    font-family: var(--font-manrope);
-    font-size: 0.975rem;
-    line-height: 1.35;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    line-height: 1.32;
     font-weight: 600;
-    letter-spacing: -0.015em;
-    color: var(--olive-deep);
+    letter-spacing: -0.02em;
+    color: var(--accent-oled);
   }
 
   h3 {
-    font-family: var(--font-manrope);
-    font-size: 0.875rem;
-    line-height: 1.4;
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+    line-height: 1.38;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
     color: var(--text-primary);
   }
 
@@ -63,12 +65,11 @@
     line-height: 1.55;
   }
 
-  /* Aligned table typography */
   table th {
-    font-family: var(--font-manrope);
+    font-family: var(--font-display);
     font-size: 0.6875rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--text-secondary);
     vertical-align: middle;
@@ -77,10 +78,9 @@
 
   table td {
     vertical-align: middle;
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
-  /* Consistent form & button baseline alignment */
   button,
   a {
     line-height: 1.25;
@@ -91,7 +91,7 @@
   textarea {
     font-family: var(--font-inter);
     font-size: 0.875rem;
-    line-height: 1.4;
+    line-height: 1.45;
     color: var(--text-primary);
   }
 
@@ -100,11 +100,10 @@
   textarea:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    outline: 2px solid rgba(74, 93, 63, 0.45);
+    outline: 2px solid rgba(10, 10, 10, 0.55);
     outline-offset: 1px;
   }
 
-  /* Crisp white text on olive green solid buttons */
   .bg-amberx {
     color: #ffffff !important;
   }
@@ -118,11 +117,11 @@
   background: #ffffff;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d9d2b6;
+  background: #d4d4ce;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--olive);
+  background: #0a0a0a;
 }
 
 .tabular-nums {
@@ -131,8 +130,72 @@
 
 .bg-canvas-editorial {
   background-color: var(--surface-bg);
-  background-image: radial-gradient(rgba(23, 56, 38, 0.045) 0.85px, transparent 0.85px);
+  background-image: radial-gradient(rgba(0, 0, 0, 0.055) 0.85px, transparent 0.85px);
   background-size: 20px 20px;
+}
+
+/* Signature Motion System — Premium / Authoritative Easing */
+@keyframes p360-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes p360-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes p360-bar-wave {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes p360-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-p360-enter {
+  animation: p360-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-p360-shimmer {
+  animation: p360-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-p360-bar {
+  transform-origin: center bottom;
+  animation: p360-bar-wave 950ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-p360-check {
+  animation: p360-check-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

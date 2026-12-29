@@ -12,7 +12,8 @@ function resolveApiBase(): string {
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
     if (host === "localhost" || host === "127.0.0.1") {
-      return "http://localhost:8000/api/v1";
+      // Use 127.0.0.1 directly to avoid Windows IPv6 ::1 fallback stalls (~2s) when uvicorn binds IPv4.
+      return "http://127.0.0.1:8000/api/v1";
     }
     if (isPrivateLanHost(host)) {
       return `${window.location.protocol}//${host}:8000/api/v1`;
@@ -20,7 +21,7 @@ function resolveApiBase(): string {
     // Public HTTPS host (e.g., Cloudflare Tunnel / reverse proxy): use same-origin path
     return `${window.location.origin}/api/v1`;
   }
-  return "http://localhost:8000/api/v1";
+  return "http://127.0.0.1:8000/api/v1";
 }
 
 function resolveWsBase(): string {
@@ -30,7 +31,7 @@ function resolveWsBase(): string {
     const host = window.location.hostname;
     const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
     if (host === "localhost" || host === "127.0.0.1") {
-      return "ws://localhost:8000/api/v1";
+      return "ws://127.0.0.1:8000/api/v1";
     }
     if (isPrivateLanHost(host)) {
       return `${wsProto}//${host}:8000/api/v1`;
@@ -38,7 +39,7 @@ function resolveWsBase(): string {
     // Public HTTPS host (e.g., Cloudflare Tunnel / reverse proxy): use same-origin WSS
     return `${wsProto}//${window.location.host}/api/v1`;
   }
-  return "ws://localhost:8000/api/v1";
+  return "ws://127.0.0.1:8000/api/v1";
 }
 
 export const API_BASE = resolveApiBase();

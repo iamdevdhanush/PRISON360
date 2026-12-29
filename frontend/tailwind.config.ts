@@ -5,56 +5,61 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Pure white + lightish yellow (soft sand) + rich olive green palette
+        // True OLED Black chrome + Crisp White canvas + Neutral Hairlines + Muted Brass
         obsidian: {
-          DEFAULT: "#4A5D3F",
-          soft: "#36462E",
-          elevated: "#5B704E",
-          border: "#D9D3B8",
-          muted: "#5B6B51",
+          DEFAULT: "#0A0A0A",
+          soft: "#000000",
+          elevated: "#171717",
+          border: "#262626",
+          muted: "#525252",
         },
         canvas: {
           DEFAULT: "#FFFFFF",
           surface: "#FFFFFF",
-          subtle: "#FAF6E6",
-          border: "#E2DCC5",
+          subtle: "#F5F5F3",
+          border: "#E5E5E0",
         },
         ink: {
-          DEFAULT: "#1D2418",
-          secondary: "#525E49",
-          tertiary: "#737F69",
+          DEFAULT: "#0A0A0A",
+          secondary: "#4A4A46",
+          tertiary: "#73736D",
         },
         amberx: {
-          DEFAULT: "#4A5D3F", // Primary olive green accent
-          soft: "#FAF3D6",    // Lightish yellow highlight
-          dark: "#36462E",    // Deep olive green
+          DEFAULT: "#0A0A0A",
+          soft: "#F4F1E6",
+          dark: "#000000",
         },
         military: {
-          DEFAULT: "#4A5D3F",
-          hover: "#36462E",
-          light: "#647A56",
-          tint: "#EFF3EB",
+          DEFAULT: "#0A0A0A",
+          hover: "#1C1C1C",
+          light: "#333333",
+          tint: "#F4F4F2",
         },
         sand: {
-          DEFAULT: "#FAF6E6",
-          border: "#E2DCC5",
-          accent: "#EBDFA9",
+          DEFAULT: "#F5F5F3",
+          border: "#E5E5E0",
+          accent: "#E7DDB8",
+        },
+        brass: {
+          DEFAULT: "#D4A843",
+          soft: "#FAF5E6",
+          dark: "#8C6B1F",
         },
         critical: {
-          DEFAULT: "#B33A3A",
-          soft: "#FCECEC",
-          dark: "#8A2424",
+          DEFAULT: "#C62828",
+          soft: "#FDF2F2",
+          dark: "#8E1B1B",
         },
         success: {
-          DEFAULT: "#3B6E4C",
-          soft: "#EAF3ED",
-          dark: "#254C33",
+          DEFAULT: "#1B7A43",
+          soft: "#EDF7F1",
+          dark: "#145A32",
         },
       },
       fontFamily: {
         sans: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
-        display: ["var(--font-manrope)", "Manrope", "Inter", "system-ui", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+        display: ["var(--font-display)", "Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },
   },

@@ -72,13 +72,13 @@ export default function IncidentsPage() {
                   setSelected(inc);
                   setRemarks(inc.officer_remarks || "");
                 }}
-                className={`w-full text-left px-4 py-3.5 transition-colors ${active ? "bg-[#FAF6E6] border-l-2 border-l-[#4A5D3F]" : "hover:bg-[#FAF6E6]/40"}`}
+                className={`w-full text-left px-4 py-3.5 transition-colors ${active ? "bg-[#F5F5F3] border-l-2 border-l-[#0A0A0A]" : "hover:bg-[#F5F5F3]/40"}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`font-mono text-[11px] ${active ? "text-[#36462E] font-medium" : "text-ink-secondary"}`}>{inc.reference_code}</span>
+                  <span className={`font-mono text-[11px] ${active ? "text-[#0A0A0A] font-medium" : "text-ink-secondary"}`}>{inc.reference_code}</span>
                   <StatusBadge status={inc.status} />
                 </div>
-                <div className={`text-[13px] font-medium mt-1 ${active ? "text-[#36462E] font-semibold" : "text-ink"}`}>{inc.title}</div>
+                <div className={`text-[13px] font-medium mt-1 ${active ? "text-[#0A0A0A] font-semibold" : "text-ink"}`}>{inc.title}</div>
                 <div className="text-[11px] mt-1 text-ink-tertiary">
                   {inc.category_name} · {formatDateTime(inc.created_at)}
                 </div>
