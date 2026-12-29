@@ -82,11 +82,117 @@ def init_postgres_db() -> int:
     return 0
 
 
+def seed_visit_demo() -> int:
+    """Idempotently seed SUPER_ADMIN, 10 constables, rooms, prisoners, visitors, and shifts."""
+    from datetime import datetime, timedelta, timezone
+    from app.models.entities import Constable, DutyShift, Prisoner, Room, Visitor
+    from app.schemas.visits import ConstableCreate, DutyShiftCreate, RoomCreate, VisitPrisonerCreate, VisitorCreate
+    from app.services.visit_service import VisitService
+
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_database(db)
+        svc = VisitService(db)
+
+        sa_role = db.query(Role).filter(Role.code == "SUPER_ADMIN").first()
+        admin = db.query(User).filter(User.email == "admin@karnataka.gov.in").first()
+        if not admin and sa_role:
+            admin = User(
+                email="admin@karnataka.gov.in",
+                full_name="Super Admin",
+                badge_number="SUPER-ADMIN-01",
+                facility="Karnataka Prisons HQ",
+                password_hash=hash_password("Admin@2026"),
+                role_id=sa_role.id,
+                is_active=True,
+            )
+            db.add(admin)
+            db.commit()
+            db.refresh(admin)
+            print("Created SUPER_ADMIN: admin@karnataka.gov.in / Admin@2026")
+        else:
+            print("SUPER_ADMIN already exists: admin@karnataka.gov.in")
+
+        constables_data = [
+            ("CON-001", "Ramesh Naik", "KPR-BG-101", "9845011001", "ramesh.naik@karnataka.gov.in", "Constable@101"),
+            ("CON-002", "Suresh Gowda", "KPR-BG-102", "9845011002", "suresh.gowda@karnataka.gov.in", "Constable@102"),
+            ("CON-003", "Mahesh Kulkarni", "KPR-BG-103", "9845011003", "mahesh.kulkarni@karnataka.gov.in", "Constable@103"),
+            ("CON-004", "Prakash Shetty", "KPR-BG-104", "9845011004", "prakash.shetty@karnataka.gov.in", "Constable@104"),
+            ("CON-005", "Vinay Hegde", "KPR-BG-105", "9845011005", "vinay.hegde@karnataka.gov.in", "Constable@105"),
+            ("CON-006", "Kiran Patil", "KPR-BG-106", "9845011006", "kiran.patil@karnataka.gov.in", "Constable@106"),
+            ("CON-007", "Santosh Rao", "KPR-BG-107", "9845011007", "santosh.rao@karnataka.gov.in", "Constable@107"),
+            ("CON-008", "Deepak Joshi", "KPR-BG-108", "9845011008", "deepak.joshi@karnataka.gov.in", "Constable@108"),
+            ("CON-009", "Manjunath Bhat", "KPR-BG-109", "9845011009", "manjunath.bhat@karnataka.gov.in", "Constable@109"),
+            ("CON-010", "Anil Deshmukh", "KPR-BG-110", "9845011010", "anil.deshmukh@karnataka.gov.in", "Constable@110"),
+        ]
+        now_utc = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        for code, name, badge, phone, email, pwd in constables_data:
+            c = db.query(Constable).filter(Constable.constable_code == code).first()
+            if not c:
+                out = svc.create_constable(
+                    ConstableCreate(
+                        constable_code=code, full_name=name, badge_number=badge,
+                        phone=phone, email=email, password=pwd,
+                    )
+                )
+                c = db.query(Constable).filter(Constable.id == out.id).first()
+            if c and not db.query(DutyShift).filter(DutyShift.constable_id == c.id, DutyShift.is_active == True).first():  # noqa: E712
+                svc.create_shift(
+                    DutyShiftCreate(
+                        constable_id=c.id,
+                        start_time=now_utc - timedelta(hours=1),
+                        end_time=now_utc + timedelta(hours=23),
+                    )
+                )
+
+        for code, name, age, gender, block, cell, notes in [
+            ("KPR-101", "Raghavendra M", 32, "Male", "Block A", "Cell 04", "Under trial - IPC 302, 307"),
+            ("KPR-102", "Basavaraj K", 29, "Male", "Block B", "Cell 11", "Remand prisoner - routine family visit"),
+            ("KPR-103", "Nagaraj S", 38, "Male", "Block C", "Cell 07", "High-security wing - advocate visit"),
+        ]:
+            if not db.query(Prisoner).filter(Prisoner.prisoner_code == code).first():
+                svc.create_prisoner(
+                    VisitPrisonerCreate(
+                        prisoner_code=code, full_name=name, age=age, gender=gender,
+                        block_ward=block, cell_number=cell, admin_notes=notes,
+                    ),
+                    admin,
+                )
+
+        for code, name, phone, rel, id_t, id_n in [
+            ("VIS-101", "Manjunatha M", "9845022001", "Father", "Aadhaar", "4512-8890-1123"),
+            ("VIS-102", "Lakshmi Devi", "9845022002", "Wife", "Aadhaar", "7721-3345-9081"),
+            ("VIS-103", "Adv. Harish Rao", "9845022003", "Advocate", "Bar Council ID", "KAR/2018/4412"),
+        ]:
+            if not db.query(Visitor).filter(Visitor.visitor_code == code).first():
+                svc.create_visitor(
+                    VisitorCreate(
+                        visitor_code=code, full_name=name, phone=phone,
+                        relationship_type=rel, id_proof_type=id_t, id_proof_number=id_n,
+                    )
+                )
+
+        for num, loc in [
+            ("MR-01", "Ground Floor, Visitors Block"),
+            ("MR-02", "Ground Floor, Visitors Block"),
+            ("MR-03", "First Floor, Legal Interview Wing"),
+        ]:
+            if not db.query(Room).filter(Room.room_number == num).first():
+                svc.create_room(RoomCreate(room_number=num, location=loc))
+
+        print("Seed complete: Super Admin, 10 Constables + shifts, 3 Prisoners, 3 Visitors, 3 Rooms ready.")
+        return 0
+    finally:
+        db.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PRISON360 Admin CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("init-db", help="Create the PostgreSQL database configured in DATABASE_URL if missing")
+    sub.add_parser("seed-visit-demo", help="Idempotently seed Super Admin, 10 constables, rooms, prisoners, visitors & shifts")
 
     sa = sub.add_parser("create-super-admin", help="Create the initial SUPER_ADMIN account")
     sa.add_argument("--email", required=True, help="Login email / ID for Super Admin")
@@ -97,6 +203,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.command == "init-db":
         return init_postgres_db()
+    if args.command == "seed-visit-demo":
+        return seed_visit_demo()
     if args.command == "create-super-admin":
         password = args.password
         if not password:
