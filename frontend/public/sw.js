@@ -16,8 +16,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "PRISON360", {
       body: data.message || "",
-      icon: "/images/karnataka-emblem.png",
-      badge: "/images/karnataka-emblem.png",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
       vibrate: [200, 100, 200],
       data: { url: "/constable" },
     })

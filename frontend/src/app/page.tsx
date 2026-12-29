@@ -234,395 +234,218 @@ export default function OperationsDashboardPage() {
         </div>
       )}
 
-      {/* Top 5 Live KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {/* Top 5 Unified KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Link
-          href="/prisoners"
-          className="bg-white border border-[#E2DFD2] hover:border-[#184029]/50 rounded-lg p-4 shadow-sm flex items-center gap-3.5 transition-colors"
+          href="/alerts"
+          className={`bg-white border rounded-md px-4 py-3.5 transition-colors border-t-2 ${
+            (metrics?.pending_officer_reviews ?? 0) > 0
+              ? "border-[#E5C9C9] border-t-[#B32626] hover:border-[#B32626]/60"
+              : "border-[#E2DFD2] border-t-[#173826] hover:border-[#173826]/50"
+          }`}
         >
-          <div className="w-11 h-11 rounded-md bg-[#184029] text-white flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-medium text-[#526358]">Pending Alerts</span>
+            <AlertTriangle className={`w-4 h-4 ${(metrics?.pending_officer_reviews ?? 0) > 0 ? "text-[#B32626]" : "text-[#7A8A7E]"}`} />
           </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[#526358]">Registered Prisoners</div>
-            <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-0.5">
-              {loading ? "—" : filteredPrisoners.length}
-            </div>
-            <div className="text-[11px] font-medium text-[#2E7D4F] mt-0.5">
-              {activePrisoners} active records
-            </div>
+          <div className={`text-[24px] font-bold tabular-nums leading-tight mt-1 ${(metrics?.pending_officer_reviews ?? 0) > 0 ? "text-[#B32626]" : "text-[#14291D]"}`}>
+            {loading ? "—" : metrics?.pending_officer_reviews ?? 0}
           </div>
-        </Link>
-
-        <Link
-          href="/prisoners"
-          className="bg-[#FFFDF7] border border-[#EAE0C8] hover:border-[#9A5B13]/40 rounded-lg p-4 shadow-sm flex items-center gap-3.5 transition-colors"
-        >
-          <div className="w-11 h-11 rounded-md bg-[#F7E8CC] text-[#9A5B13] flex items-center justify-center shrink-0">
-            <Building2 className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[#5A5243]">Active Facilities</div>
-            <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-0.5">
-              {loading ? "—" : activeFacilities}
-            </div>
-            <div className="text-[11px] font-medium text-[#6B5A3E] mt-0.5">
-              {readySources}/{totalSources} audio sources ready
-            </div>
-          </div>
-        </Link>
-
-        <Link
-          href="/recordings"
-          className="bg-[#F6FAFD] border border-[#D4E2EE] hover:border-[#1F5C8B]/40 rounded-lg p-4 shadow-sm flex items-center gap-3.5 transition-colors"
-        >
-          <div className="w-11 h-11 rounded-md bg-[#DFECF7] text-[#1F5C8B] flex items-center justify-center shrink-0">
-            <FileAudio className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[#46596B]">Recordings Analysed</div>
-            <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-0.5">
-              {loading ? "—" : metrics?.total_recordings ?? 0}
-            </div>
-            <div className="text-[11px] font-medium text-[#1F5C8B] mt-0.5">
-              {metrics?.active_live_sessions ?? 0} live sessions active
-            </div>
+          <div className="text-[11px] text-[#66766B] mt-0.5">
+            {(metrics?.pending_officer_reviews ?? 0) > 0 ? "Requires officer review" : "Queue clear"}
           </div>
         </Link>
 
         <Link
           href="/incidents"
-          className="bg-[#FBF9F2] border border-[#E7DEC7] hover:border-[#855C18]/40 rounded-lg p-4 shadow-sm flex items-center gap-3.5 transition-colors"
+          className="bg-white border border-[#E2DFD2] border-t-2 border-t-[#B58A2A] hover:border-[#B58A2A]/60 rounded-md px-4 py-3.5 transition-colors"
         >
-          <div className="w-11 h-11 rounded-md bg-[#F2E5C6] text-[#855C18] flex items-center justify-center shrink-0">
-            <Gavel className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-medium text-[#526358]">Open Cases</span>
+            <Gavel className="w-4 h-4 text-[#8A6A1E]" />
           </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[#5E5442]">Open Cases</div>
-            <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-0.5">
-              {loading ? "—" : metrics?.open_incidents ?? 0}
-            </div>
-            <div className="text-[11px] font-medium text-[#755A2A] mt-0.5">
-              {metrics?.flagged_segments ?? 0} flagged segments
-            </div>
+          <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-1">
+            {loading ? "—" : metrics?.open_incidents ?? 0}
+          </div>
+          <div className="text-[11px] text-[#66766B] mt-0.5">
+            {metrics?.flagged_segments ?? 0} flagged segments
           </div>
         </Link>
 
         <Link
-          href="/alerts"
-          className="bg-[#FDF3F3] border border-[#EAC6C6] hover:border-[#D48C8C] rounded-lg p-4 shadow-sm flex items-center gap-3.5 transition-colors"
+          href="/recordings"
+          className="bg-white border border-[#E2DFD2] border-t-2 border-t-[#173826] hover:border-[#173826]/60 rounded-md px-4 py-3.5 transition-colors"
         >
-          <div className="w-11 h-11 rounded-md bg-[#FCE1E1] text-[#B32626] flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-medium text-[#526358]">Recordings</span>
+            <FileAudio className="w-4 h-4 text-[#173826]" />
           </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-semibold text-[#7A2020]">Pending Alerts</div>
-            <div className="text-[24px] font-bold text-[#B32626] tabular-nums leading-tight mt-0.5">
-              {loading ? "—" : String(metrics?.pending_officer_reviews ?? 0).padStart(2, "0")}
-            </div>
-            <div className="text-[11px] font-medium text-[#A33636] mt-0.5">
-              {(metrics?.pending_officer_reviews ?? 0) > 0 ? "Requires Officer Review" : "Queue Clear"}
-            </div>
+          <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-1">
+            {loading ? "—" : metrics?.total_recordings ?? 0}
+          </div>
+          <div className="text-[11px] text-[#66766B] mt-0.5">
+            {metrics?.active_live_sessions ?? 0} live active
+          </div>
+        </Link>
+
+        <Link
+          href="/prisoners"
+          className="bg-white border border-[#E2DFD2] border-t-2 border-t-[#173826] hover:border-[#173826]/60 rounded-md px-4 py-3.5 transition-colors"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-medium text-[#526358]">Prisoners</span>
+            <Users className="w-4 h-4 text-[#173826]" />
+          </div>
+          <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-1">
+            {loading ? "—" : filteredPrisoners.length}
+          </div>
+          <div className="text-[11px] text-[#66766B] mt-0.5">
+            {activePrisoners} active records
+          </div>
+        </Link>
+
+        <Link
+          href="/prisoners"
+          className="bg-white border border-[#E2DFD2] border-t-2 border-t-[#526358] hover:border-[#526358]/60 rounded-md px-4 py-3.5 transition-colors"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-medium text-[#526358]">Facilities</span>
+            <Building2 className="w-4 h-4 text-[#526358]" />
+          </div>
+          <div className="text-[24px] font-bold text-[#14291D] tabular-nums leading-tight mt-1">
+            {loading ? "—" : activeFacilities}
+          </div>
+          <div className="text-[11px] text-[#66766B] mt-0.5">
+            {readySources}/{totalSources} sources ready
           </div>
         </Link>
       </div>
 
-      {/* Main 3-Column Operational Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left: Prisoner Profile (Selected from DB) */}
-        <section className="lg:col-span-4 bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden flex flex-col">
-          <div className="px-4 py-2.5 bg-[#153523] text-white flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-              <User className="w-4 h-4 text-[#D9AF4A]" />
-              <span>Prisoner Profile</span>
-            </div>
-            <Link
-              href={selectedPrisoner ? `/prisoners/${selectedPrisoner.id}` : "/prisoners"}
-              className="text-[12px] text-[#DCE7DF] hover:text-white inline-flex items-center gap-1"
-            >
-              {selectedPrisoner ? "View Full Profile" : "Register Prisoner"} <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {selectedPrisoner ? (
-            <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-              {filteredPrisoners.length > 1 && (
-                <select
-                  value={selectedPrisoner.id}
-                  onChange={(e) => setSelectedPrisonerId(e.target.value)}
-                  aria-label="Select prisoner"
-                  className="w-full px-2.5 py-1.5 text-[12px] bg-[#FAF9F5] border border-[#DCD8C8] rounded text-[#1D2D23]"
-                >
-                  {filteredPrisoners.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.prisoner_code} — {p.full_name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              <div className="flex items-start gap-4">
-                <div className="w-20 h-24 rounded border border-[#D4D0C2] bg-[#EFF2EC] flex flex-col items-center justify-center text-[#184029] shrink-0">
-                  <span className="font-display text-2xl font-bold">
-                    {selectedPrisoner.full_name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </span>
-                  <span className="text-[9.5px] font-mono mt-1 text-[#5B6B5E]">
-                    {selectedPrisoner.prison_code}
-                  </span>
-                </div>
-
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11.5px] font-semibold text-[#5B6B5E]">PRN :</span>
-                    <span className="px-2 py-0.5 text-[11.5px] font-mono font-semibold bg-[#EEF2EA] border border-[#D5DDD0] text-[#173524] rounded">
-                      {selectedPrisoner.prisoner_code}
-                    </span>
-                  </div>
-                  <div className="text-[18px] font-display font-bold text-[#13291D] leading-snug truncate">
-                    {selectedPrisoner.full_name}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[12px] flex-wrap">
-                    <span className="text-[#5B6B5E]">Facility :</span>
-                    <span className="px-2 py-0.5 bg-[#EAF2EC] text-[#1A422B] font-medium rounded text-[11.5px]">
-                      {selectedPrisoner.prison_name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[12px]">
-                    <span className="text-[#5B6B5E]">Status :</span>
-                    <StatusBadge status={selectedPrisoner.record_status} />
-                  </div>
-                </div>
+      {/* Main Operational Grid: Priority Queues First */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left (7 cols): Urgent Alerts + Case Queue */}
+        <div className="lg:col-span-7 flex flex-col gap-4">
+          {/* Urgent Alerts */}
+          <section className="bg-white border border-[#E2DFD2] rounded-md overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#FAF8F1] border-b border-[#E8E4D5] flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-[#7A2020]">
+                <ShieldAlert className="w-4 h-4 text-[#B32626]" />
+                <span>Priority Review Alerts</span>
               </div>
-
-              <div className="border-t border-[#ECE9DC] pt-3 space-y-2 text-[12.5px]">
-                <div className="grid grid-cols-12 gap-2">
-                  <span className="col-span-5 text-[#5D6E62]">Official Ref</span>
-                  <span className="col-span-7 font-mono text-[12px] font-medium text-[#18291F] truncate">
-                    : {selectedPrisoner.official_ref}
-                  </span>
-                </div>
-                <div className="grid grid-cols-12 gap-2">
-                  <span className="col-span-5 text-[#5D6E62]">Block / Ward</span>
-                  <span className="col-span-7 font-medium text-[#18291F]">
-                    : {selectedPrisoner.block_ward || "—"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-12 gap-2">
-                  <span className="col-span-5 text-[#5D6E62]">Admission Date</span>
-                  <span className="col-span-7 font-medium text-[#18291F]">
-                    : {selectedPrisoner.admission_date || "—"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-12 gap-2">
-                  <span className="col-span-5 text-[#5D6E62] flex items-center gap-1">
-                    <PhoneCall className="w-3.5 h-3.5 text-[#7A8A7E]" /> Approved Contacts
-                  </span>
-                  <span className="col-span-7 font-medium text-[#18291F]">
-                    : {selectedPrisoner.approved_contact_count} / {selectedPrisoner.contact_count} (
-                    {selectedPrisoner.calling_allowed ? "Calling Allowed" : "Restricted"})
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="p-6 flex-1 flex flex-col items-center justify-center text-center">
-              <div className="w-12 h-12 rounded-full bg-[#EEF2EA] text-[#184029] flex items-center justify-center mb-3">
-                <Users className="w-6 h-6" />
-              </div>
-              <div className="text-[14px] font-semibold text-[#18291F]">No prisoners registered yet</div>
-              <p className="text-[12px] text-[#5B6B5E] mt-1 max-w-xs">
-                Add a facility and register real prisoner records to view custody profiles and call approvals here.
-              </p>
               <Link
-                href="/prisoners"
-                className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold bg-[#184029] hover:bg-[#102E1D] text-white rounded transition-colors"
+                href="/alerts"
+                className="text-[12px] font-medium text-[#173826] hover:underline inline-flex items-center gap-1"
               >
-                <Plus className="w-4 h-4" /> Register Prisoner
+                View all <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-          )}
-        </section>
-
-        {/* Center: Custody Workflow + Open Cases / Incidents */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
-          {/* Custody & Calling Workflow */}
-          <section className="bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden">
-            <div className="px-4 py-2.5 bg-[#153523] text-white flex items-center gap-2 text-[13.5px] font-semibold">
-              <UserCheck className="w-4 h-4 text-[#D9AF4A]" />
-              <span>Admission &amp; Custody Status</span>
-            </div>
-            {custodySteps.length > 0 ? (
-              <div className="p-4">
-                <div className="relative">
-                  <div className="absolute top-4 left-[10%] right-[10%] h-0.5 bg-[#D4D2C5]" />
-                  <div className="grid grid-cols-5 gap-1.5 items-start text-center relative z-10">
-                    {custodySteps.map((step) => (
-                      <div key={step.label} className="flex flex-col items-center">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
-                            step.done
-                              ? "bg-[#246A3D] border-[#246A3D] text-white"
-                              : "bg-[#F3F2EC] border-[#C9C6B8] text-[#8E958A]"
-                          }`}
-                        >
-                          {step.done ? (
-                            <Check className="w-4 h-4" />
-                          ) : (
-                            <span className="w-2 h-2 rounded-full bg-current opacity-40" />
-                          )}
-                        </div>
-                        <div className="text-[10.5px] font-semibold text-[#1E3125] mt-2 leading-tight">
-                          {step.label}
-                        </div>
-                        <div className="text-[9.5px] text-[#69776D] mt-0.5 truncate max-w-full">{step.sub}</div>
+            {recentAlerts.length > 0 ? (
+              <div className="divide-y divide-[#EFECE2]">
+                {recentAlerts.slice(0, 4).map((item) => (
+                  <Link
+                    key={item.id}
+                    href="/alerts"
+                    className="px-4 py-3 flex items-start justify-between gap-3 hover:bg-[#FAF9F5] transition-colors border-l-2 border-l-[#B32626]/70"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-semibold text-[#17231B] truncate">
+                        {item.summary}
                       </div>
-                    ))}
-                  </div>
-                </div>
+                      <div className="text-[11px] text-[#66766B] mt-0.5 flex items-center gap-2 flex-wrap">
+                        <span className="font-mono whitespace-nowrap">{item.alert_code}</span>
+                        <span>·</span>
+                        <span className="whitespace-nowrap">{formatDateTime(item.created_at)}</span>
+                      </div>
+                    </div>
+                    <div className="shrink-0">
+                      <PriorityBadge priority={item.priority} />
+                    </div>
+                  </Link>
+                ))}
               </div>
             ) : (
-              <div className="p-5 text-center text-[12.5px] text-[#5B6B5E]">
-                Select or register a prisoner to track admission, ward allocation, and calling eligibility.
+              <div className="p-6 text-center">
+                <div className="text-[13px] font-semibold text-[#18291F]">No alerts in queue</div>
+                <p className="text-[12px] text-[#5B6B5E] mt-1">
+                  Start live monitoring or upload a call recording to run real-time threat screening.
+                </p>
               </div>
             )}
           </section>
 
           {/* Active Cases & Incidents */}
-          <section className="bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden flex-1 flex flex-col">
-            <div className="px-4 py-2.5 bg-[#153523] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                <Scale className="w-4 h-4 text-[#D9AF4A]" />
+          <section className="bg-white border border-[#E2DFD2] rounded-md overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#FAF8F1] border-b border-[#E8E4D5] flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-[#17231B]">
+                <Scale className="w-4 h-4 text-[#8A6A1E]" />
                 <span>Case &amp; Incident Queue</span>
               </div>
               <Link
                 href="/incidents"
-                className="text-[12px] text-[#DCE7DF] hover:text-white inline-flex items-center gap-1"
+                className="text-[12px] font-medium text-[#173826] hover:underline inline-flex items-center gap-1"
               >
-                View All <ArrowRight className="w-3.5 h-3.5" />
+                View all <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
             {recentIncidents.length > 0 ? (
-              <div className="p-3 space-y-2">
+              <div className="divide-y divide-[#EFECE2]">
                 {recentIncidents.slice(0, 4).map((inc) => (
                   <Link
                     key={inc.id}
                     href="/incidents"
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-[#ECE9DC] bg-[#FAF9F5] hover:bg-[#F2EFE4] transition-colors"
+                    className="px-4 py-3 flex items-start justify-between gap-3 hover:bg-[#FAF9F5] transition-colors"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-semibold text-[#184029]">
-                          {inc.reference_code}
-                        </span>
-                        <PriorityBadge priority={inc.priority} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-medium text-[#17231B] truncate">
+                        {inc.title.replace(/^Pending Review:\s*/i, "")}
                       </div>
-                      <div className="text-[12.5px] font-medium text-[#1C2C22] truncate mt-0.5">{inc.title}</div>
+                      <div className="text-[11px] text-[#66766B] mt-0.5 flex items-center gap-2 flex-wrap">
+                        <span className="font-mono whitespace-nowrap">{inc.reference_code}</span>
+                        <span>·</span>
+                        <span className="capitalize">{inc.status.replace(/_/g, " ").toLowerCase()}</span>
+                      </div>
                     </div>
-                    <StatusBadge status={inc.status} />
+                    <div className="shrink-0">
+                      <PriorityBadge priority={inc.priority} />
+                    </div>
                   </Link>
                 ))}
               </div>
             ) : (
-              <div className="p-6 flex-1 flex flex-col items-center justify-center text-center">
-                <ShieldCheck className="w-7 h-7 text-[#2E7D4F] mb-2" />
+              <div className="p-6 text-center">
+                <ShieldCheck className="w-6 h-6 text-[#2E7D4F] mx-auto mb-1.5" />
                 <div className="text-[13px] font-semibold text-[#18291F]">No open cases</div>
                 <p className="text-[12px] text-[#5B6B5E] mt-0.5">
-                  Escalated voice intelligence alerts and officer-logged cases will appear here.
+                  Escalated alerts and officer-logged cases appear here.
                 </p>
               </div>
             )}
           </section>
         </div>
 
-        {/* Right: Urgent Alerts + Recent Recordings */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
-          {/* Urgent Alerts */}
-          <section className="bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden">
-            <div className="px-4 py-2.5 bg-[#7B2020] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                <ShieldAlert className="w-4 h-4 text-[#FCD34D]" />
-                <span>Urgent Alerts</span>
-              </div>
-              <Link
-                href="/alerts"
-                className="text-[12px] text-[#FDE8E8] hover:text-white inline-flex items-center gap-1"
-              >
-                View All <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            {recentAlerts.length > 0 ? (
-              <div className="p-3 space-y-2">
-                {recentAlerts.slice(0, 3).map((item) => (
-                  <Link
-                    key={item.id}
-                    href="/alerts"
-                    className="flex items-center justify-between gap-2.5 p-2.5 rounded border border-[#EFE3E0] bg-[#FFFDFB] hover:bg-[#FDF5F3] transition-colors"
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="w-7 h-7 rounded bg-[#FCE4E4] text-[#B32626] flex items-center justify-center shrink-0 mt-0.5">
-                        <Activity className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-semibold text-[#1E2E23] truncate">{item.summary}</div>
-                        <div className="text-[11px] text-[#617065] font-mono truncate">
-                          {item.alert_code} · {formatDateTime(item.created_at)}
-                        </div>
-                      </div>
-                    </div>
-                    <PriorityBadge priority={item.priority} />
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="p-5 text-center">
-                <div className="text-[13px] font-semibold text-[#18291F]">No alerts in queue</div>
-                <p className="text-[12px] text-[#5B6B5E] mt-1">
-                  Start live monitoring or upload a call recording to run real-time threat screening.
-                </p>
-                <div className="mt-3 flex items-center justify-center gap-2">
-                  <Link
-                    href="/live"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold bg-[#184029] text-white rounded"
-                  >
-                    <Radio className="w-3.5 h-3.5" /> Live Monitor
-                  </Link>
-                  <Link
-                    href="/recordings"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium bg-[#FAF9F5] border border-[#DCD8C8] text-[#1D2D23] rounded"
-                  >
-                    <Upload className="w-3.5 h-3.5" /> Upload Audio
-                  </Link>
-                </div>
-              </div>
-            )}
-          </section>
-
+        {/* Right (5 cols): Recent Recordings + Compact Prisoner/Quick Actions */}
+        <div className="lg:col-span-5 flex flex-col gap-4">
           {/* Recent Audio Recordings & Evidence */}
-          <section className="bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden flex-1 flex flex-col">
-            <div className="px-4 py-2.5 bg-[#153523] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                <FileText className="w-4 h-4 text-[#D9AF4A]" />
+          <section className="bg-white border border-[#E2DFD2] rounded-md overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#FAF8F1] border-b border-[#E8E4D5] flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-[#17231B]">
+                <FileAudio className="w-4 h-4 text-[#173826]" />
                 <span>Recent Audio Evidence</span>
               </div>
               <Link
                 href="/recordings"
-                className="px-2.5 py-1 text-[11.5px] font-semibold bg-[#245439] hover:bg-[#2F6A49] border border-[#447D5D] rounded inline-flex items-center gap-1"
+                className="text-[12px] font-medium text-[#173826] hover:underline inline-flex items-center gap-1"
               >
-                <Upload className="w-3 h-3" /> Upload
+                <Upload className="w-3.5 h-3.5" /> Upload
               </Link>
             </div>
             {recentRecordings.length > 0 ? (
-              <div className="divide-y divide-[#ECE9DC]">
-                {recentRecordings.slice(0, 4).map((rec) => (
+              <div className="divide-y divide-[#EFECE2]">
+                {recentRecordings.slice(0, 5).map((rec) => (
                   <Link
                     key={rec.id}
-                    href="/recordings"
-                    className="px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[#FAF9F5] transition-colors"
+                    href={`/recordings?id=${rec.id}`}
+                    className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="text-[12.5px] font-medium text-[#1D2D23] truncate">
@@ -638,12 +461,113 @@ export default function OperationsDashboardPage() {
                 ))}
               </div>
             ) : (
-              <div className="p-5 flex-1 flex flex-col items-center justify-center text-center">
-                <FileAudio className="w-7 h-7 text-[#4F6556] mb-2" />
+              <div className="p-6 text-center">
+                <FileAudio className="w-6 h-6 text-[#4F6556] mx-auto mb-1.5" />
                 <div className="text-[13px] font-semibold text-[#18291F]">No recordings uploaded</div>
                 <p className="text-[12px] text-[#5B6B5E] mt-0.5">
-                  Uploaded WAV, MP3, WebM, or M4A evidence files will appear here with SHA-256 verification.
+                  Upload WAV, MP3, WebM, or M4A evidence files.
                 </p>
+              </div>
+            )}
+          </section>
+
+          {/* Prisoner Snapshot (compact when empty) */}
+          <section className="bg-white border border-[#E2DFD2] rounded-md overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#FAF8F1] border-b border-[#E8E4D5] flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-[#17231B]">
+                <User className="w-4 h-4 text-[#173826]" />
+                <span>{selectedPrisoner ? "Prisoner Snapshot" : "Quick Actions"}</span>
+              </div>
+              <Link
+                href={selectedPrisoner ? `/prisoners/${selectedPrisoner.id}` : "/prisoners"}
+                className="text-[12px] font-medium text-[#173826] hover:underline inline-flex items-center gap-1"
+              >
+                {selectedPrisoner ? "Full profile" : "Registry"} <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {selectedPrisoner ? (
+              <div className="p-4 space-y-3">
+                {filteredPrisoners.length > 1 && (
+                  <select
+                    value={selectedPrisoner.id}
+                    onChange={(e) => setSelectedPrisonerId(e.target.value)}
+                    aria-label="Select prisoner"
+                    className="w-full px-2.5 py-1.5 text-[12px] bg-[#FAF9F5] border border-[#DCD8C8] rounded text-[#1D2D23]"
+                  >
+                    {filteredPrisoners.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.prisoner_code} — {p.full_name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded border border-[#D4D0C2] bg-[#EFF2EC] flex items-center justify-center text-[#184029] font-display font-bold shrink-0">
+                    {selectedPrisoner.full_name
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-semibold text-[#13291D] truncate">
+                      {selectedPrisoner.full_name}
+                    </div>
+                    <div className="text-[11.5px] font-mono text-[#5B6B5E] truncate">
+                      {selectedPrisoner.prisoner_code} · {selectedPrisoner.prison_name}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#EFECE2] text-[12px]">
+                  <div className="text-[#5D6E62]">Ward: <span className="text-[#18291F] font-medium">{selectedPrisoner.block_ward || "—"}</span></div>
+                  <div className="text-[#5D6E62]">Calls: <span className="text-[#18291F] font-medium">{selectedPrisoner.calling_allowed ? "Allowed" : "Restricted"}</span></div>
+                </div>
+                <div className="flex items-center gap-1.5 pt-2 border-t border-[#EFECE2] overflow-x-auto">
+                  {custodySteps.map((step) => (
+                    <span
+                      key={step.label}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-medium whitespace-nowrap ${
+                        step.done ? "bg-[#EAF2EC] text-[#184029]" : "bg-[#F3F2EC] text-[#69776D]"
+                      }`}
+                    >
+                      {step.done && <Check className="w-3 h-3" />} {step.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 space-y-3">
+                <p className="text-[12px] text-[#5B6B5E]">
+                  No prisoners registered yet. Jump directly into an operational task:
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/live"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-semibold bg-[#173826] hover:bg-[#10281B] text-white rounded transition-colors"
+                  >
+                    <Radio className="w-3.5 h-3.5" /> Live Monitor
+                  </Link>
+                  <Link
+                    href="/prisoners"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-medium bg-[#FAF8F1] hover:bg-[#EFECE2] border border-[#DCD8C8] text-[#17231B] rounded transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Register Prisoner
+                  </Link>
+                  <Link
+                    href="/visits/allot"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-medium bg-[#FAF8F1] hover:bg-[#EFECE2] border border-[#DCD8C8] text-[#17231B] rounded transition-colors"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" /> Book Visit
+                  </Link>
+                  <Link
+                    href="/recordings"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-medium bg-[#FAF8F1] hover:bg-[#EFECE2] border border-[#DCD8C8] text-[#17231B] rounded transition-colors"
+                  >
+                    <PhoneCall className="w-3.5 h-3.5" /> Audio Archive
+                  </Link>
+                </div>
               </div>
             )}
           </section>
@@ -652,75 +576,70 @@ export default function OperationsDashboardPage() {
 
       {/* Bottom Row: Facility Statistics + Recent Operations */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Facility Statistics */}
-        <section className="lg:col-span-6 bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden">
-          <div className="px-4 py-2.5 bg-[#153523] text-white flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-              <Building2 className="w-4 h-4 text-[#D9AF4A]" />
+        <section className="lg:col-span-6 bg-white border border-[#E2DFD2] rounded-md overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#FAF8F1] border-b border-[#E8E4D5] flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-[#17231B]">
+              <Building2 className="w-4 h-4 text-[#173826]" />
               <span>
-                Facility Statistics – {selectedPrisonObj ? selectedPrisonObj.name : "All Karnataka Facilities"}
+                Facility Statistics – {selectedPrisonObj ? selectedPrisonObj.name : "All Facilities"}
               </span>
             </div>
             <Link
               href="/prisoners"
-              className="text-[12px] text-[#DCE7DF] hover:text-white inline-flex items-center gap-1"
+              className="text-[12px] font-medium text-[#173826] hover:underline inline-flex items-center gap-1"
             >
-              Manage Facilities <ArrowRight className="w-3.5 h-3.5" />
+              Manage <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           {prisons.length > 0 ? (
-            <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-              <div className="p-3 rounded bg-[#FAF9F5] border border-[#ECE9DC]">
-                <div className="text-[22px] font-bold text-[#14291D] tabular-nums">
+            <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div className="p-3 rounded bg-[#FAF9F5] border border-[#EFECE2]">
+                <div className="text-[20px] font-bold text-[#14291D] tabular-nums">
                   {selectedPrisonObj ? (selectedPrisonObj.is_active ? 1 : 0) : activeFacilities}
                 </div>
-                <div className="text-[11.5px] text-[#5B6B5E] mt-0.5">Active Facilities</div>
+                <div className="text-[11px] text-[#5B6B5E] mt-0.5">Facilities</div>
               </div>
-              <div className="p-3 rounded bg-[#FAF9F5] border border-[#ECE9DC]">
-                <div className="text-[22px] font-bold text-[#14291D] tabular-nums">
+              <div className="p-3 rounded bg-[#FAF9F5] border border-[#EFECE2]">
+                <div className="text-[20px] font-bold text-[#14291D] tabular-nums">
                   {selectedPrisonObj ? selectedPrisonObj.prisoner_count : filteredPrisoners.length}
                 </div>
-                <div className="text-[11.5px] text-[#5B6B5E] mt-0.5">Prisoners</div>
+                <div className="text-[11px] text-[#5B6B5E] mt-0.5">Prisoners</div>
               </div>
-              <div className="p-3 rounded bg-[#FAF9F5] border border-[#ECE9DC]">
-                <div className="text-[22px] font-bold text-[#14291D] tabular-nums">
+              <div className="p-3 rounded bg-[#FAF9F5] border border-[#EFECE2]">
+                <div className="text-[20px] font-bold text-[#14291D] tabular-nums">
                   {selectedPrisonObj ? selectedPrisonObj.officer_count : totalOfficers}
                 </div>
-                <div className="text-[11.5px] text-[#5B6B5E] mt-0.5">Assigned Officers</div>
+                <div className="text-[11px] text-[#5B6B5E] mt-0.5">Officers</div>
               </div>
-              <div className="p-3 rounded bg-[#FAF9F5] border border-[#ECE9DC]">
-                <div className="text-[22px] font-bold text-[#14291D] tabular-nums">
+              <div className="p-3 rounded bg-[#FAF9F5] border border-[#EFECE2]">
+                <div className="text-[20px] font-bold text-[#14291D] tabular-nums">
                   {selectedPrisonObj ? selectedPrisonObj.source_count : totalSources}
                 </div>
-                <div className="text-[11.5px] text-[#5B6B5E] mt-0.5">Audio Sources</div>
+                <div className="text-[11px] text-[#5B6B5E] mt-0.5">Audio Sources</div>
               </div>
             </div>
           ) : (
-            <div className="p-6 text-center">
-              <div className="text-[13px] font-semibold text-[#18291F]">No prison facilities added yet</div>
-              <p className="text-[12px] text-[#5B6B5E] mt-1">
-                Create a facility in Prisoner Management to track prisoners, officers, and authorised audio feeds.
-              </p>
+            <div className="p-5 text-center text-[12px] text-[#5B6B5E]">
+              Create a facility in Prisoner Management to track officers and authorised audio feeds.
             </div>
           )}
         </section>
 
-        {/* Recent Operations (Live Audit Logs) */}
-        <section className="lg:col-span-6 bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden">
-          <div className="px-4 py-2.5 bg-[#153523] text-white flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-              <Clock className="w-4 h-4 text-[#D9AF4A]" />
+        <section className="lg:col-span-6 bg-white border border-[#E2DFD2] rounded-md overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#FAF8F1] border-b border-[#E8E4D5] flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-[#17231B]">
+              <Clock className="w-4 h-4 text-[#173826]" />
               <span>Recent Operations</span>
             </div>
             <Link
               href="/audit-logs"
-              className="text-[12px] text-[#DCE7DF] hover:text-white inline-flex items-center gap-1"
+              className="text-[12px] font-medium text-[#173826] hover:underline inline-flex items-center gap-1"
             >
-              View Logs <ArrowRight className="w-3.5 h-3.5" />
+              View logs <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           {recentAuditLogs.length > 0 ? (
-            <div className="divide-y divide-[#ECE9DC]">
+            <div className="divide-y divide-[#EFECE2]">
               {recentAuditLogs.slice(0, 4).map((log) => (
                 <div
                   key={log.id}
@@ -729,21 +648,18 @@ export default function OperationsDashboardPage() {
                   <div className="col-span-5 font-medium text-[#18291F] truncate">
                     {log.action.replace(/_/g, " ")}
                   </div>
-                  <div className="col-span-4 font-mono text-[11.5px] text-[#4C5D52] truncate">
+                  <div className="col-span-3 font-mono text-[11px] text-[#4C5D52] truncate">
                     {log.resource_type}
                   </div>
-                  <div className="col-span-3 text-right text-[11.5px] text-[#66766B] tabular-nums truncate">
+                  <div className="col-span-4 text-right text-[11px] text-[#66766B] tabular-nums whitespace-nowrap">
                     {formatDateTime(log.created_at)}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="p-6 text-center">
-              <div className="text-[13px] font-semibold text-[#18291F]">No operations logged yet</div>
-              <p className="text-[12px] text-[#5B6B5E] mt-1">
-                Every registration, audio upload, alert review, and case update is recorded here automatically.
-              </p>
+            <div className="p-5 text-center text-[12px] text-[#5B6B5E]">
+              Every registration, upload, alert review, and case update is recorded here automatically.
             </div>
           )}
         </section>

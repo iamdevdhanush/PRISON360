@@ -21,6 +21,7 @@ import {
   Radio,
   ScrollText,
   Settings,
+  Shield,
   ShieldAlert,
   Sparkles,
   User,
@@ -110,12 +111,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         swRegRef.current
           .showNotification(incoming.title, {
             body: incoming.message,
-            icon: "/images/karnataka-emblem.png",
-            badge: "/images/karnataka-emblem.png",
+            icon: "/icons/icon-192.png",
+            badge: "/icons/icon-192.png",
           })
           .catch(() => {});
       } else {
-        new Notification(incoming.title, { body: incoming.message, icon: "/images/karnataka-emblem.png" });
+        new Notification(incoming.title, { body: incoming.message, icon: "/icons/icon-192.png" });
       }
     }
     setTimeout(() => {
@@ -266,13 +267,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = () => (
     <div className="flex flex-col h-full bg-[#0F2418] text-[#E6ECE7] border-r border-[#1F3D2B] select-none">
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4" aria-label="Primary navigation">
+      <nav className="flex-1 overflow-y-auto px-2 py-2.5 space-y-2.5" aria-label="Primary navigation">
         {GROUP_ORDER.map((group) => {
           const items = visibleItems.filter((i) => i.group === group);
           if (items.length === 0) return null;
           return (
             <div key={group} className="space-y-0.5">
-              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8FA896]">
+              <div className="px-3 pb-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#8FA896]">
                 {group}
               </div>
               {items.map((item) => {
@@ -288,13 +289,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-2 text-[13px] rounded transition-colors ${
+                    className={`flex items-center gap-2.5 px-3 py-1.5 text-[12.5px] rounded transition-colors ${
                       isActive
                         ? "bg-[#244934] text-white font-semibold border-l-2 border-[#E5B84B]"
                         : "text-[#D4E0D7] hover:bg-[#173323] hover:text-white border-l-2 border-transparent"
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#E5B84B]" : "text-[#9FC0AA]"}`} />
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#E5B84B]" : "text-[#9FC0AA]"}`} />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 );
@@ -304,23 +305,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Bottom Karnataka Prisons Watchtower Graphic */}
-      <div className="mt-auto border-t border-[#1D3B29] bg-[#0B1C12] relative overflow-hidden">
-        <div className="relative">
-          <img
-            src="/images/sidebar-watchtower.png"
-            alt="Karnataka Prisons Watchtower"
-            className="w-full h-24 object-cover object-top block"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0F2418]/40 via-transparent to-[#0B1C12]" />
+      {/* Compact Karnataka Prisons Footer */}
+      <div className="shrink-0 border-t border-[#1D3B29] bg-[#0B1C12] px-4 py-2.5 text-center">
+        <div className="font-display text-[12.5px] font-bold text-white tracking-tight leading-tight">
+          Karnataka Prisons
         </div>
-        <div className="px-4 pb-3.5 -mt-2 relative z-10 text-center">
-          <div className="font-display text-[14px] font-bold text-white tracking-tight">
-            Karnataka Prisons
-          </div>
-          <div className="text-[10.5px] text-[#9BB2A2] tracking-wide mt-0.5">
-            Security | Reform | Rehabilitation
-          </div>
+        <div className="text-[10px] text-[#9BB2A2] tracking-wide mt-0.5">
+          Security · Reform · Rehabilitation
         </div>
       </div>
     </div>
@@ -330,15 +321,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex flex-col bg-[#F6F5EF] text-ink">
       {/* Top Karnataka Prisons Header */}
       <header className="h-16 bg-[#0F2619] text-white border-b border-[#244A34] sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4">
-        <div className="hidden md:block absolute right-48 top-0 h-full w-[520px] pointer-events-none select-none overflow-hidden">
-          <img
-            src="/images/header-prison-bg.png"
-            alt=""
-            className="w-full h-full object-cover object-center opacity-85"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0F2619] via-[#0F2619]/25 to-[#0F2619]" />
-        </div>
-
         <div className="flex items-center gap-3.5 min-w-0 relative z-10">
           <button
             onClick={() => setMobileOpen(true)}
@@ -349,11 +331,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
 
           <Link href={roleCode === "CONSTABLE" ? "/constable" : "/"} className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/images/karnataka-emblem.png"
-              alt="Government of Karnataka"
-              className="w-11 h-9 object-contain shrink-0"
-            />
+            <div className="w-9 h-9 rounded-md bg-[#163625] border border-[#E5B84B]/40 flex items-center justify-center shrink-0">
+              <Shield className="w-[18px] h-[18px] text-[#E5B84B]" strokeWidth={1.9} />
+            </div>
             <div className="hidden sm:block leading-tight">
               <div className="text-[13px] font-semibold text-white tracking-tight">
                 Government of Karnataka
@@ -370,7 +350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="text-[#E5B84B]">360</span>
             </div>
             <div className="text-[11px] text-[#C5D5CA] truncate mt-0.5 hidden md:block">
-              Visit &amp; Constable Allotment Platform
+              Voice Intelligence &amp; Visit Operations
             </div>
           </div>
         </div>

@@ -1,24 +1,44 @@
+function isPrivateLanHost(host: string): boolean {
+  return (
+    /^192\.168\.\d+\.\d+$/.test(host) ||
+    /^10\.\d+\.\d+\.\d+$/.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(host)
+  );
+}
+
 function resolveApiBase(): string {
-  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/+$/, "");
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
-    if (host !== "localhost" && host !== "127.0.0.1") {
+    if (host === "localhost" || host === "127.0.0.1") {
+      return "http://localhost:8000/api/v1";
+    }
+    if (isPrivateLanHost(host)) {
       return `${window.location.protocol}//${host}:8000/api/v1`;
     }
+    // Public HTTPS host (e.g., Cloudflare Tunnel / reverse proxy): use same-origin path
+    return `${window.location.origin}/api/v1`;
   }
-  return envUrl || "http://localhost:8000/api/v1";
+  return "http://localhost:8000/api/v1";
 }
 
 function resolveWsBase(): string {
-  const envUrl = process.env.NEXT_PUBLIC_WS_BASE_URL;
+  const envUrl = process.env.NEXT_PUBLIC_WS_BASE_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/+$/, "");
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
     const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    if (host !== "localhost" && host !== "127.0.0.1") {
+    if (host === "localhost" || host === "127.0.0.1") {
+      return "ws://localhost:8000/api/v1";
+    }
+    if (isPrivateLanHost(host)) {
       return `${wsProto}//${host}:8000/api/v1`;
     }
+    // Public HTTPS host (e.g., Cloudflare Tunnel / reverse proxy): use same-origin WSS
+    return `${wsProto}//${window.location.host}/api/v1`;
   }
-  return envUrl || "ws://localhost:8000/api/v1";
+  return "ws://localhost:8000/api/v1";
 }
 
 export const API_BASE = resolveApiBase();
