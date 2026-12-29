@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
@@ -46,6 +47,7 @@ from app.schemas.visits import (
 )
 
 IST = ZoneInfo("Asia/Kolkata")
+MAX_FAMILY_VISITS_PER_WEEK = int(os.getenv("MAX_FAMILY_VISITS_PER_WEEK", "2"))
 
 VALID_TRANSITIONS = {
     "ASSIGNED": "ACKNOWLEDGED",
@@ -54,6 +56,72 @@ VALID_TRANSITIONS = {
 }
 FINAL_STATUSES = {"COMPLETED", "CANCELLED"}
 REASSIGNABLE_STATUSES = {"ASSIGNED", "ACKNOWLEDGED"}
+
+
+def is_legal_advocate_visitor(visitor: Optional[Visitor]) -> bool:
+    if not visitor:
+        return False
+    rel = (visitor.relationship_type or "").lower()
+    return any(k in rel for k in ("advocate", "lawyer", "legal", "counsel"))
+
+
+def evaluate_visit_quota(
+    db: Session,
+    prisoner: Prisoner,
+    visitor: Visitor,
+    ref_time: datetime,
+    exclude_assignment_id: Optional[str] = None,
+) -> dict:
+    limit = int(os.getenv("MAX_FAMILY_VISITS_PER_WEEK", str(MAX_FAMILY_VISITS_PER_WEEK)))
+    if not prisoner.is_active:
+        return {
+            "allowed": False,
+            "reason": "Prisoner record is inactive.",
+            "used_this_week": 0,
+            "limit": limit,
+            "is_legal_exempt": False,
+        }
+    if not visitor.is_active:
+        return {
+            "allowed": False,
+            "reason": "Visitor record is inactive / barred.",
+            "used_this_week": 0,
+            "limit": limit,
+            "is_legal_exempt": False,
+        }
+    if is_legal_advocate_visitor(visitor):
+        return {
+            "allowed": True,
+            "is_legal_exempt": True,
+            "used_this_week": 0,
+            "limit": limit,
+            "reason": f"Legal Advocate ({visitor.relationship_type}) visits are exempt from weekly family visit quota.",
+        }
+
+    ref_utc = as_utc(ref_time)
+    week_start = ref_utc - timedelta(days=7)
+    q = db.query(Assignment).filter(
+        Assignment.prisoner_id == prisoner.id,
+        Assignment.status != "CANCELLED",
+        Assignment.start_time >= week_start,
+        Assignment.start_time <= ref_utc + timedelta(days=1),
+    )
+    if exclude_assignment_id:
+        q = q.filter(Assignment.id != exclude_assignment_id)
+    recent_rows = q.all()
+    family_used = sum(1 for a in recent_rows if not is_legal_advocate_visitor(a.visitor))
+    allowed = family_used < limit
+    return {
+        "allowed": allowed,
+        "is_legal_exempt": False,
+        "used_this_week": family_used,
+        "limit": limit,
+        "reason": (
+            f"Within weekly limit ({family_used}/{limit} family visits used in last 7 days)."
+            if allowed
+            else f"Weekly family visit quota reached ({family_used}/{limit} in last 7 days). Legal advocate visits remain exempt."
+        ),
+    }
 
 
 def as_utc(dt: datetime) -> datetime:
@@ -76,15 +144,37 @@ class VisitService:
         self.repo = VisitRepository(db)
 
     def _begin_write_lock(self) -> None:
-        """Acquire a database-level write lock for atomic availability + booking."""
+        """Acquire a database-level write lock for atomic availability + booking.
+
+        - SQLite: issues BEGIN IMMEDIATE to serialize concurrent writers cleanly.
+        - PostgreSQL: uses SELECT ... FOR UPDATE row locks via _lock_booking_resources()
+          inside the transaction. For multi-region deployments, also consider adding
+          btree_gist EXCLUDE USING gist constraints on tstzrange(start_time, end_time, '[)').
+        """
         dialect = self.db.bind.dialect.name if self.db.bind is not None else "sqlite"
         if dialect == "sqlite":
-            # Ensure SQLite serializes concurrent booking transactions immediately
             if not self.db.in_transaction():
                 self.db.execute(text("BEGIN IMMEDIATE"))
             else:
                 self.db.commit()
                 self.db.execute(text("BEGIN IMMEDIATE"))
+
+    def _lock_booking_resources(
+        self,
+        prisoner_id: Optional[str] = None,
+        constable_id: Optional[str] = None,
+        room_id: Optional[str] = None,
+    ) -> None:
+        """Acquire deterministic PostgreSQL row locks (SELECT ... FOR UPDATE) to prevent double-booking."""
+        dialect = self.db.bind.dialect.name if self.db.bind is not None else "sqlite"
+        if dialect != "postgresql":
+            return
+        if prisoner_id:
+            self.db.query(Prisoner.id).filter(Prisoner.id == prisoner_id).with_for_update().first()
+        if constable_id:
+            self.db.query(Constable.id).filter(Constable.id == constable_id).with_for_update().first()
+        if room_id:
+            self.db.query(Room.id).filter(Room.id == room_id).with_for_update().first()
 
     def serialize_assignment(self, a: Assignment) -> AssignmentOut:
         return AssignmentOut(
@@ -117,6 +207,8 @@ class VisitService:
             end_time=as_utc(a.end_time),
             status=a.status,
             cancel_reason=a.cancel_reason or "",
+            visitor_checked_in_at=as_utc(a.visitor_checked_in_at) if a.visitor_checked_in_at else None,
+            has_gate_pass=bool(a.gate_pass_token),
             created_at=as_utc(a.created_at),
             updated_at=as_utc(a.updated_at),
         )
@@ -422,6 +514,11 @@ class VisitService:
 
         self._begin_write_lock()
         try:
+            self._lock_booking_resources(
+                prisoner_id=payload.prisoner_id,
+                constable_id=payload.constable_id,
+                room_id=payload.room_id,
+            )
             # Re-check idempotency inside lock
             existing = self.repo.get_assignment_by_idempotency(payload.idempotency_key)
             if existing:
@@ -435,6 +532,10 @@ class VisitService:
             visitor = self.repo.get_visitor(payload.visitor_id)
             if not visitor or not visitor.is_active:
                 raise HTTPException(status_code=404, detail="Active visitor not found.")
+
+            quota = evaluate_visit_quota(self.db, prisoner, visitor, start_utc)
+            if not quota["allowed"]:
+                raise HTTPException(status_code=409, detail=quota["reason"])
 
             constable = self.repo.get_constable(payload.constable_id)
             if not constable or not constable.is_active:
@@ -626,6 +727,11 @@ class VisitService:
             a = self.repo.get_assignment(assignment_id)
             if not a:
                 raise HTTPException(status_code=404, detail="Assignment not found.")
+            self._lock_booking_resources(
+                prisoner_id=a.prisoner_id,
+                constable_id=new_constable_id or a.constable_id,
+                room_id=new_room_id or a.room_id,
+            )
             if a.status not in REASSIGNABLE_STATUSES:
                 raise HTTPException(
                     status_code=400,

@@ -28,8 +28,6 @@ const CHUNK_INTERVAL_MS = 8000;
 export default function LiveMonitoringPage() {
   const [sources, setSources] = useState<AudioSource[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState("");
-  const [consentConfirmed, setConsentConfirmed] = useState(false);
-  const [speechLang, setSpeechLang] = useState("auto");
   const [chunkSeconds, setChunkSeconds] = useState(15);
   const [asrStatus, setAsrStatus] = useState<{
     provider?: string;
@@ -45,7 +43,7 @@ export default function LiveMonitoringPage() {
       ? `Local faster-whisper (${asrStatus?.model_size || "small"})`
       : "Speech-to-Text Engine";
   const [state, setState] = useState<StreamState>("DISCONNECTED");
-  const [statusMessage, setStatusMessage] = useState("No live audio source connected. Confirm consent and click Connect Mic.");
+  const [statusMessage, setStatusMessage] = useState("Ready. Click Connect Mic to begin monitoring.");
   const [session, setSession] = useState<LiveSession | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -76,10 +74,6 @@ export default function LiveMonitoringPage() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const langRef = useRef("auto");
   const chunkSecondsRef = useRef(15);
-
-  useEffect(() => {
-    langRef.current = speechLang;
-  }, [speechLang]);
 
   useEffect(() => {
     chunkSecondsRef.current = chunkSeconds;
@@ -257,10 +251,6 @@ export default function LiveMonitoringPage() {
   async function startMonitoring() {
     setError("");
     setSavedRecording(null);
-    if (!consentConfirmed) {
-      setError("Confirm authorised/consented capture before connecting.");
-      return;
-    }
     setState("CONNECTING");
     setStatusMessage(`Connecting microphone and starting ${engineLabel} session…`);
     setSegments([]);
@@ -277,7 +267,7 @@ export default function LiveMonitoringPage() {
         body: JSON.stringify({
           source_id: selectedSourceId || null,
           consent_confirmed: true,
-          notes: `${engineLabel} live session (${speechLang}).`,
+          notes: `${engineLabel} live session (auto).`,
         }),
       });
       setSession(liveSession);
@@ -489,15 +479,6 @@ export default function LiveMonitoringPage() {
         }
       />
 
-      {isSarvam && (
-        <div className="px-3.5 py-2.5 bg-[#FFF9EB] border border-[#E8CFA0] border-l-2 border-l-[#D4A843] rounded-sm text-[12px] text-[#5C3D0E] flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 text-[#B7791F] shrink-0" />
-          <span>
-            <strong className="text-[#3D2808]">Cloud API Active ({engineLabel})</strong> — Consented demo mode only. Audio chunks are sent to Sarvam AI API for native-script transcription (no English translation).
-          </span>
-        </div>
-      )}
-
       {error && (
         <div className="p-3 bg-critical-soft border border-critical/35 rounded-sm text-sm text-critical-dark flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" /> {error}
@@ -591,25 +572,7 @@ export default function LiveMonitoringPage() {
           <div className="p-4 space-y-4 flex-1">
             <div>
               <label className="block text-[11px] uppercase tracking-wider text-ink-tertiary mb-1.5">
-                Language Hint
-              </label>
-              <select
-                value={speechLang}
-                onChange={(e) => setSpeechLang(e.target.value)}
-                disabled={isRunning}
-                className="w-full px-2.5 py-2 bg-canvas-subtle border border-canvas-border rounded-sm text-[12.5px]"
-              >
-                <option value="auto">Auto-detect (Recommended)</option>
-                <option value="kn">Kannada (ಕನ್ನಡ)</option>
-                <option value="hi">Hindi (हिन्दी)</option>
-                <option value="en">English</option>
-                <option value="ta">Tamil (தமிழ்)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] uppercase tracking-wider text-ink-tertiary mb-1.5">
-                Context Window
+                Analysis Interval
               </label>
               <select
                 value={chunkSeconds}
@@ -642,16 +605,9 @@ export default function LiveMonitoringPage() {
               </div>
             )}
 
-            <label className="flex items-start gap-2 pt-3 border-t border-canvas-border text-[12px] text-ink-secondary cursor-pointer">
-              <input
-                type="checkbox"
-                checked={consentConfirmed}
-                onChange={(e) => setConsentConfirmed(e.target.checked)}
-                disabled={isRunning}
-                className="mt-0.5"
-              />
-              <span>Confirm this stream is legally authorised or consented.</span>
-            </label>
+            <div className="pt-3 border-t border-canvas-border text-[11.5px] text-ink-secondary">
+              Languages and negative speech are detected automatically.
+            </div>
 
             {session && (
               <div className="pt-3 border-t border-canvas-border text-[11.5px] font-mono text-ink-secondary space-y-1">
@@ -710,8 +666,8 @@ export default function LiveMonitoringPage() {
             {segments.length === 0 ? (
               <EmptyState
                 icon={ShieldCheck}
-                title={isRunning ? `Listening — ${chunkSeconds}s context window` : "No live transcript active"}
-                description={`Speak naturally — audio transcribes every ${chunkSeconds}s via ${engineLabel} in native script (no English translation).`}
+                title={isRunning ? "Listening live" : "No live transcript"}
+                description={`Transcribed and screened automatically every ${chunkSeconds}s.`}
               />
             ) : (
               segments.map(({ seg, det }) => (

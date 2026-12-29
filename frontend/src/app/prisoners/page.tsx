@@ -137,8 +137,8 @@ export default function PrisonersPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1>Prisoners</h1>
-          <p className="text-[13.5px] text-ink-secondary mt-0.5">
-            Register prisoners, manage approved contacts, and audit calling permissions.
+          <p className="text-[13px] text-ink-secondary mt-0.5">
+            Prisoner profiles and contacts.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -277,7 +277,13 @@ export default function PrisonersPage() {
                       {p.calling_allowed ? "ALLOWED" : "RESTRICTED"}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-5 py-3 text-right whitespace-nowrap space-x-2">
+                    <Link
+                      href={`/prisoners/${p.id}/360`}
+                      className="text-[11.5px] font-semibold text-[#153523] hover:underline"
+                    >
+                      360°
+                    </Link>
                     <StatusBadge status={p.record_status} />
                   </td>
                 </tr>

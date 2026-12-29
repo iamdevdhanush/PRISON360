@@ -184,11 +184,19 @@ export default function PrisonerProfilePage() {
               Ref: {p.official_ref} · {p.prison_name} ({p.prison_code}){p.block_ward ? ` · ${p.block_ward}` : ""}
             </p>
           </div>
-          <span className={`text-[12px] font-medium px-3 py-1.5 rounded-sm border ${
-            p.calling_allowed ? "bg-success-soft text-success-dark border-success/30" : "bg-critical-soft text-critical-dark border-critical/30"
-          }`}>
-            Calling: {p.calling_allowed ? "ALLOWED" : "RESTRICTED"}
-          </span>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/prisoners/${p.id}/360`}
+              className="text-[12px] font-semibold px-3 py-1.5 rounded-sm bg-[#153523] hover:bg-[#1E4A31] text-white"
+            >
+              Open 360° Dossier
+            </Link>
+            <span className={`text-[12px] font-medium px-3 py-1.5 rounded-sm border ${
+              p.calling_allowed ? "bg-success-soft text-success-dark border-success/30" : "bg-critical-soft text-critical-dark border-critical/30"
+            }`}>
+              Calling: {p.calling_allowed ? "ALLOWED" : "RESTRICTED"}
+            </span>
+          </div>
         </div>
       </div>
 

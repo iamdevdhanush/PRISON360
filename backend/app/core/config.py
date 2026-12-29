@@ -91,6 +91,27 @@ class Settings(BaseSettings):
     # External team integration API key
     integration_api_key: str = Field(default="dev-integration-key-change-me")
 
+    # WebRTC ICE / TURN (add TURN credentials for strict 4G/5G carrier NAT)
+    stun_urls: str = "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302"
+    turn_urls: str = ""
+    turn_username: str = ""
+    turn_credential: str = ""
+
+    def ice_server_list(self) -> List[dict]:
+        servers: List[dict] = []
+        stuns = [u.strip() for u in self.stun_urls.split(",") if u.strip()]
+        if stuns:
+            servers.append({"urls": stuns})
+        turns = [u.strip() for u in self.turn_urls.split(",") if u.strip()]
+        if turns:
+            entry: dict = {"urls": turns}
+            if self.turn_username:
+                entry["username"] = self.turn_username
+            if self.turn_credential:
+                entry["credential"] = self.turn_credential
+            servers.append(entry)
+        return servers
+
     @property
     def cors_origin_list(self) -> List[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

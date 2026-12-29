@@ -2,18 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowRight,
-  AudioWaveform,
-  Eye,
-  EyeOff,
-  FileCheck2,
-  Lock,
-  Mail,
-  Shield,
-  ShieldCheck,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail, Shield } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 function landingPathForRole(roleCode?: string): string {
@@ -22,24 +11,6 @@ function landingPathForRole(roleCode?: string): string {
   if (r === "ANNOTATOR") return "/annotations";
   return "/";
 }
-
-const CAPABILITIES = [
-  {
-    icon: AudioWaveform,
-    title: "Multilingual Voice Intelligence",
-    desc: "Native-script transcription for Kannada, Hindi, English, and code-mixed calls.",
-  },
-  {
-    icon: FileCheck2,
-    title: "SHA-256 Evidence Custody",
-    desc: "Tamper-evident recording storage with role-based access and immutable audit trails.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Human-Verified Oversight",
-    desc: "AI alerts remain preliminary indicators; every action requires officer review.",
-  },
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -71,197 +42,105 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 bg-[#F7F7F5] text-[#0A0A0A]">
-      {/* Left Institutional Identity Panel */}
-      <aside className="lg:col-span-5 relative bg-[#000000] text-white px-7 py-8 sm:px-12 sm:py-11 flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-[#1F1F1F]">
-        {/* Crisp vector architectural grid & acoustic rings */}
-        <svg
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full pointer-events-none select-none opacity-[0.14]"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <defs>
-            <pattern id="p360-grid" width="44" height="44" patternUnits="userSpaceOnUse">
-              <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#A3A3A3" strokeWidth="0.6" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#p360-grid)" />
-          <g transform="translate(360, 560)" fill="none" stroke="#D4A843" strokeWidth="0.8">
-            <circle r="120" opacity="0.55" />
-            <circle r="190" opacity="0.38" />
-            <circle r="260" opacity="0.24" />
-            <circle r="330" opacity="0.14" />
-          </g>
-        </svg>
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#000000]/40 via-transparent to-[#000000]/90"
-        />
-
-        {/* Top Department Crest */}
-        <div className="relative z-10 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-md bg-[#141414] border border-[#D4A843]/40 flex items-center justify-center shrink-0">
+    <div className="min-h-screen bg-[#F6F6F3] flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-[400px] bg-white border border-[#E2E2DB] rounded-xl shadow-[0_1px_2px_rgba(17,19,21,0.04),0_18px_38px_-14px_rgba(17,19,21,0.12)] overflow-hidden">
+        {/* Clean Brand Header */}
+        <div className="bg-[#141619] px-7 py-6 text-white flex items-center gap-3.5 border-b border-white/10">
+          <div className="w-10 h-10 rounded-lg bg-[#1F2328] border border-[#D4A843]/45 flex items-center justify-center shrink-0">
             <Shield className="w-5 h-5 text-[#D4A843]" strokeWidth={1.9} />
           </div>
-          <div className="leading-tight">
-            <div className="text-[13px] font-semibold tracking-tight text-white">
-              Government of Karnataka
-            </div>
-            <div className="text-[11px] text-[#A3A3A3] tracking-wide">
-              Home Department · Prisons
-            </div>
-          </div>
-        </div>
-
-        {/* Center Brand & Capabilities */}
-        <div className="relative z-10 my-12 lg:my-0">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-[#141414] border border-[#2A2A2A] text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#D4A843]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#D4A843]" />
-            Department Security Platform
-          </div>
-
-          <h1 className="font-display text-[40px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.02] mt-4">
-            <span className="text-white">PRISON</span>
-            <span className="text-[#D4A843]">360</span>
-          </h1>
-          <p className="mt-2.5 text-[15px] font-medium text-[#F0F0F0] tracking-tight">
-            Listen. Understand. Detect. Verify.
-          </p>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-[#B5B5B5] max-w-md">
-            Unified operational platform for authorised prison voice intelligence, evidence custody, and visit-escort management.
-          </p>
-
-          <div className="mt-8 border-t border-[#1F1F1F] divide-y divide-[#1A3727] hidden sm:block">
-            {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
-              <div key={title} className="py-3.5 flex items-start gap-3">
-                <Icon className="w-4 h-4 text-[#D4A843] shrink-0 mt-0.5" strokeWidth={1.8} />
-                <div>
-                  <div className="text-[13px] font-semibold text-white leading-snug">{title}</div>
-                  <div className="text-[12px] text-[#A3A3A3] leading-relaxed mt-0.5">{desc}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Bottom Institutional Footer */}
-        <div className="relative z-10 pt-4 border-t border-[#1F1F1F] flex items-center justify-between gap-4 text-[11px] text-[#8A8A8A]">
-          <span className="font-medium text-[#D4D4D4]">Karnataka Prisons</span>
-          <span className="tracking-wide">Security · Reform · Rehabilitation</span>
-        </div>
-      </aside>
-
-      {/* Right Sign-In Workspace */}
-      <main className="lg:col-span-7 relative flex flex-col items-center justify-center px-6 py-12 sm:px-12 overflow-hidden">
-        {/* Subtle drafting-dot texture */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none opacity-45"
-          style={{
-            backgroundImage: "radial-gradient(#C8C3B0 0.9px, transparent 0.9px)",
-            backgroundSize: "22px 22px",
-          }}
-        />
-
-        <div className="relative z-10 w-full max-w-[430px]">
-          <div className="bg-white border border-[#E0E0DA] rounded-md shadow-[0_1px_2px_rgba(15,38,25,0.04),0_16px_40px_-12px_rgba(15,38,25,0.09)] p-7 sm:p-9">
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#525252]">
-              Authorised Personnel Access
-            </div>
-            <h2 className="font-display text-[24px] font-bold tracking-[-0.02em] text-[#0A0A0A] mt-1.5">
-              Sign in to PRISON360
-            </h2>
-            <p className="text-[13px] text-[#525252] mt-1 leading-relaxed">
-              Enter your department-issued Login ID and password.
+          <div>
+            <h1 className="font-display text-[22px] font-extrabold tracking-tight leading-none">
+              <span className="text-white">PRISON</span>
+              <span className="text-[#D4A843]">360</span>
+            </h1>
+            <p className="text-[11.5px] text-[#A3A8B0] mt-1">
+              Voice Intelligence &amp; Visit Operations
             </p>
-
-            {error && (
-              <div
-                role="alert"
-                className="mt-5 p-3 rounded-sm bg-[#FDF3F3] border border-[#E5BABA] text-[12.5px] text-[#8A2424] flex items-start gap-2.5"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#B32626]" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              <div>
-                <label
-                  htmlFor="login-email"
-                  className="block text-[12px] font-semibold text-[#1E3125] mb-1.5"
-                >
-                  Login ID (Email)
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-[#7A8A7E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="username"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="officer@prison360.gov.in"
-                    className="w-full h-11 pl-10 pr-3.5 bg-[#FCFCF9] border border-[#CFCAC0] rounded-sm text-[13.5px] text-[#0A0A0A] placeholder:text-[#8E958A] focus:outline-none focus:bg-white focus:border-[#0A0A0A] focus:ring-2 focus:ring-[#0A0A0A]/12 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="block text-[12px] font-semibold text-[#1E3125] mb-1.5"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#7A8A7E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="login-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className="w-full h-11 pl-10 pr-10 bg-[#FCFCF9] border border-[#CFCAC0] rounded-sm text-[13.5px] text-[#0A0A0A] placeholder:text-[#8E958A] focus:outline-none focus:bg-white focus:border-[#0A0A0A] focus:ring-2 focus:ring-[#0A0A0A]/12 transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7A8A7E] hover:text-[#0A0A0A] rounded transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full h-11 mt-2 px-4 bg-[#0A0A0A] hover:bg-[#1F1F1F] active:scale-[0.995] disabled:opacity-60 text-white font-semibold text-[13.5px] rounded-sm inline-flex items-center justify-center gap-2 transition-all"
-              >
-                <span>{submitting ? "Verifying credentials…" : "Sign In"}</span>
-                {!submitting && <ArrowRight className="w-4 h-4" />}
-              </button>
-            </form>
-
-            <div className="mt-6 pt-4 border-t border-[#ECE9DC] flex items-center justify-between gap-2 text-[11px] text-[#737373]">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D4F]" />
-                Role-based session security
-              </span>
-              <span>Accounts managed by Admin</span>
-            </div>
           </div>
-
-          <p className="mt-5 text-center text-[11.5px] text-[#737373] leading-relaxed">
-            All access and officer actions are audit-logged. AI detections are preliminary indicators requiring mandatory human verification.
-          </p>
         </div>
-      </main>
+
+        {/* Sign-In Form */}
+        <div className="p-7">
+          <h2 className="text-[17px] font-bold tracking-tight text-[#141619]">Sign in</h2>
+          <p className="text-[12.5px] text-[#575B62] mt-0.5">
+            Enter your Login ID and password to continue.
+          </p>
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 p-3 rounded-md bg-[#FEF3F2] border border-[#FECDCA] text-[12.5px] text-[#B42318] flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <div>
+              <label
+                htmlFor="login-email"
+                className="block text-[12px] font-semibold text-[#141619] mb-1.5"
+              >
+                Login ID
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-[#7C8088] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@prison360.gov.in"
+                  className="w-full h-11 pl-10 pr-3.5 bg-[#FAFAF8] border border-[#D4D4CC] rounded-md text-[13.5px] text-[#141619] placeholder:text-[#9CA0A8] focus:outline-none focus:bg-white focus:border-[#141619] focus:ring-2 focus:ring-[#141619]/10 transition-all"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-[12px] font-semibold text-[#141619] mb-1.5"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#7C8088] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="w-full h-11 pl-10 pr-10 bg-[#FAFAF8] border border-[#D4D4CC] rounded-md text-[13.5px] text-[#141619] placeholder:text-[#9CA0A8] focus:outline-none focus:bg-white focus:border-[#141619] focus:ring-2 focus:ring-[#141619]/10 transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#7C8088] hover:text-[#141619] rounded transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-11 mt-1 px-4 bg-[#141619] hover:bg-[#252930] active:scale-[0.995] disabled:opacity-60 text-white font-semibold text-[13.5px] rounded-md inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <span>{submitting ? "Signing in…" : "Sign In"}</span>
+              {!submitting && <ArrowRight className="w-4 h-4" />}
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }

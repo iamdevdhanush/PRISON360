@@ -4,6 +4,7 @@ Supports PostgreSQL in production via DATABASE_URL and gracefully falls back
 to SQLite for zero-config local hackathon development.
 """
 
+import importlib.util
 from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
@@ -18,12 +19,14 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
-# Normalize Render / Railway / Heroku style postgres:// or postgresql:// URLs for SQLAlchemy + psycopg2
+# Normalize Render / Railway / Heroku style postgres:// or postgresql:// URLs for SQLAlchemy
+# Prefer psycopg v3 if installed locally, otherwise fall back to psycopg2 (cloud/Render).
 _db_url = settings.database_url
+_pg_driver = "psycopg" if importlib.util.find_spec("psycopg") else "psycopg2"
 if _db_url.startswith("postgres://"):
-    _db_url = "postgresql+psycopg2://" + _db_url[len("postgres://") :]
+    _db_url = f"postgresql+{_pg_driver}://" + _db_url[len("postgres://") :]
 elif _db_url.startswith("postgresql://"):
-    _db_url = "postgresql+psycopg2://" + _db_url[len("postgresql://") :]
+    _db_url = f"postgresql+{_pg_driver}://" + _db_url[len("postgresql://") :]
 
 connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
 engine = create_engine(
@@ -70,6 +73,16 @@ def ensure_additive_columns() -> None:
         "recordings": [
             ("processing_progress", "INTEGER DEFAULT 0"),
             ("processing_stage", "VARCHAR(40) DEFAULT 'UPLOADED'"),
+            ("assignment_id", "VARCHAR(36)"),
+            ("visitor_id", "VARCHAR(36)"),
+        ],
+        "live_sessions": [
+            ("visitor_id", "VARCHAR(36)"),
+            ("assignment_id", "VARCHAR(36)"),
+        ],
+        "assignments": [
+            ("gate_pass_token", "VARCHAR(120)"),
+            ("visitor_checked_in_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
         ],
     }
     inspector = inspect(engine)

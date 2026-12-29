@@ -3,21 +3,26 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Ban,
   BellRing,
   Calendar,
+  Copy,
+  Download,
   History,
   PhoneCall,
   Plus,
+  QrCode,
   RefreshCw,
   Repeat,
   X,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { API_BASE, apiFetch, getStoredToken } from "@/lib/api";
 
 interface AssignmentItem {
   id: string;
   assignment_code: string;
+  prisoner_id: string;
   prisoner_code: string;
   prisoner_name: string;
   prisoner_block: string;
@@ -32,6 +37,36 @@ interface AssignmentItem {
   end_time: string;
   status: string;
   cancel_reason: string;
+  visitor_checked_in_at?: string | null;
+  has_gate_pass?: boolean;
+}
+
+interface SlaOverdueItem {
+  assignment_id: string;
+  assignment_code: string;
+  constable_name: string;
+  waiting_minutes: number;
+  suggested_replacement?: {
+    constable_id: string;
+    full_name: string;
+    badge_number: string;
+    reason: string;
+  } | null;
+}
+
+interface GatePassRes {
+  assignment_id: string;
+  assignment_code: string;
+  gate_pass_token: string;
+  checkin_path: string;
+  prisoner_code: string;
+  prisoner_name: string;
+  visitor_name: string;
+  visitor_id_proof_type: string;
+  room_number: string;
+  start_time: string;
+  end_time: string;
+  visitor_checked_in_at?: string | null;
 }
 
 interface HistoryItem {
@@ -133,6 +168,10 @@ export default function AdminVisitsDashboard() {
   const [historyTarget, setHistoryTarget] = useState<AssignmentItem | null>(null);
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
 
+  const [slaMap, setSlaMap] = useState<Record<string, SlaOverdueItem>>({});
+  const [gatePass, setGatePass] = useState<GatePassRes | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
+
   const [pushOpen, setPushOpen] = useState(false);
   const [pushMode, setPushMode] = useState<"ON_DUTY" | "ON_DUTY_FREE" | "ALL_ACTIVE" | "SPECIFIC">("ON_DUTY");
   const [pushConstableId, setPushConstableId] = useState("");
@@ -202,14 +241,79 @@ export default function AdminVisitsDashboard() {
       if (statusFilter) params.set("status", statusFilter);
       if (constableFilter) params.set("constable_id", constableFilter);
       if (roomFilter) params.set("room_id", roomFilter);
-      const list = await apiFetch<AssignmentItem[]>(`/assignments?${params.toString()}`);
+      const [list, sla] = await Promise.all([
+        apiFetch<AssignmentItem[]>(`/assignments?${params.toString()}`),
+        apiFetch<{ overdue: SlaOverdueItem[] }>("/assignments/sla-overdue?minutes=5").catch(() => ({ overdue: [] })),
+      ]);
       setAssignments(list);
+      const nextMap: Record<string, SlaOverdueItem> = {};
+      (sla.overdue || []).forEach((item) => {
+        nextMap[item.assignment_id] = item;
+      });
+      setSlaMap(nextMap);
     } catch (err) {
       setMsg({ type: "err", text: err instanceof Error ? err.message : "Failed to load assignments." });
     } finally {
       setLoading(false);
     }
   }, [dateFilter, statusFilter, constableFilter, roomFilter]);
+
+  async function handleIssueGatePass(a: AssignmentItem) {
+    try {
+      const res = await apiFetch<GatePassRes>(`/assignments/${a.id}/gate-pass`, { method: "POST" });
+      setGatePass(res);
+    } catch (err) {
+      setMsg({ type: "err", text: err instanceof Error ? err.message : "Could not generate gate pass." });
+    }
+  }
+
+  async function handleAutoReassign(slaItem: SlaOverdueItem) {
+    if (!slaItem.suggested_replacement) {
+      setMsg({ type: "err", text: "No free replacement constable available for auto-reassign." });
+      return;
+    }
+    try {
+      await apiFetch(`/assignments/${slaItem.assignment_id}/reassign`, {
+        method: "POST",
+        body: JSON.stringify({
+          constable_id: slaItem.suggested_replacement.constable_id,
+          reason: `SLA escalation: No acknowledgement after ${slaItem.waiting_minutes} min.`,
+        }),
+      });
+      setMsg({
+        type: "ok",
+        text: `${slaItem.assignment_code} auto-reassigned to ${slaItem.suggested_replacement.full_name}.`,
+      });
+      await loadAssignments();
+    } catch (err) {
+      setMsg({ type: "err", text: err instanceof Error ? err.message : "Auto-reassign failed." });
+    }
+  }
+
+  async function handleExportDailyCsv() {
+    setExportingCsv(true);
+    try {
+      const token = getStoredToken() || "";
+      const q = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : "";
+      const res = await fetch(`${API_BASE}/reports/daily-register-export${q}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) throw new Error("Export failed.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `daily_visit_register_${dateFilter || "all"}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setMsg({ type: "err", text: err instanceof Error ? err.message : "Could not export register CSV." });
+    } finally {
+      setExportingCsv(false);
+    }
+  }
 
   useEffect(() => {
     loadFilters();
@@ -313,6 +417,14 @@ export default function AdminVisitsDashboard() {
           </Link>
           <button
             type="button"
+            disabled={exportingCsv}
+            onClick={handleExportDailyCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A] disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" /> {exportingCsv ? "Exporting…" : "Daily Register CSV"}
+          </button>
+          <button
+            type="button"
             onClick={loadAssignments}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] rounded text-[12.5px] font-medium"
           >
@@ -336,6 +448,18 @@ export default function AdminVisitsDashboard() {
           }`}
         >
           {msg.text}
+        </div>
+      )}
+
+      {Object.keys(slaMap).length > 0 && (
+        <div className="p-3.5 rounded border border-[#E2B857] bg-[#FEF9EA] text-[#6E4905] text-[12.5px] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 text-[#B87D14]" />
+            <span>
+              5-Minute SLA Escalation: {Object.keys(slaMap).length} assignment(s) waiting for constable acknowledgement.
+            </span>
+          </div>
+          <span className="text-[11.5px]">Use <strong>Auto-Reassign</strong> on any amber row below.</span>
         </div>
       )}
 
@@ -436,8 +560,9 @@ export default function AdminVisitsDashboard() {
               {assignments.map((a) => {
                 const canCancel = a.status !== "COMPLETED" && a.status !== "CANCELLED";
                 const canReassign = a.status === "ASSIGNED" || a.status === "ACKNOWLEDGED";
+                const sla = slaMap[a.id];
                 return (
-                  <tr key={a.id} className="hover:bg-[#F8F8F6]">
+                  <tr key={a.id} className={sla ? "bg-[#FEF9EA]/70 hover:bg-[#FEF2DA]/70" : "hover:bg-[#F8F8F6]"}>
                     <td className="p-3 font-mono font-semibold text-[#0A0A0A]">{a.assignment_code}</td>
                     <td className="p-3 tabular-nums">
                       {fmtIstTime(a.start_time)} – {fmtIstTime(a.end_time)}
@@ -445,21 +570,55 @@ export default function AdminVisitsDashboard() {
                     <td className="p-3">
                       <div className="font-medium">{a.prisoner_name}</div>
                       <div className="text-[11px] text-[#737373] font-mono">
-                        {a.prisoner_code} · B:{a.prisoner_block || "-"} C:{a.prisoner_cell || "-"}
+                        {a.prisoner_code} · B:{a.prisoner_block || "-"} C:{a.prisoner_cell || "-"}{" "}
+                        <Link
+                          href={`/recordings/visitor-history?prisoner_id=${a.prisoner_id}`}
+                          className="text-[#153523] font-sans font-semibold hover:underline ml-1"
+                        >
+                          · Audio History
+                        </Link>
                       </div>
                     </td>
-                    <td className="p-3">{a.visitor_name}</td>
+                    <td className="p-3">
+                      <div>{a.visitor_name}</div>
+                      {a.visitor_checked_in_at && (
+                        <div className="text-[10.5px] font-semibold text-[#254C33]">Gate checked in</div>
+                      )}
+                    </td>
                     <td className="p-3 font-mono">{a.room_number}</td>
                     <td className="p-3">
                       <div>{a.constable_name}</div>
                       <div className="text-[11px] text-[#737373] font-mono">{a.constable_badge}</div>
                     </td>
-                    <td className="p-3">
+                    <td className="p-3 space-y-1">
                       <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${STATUS_COLORS[a.status] || "bg-gray-100"}`}>
                         {a.status}
                       </span>
+                      {sla && (
+                        <div className="text-[10.5px] font-bold text-[#9A5B13]">
+                          Waiting {sla.waiting_minutes}m (No-Ack)
+                        </div>
+                      )}
                     </td>
                     <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                      {canCancel && (
+                        <button
+                          type="button"
+                          onClick={() => handleIssueGatePass(a)}
+                          className="text-[#36462E] hover:underline inline-flex items-center gap-1"
+                        >
+                          <QrCode className="w-3.5 h-3.5" /> Gate Pass
+                        </button>
+                      )}
+                      {sla && sla.suggested_replacement && (
+                        <button
+                          type="button"
+                          onClick={() => handleAutoReassign(sla)}
+                          className="px-2 py-0.5 bg-[#B87D14] hover:bg-[#9A670E] text-white rounded text-[11px] font-semibold"
+                        >
+                          Auto-Reassign
+                        </button>
+                      )}
                       {canCancel && (
                         <Link
                           href={`/visits/call/${a.id}`}
@@ -468,6 +627,12 @@ export default function AdminVisitsDashboard() {
                           <PhoneCall className="w-3 h-3 text-[#D4A843]" /> Live Call
                         </Link>
                       )}
+                      <Link
+                        href={`/recordings?assignment_id=${a.id}`}
+                        className="text-[#4A5D3F] hover:underline inline-flex items-center gap-1"
+                      >
+                        Upload Audio
+                      </Link>
                       {canReassign && (
                         <button
                           type="button"
@@ -704,6 +869,62 @@ export default function AdminVisitsDashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        );
+      })()}
+
+      {/* Gate Pass Modal */}
+      {gatePass && (() => {
+        const origin = typeof window !== "undefined" ? window.location.origin : "";
+        const fullUrl = `${origin}${gatePass.checkin_path}`;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+            <div className="bg-white border border-[#E0E0DA] rounded-lg shadow-xl w-full max-w-md overflow-hidden text-[13px]">
+              <div className="px-4 py-3 bg-[#0A0A0A] text-white flex items-center justify-between">
+                <span className="font-semibold flex items-center gap-2">
+                  <QrCode className="w-4 h-4 text-[#D4A843]" /> Visitor Gate Pass — {gatePass.assignment_code}
+                </span>
+                <button type="button" onClick={() => setGatePass(null)}><X className="w-4 h-4" /></button>
+              </div>
+              <div className="p-5 space-y-3">
+                <div className="p-3 bg-[#FAF9F5] border border-[#E5E5E0] rounded space-y-1.5">
+                  <div><strong>Pass Token:</strong> <code className="font-mono font-bold">{gatePass.gate_pass_token}</code></div>
+                  <div><strong>Prisoner:</strong> {gatePass.prisoner_name} ({gatePass.prisoner_code})</div>
+                  <div><strong>Visitor:</strong> {gatePass.visitor_name} ({gatePass.visitor_id_proof_type})</div>
+                  <div><strong>Booth / Room:</strong> Room {gatePass.room_number}</div>
+                  <div><strong>Time (IST):</strong> {fmtIstFull(gatePass.start_time)} – {fmtIstTime(gatePass.end_time)}</div>
+                  {gatePass.visitor_checked_in_at && (
+                    <div className="text-[#254C33] font-semibold">
+                      Checked in at {fmtIstFull(gatePass.visitor_checked_in_at)}
+                    </div>
+                  )}
+                </div>
+                <div className="text-[12px] text-[#525252]">
+                  Gate Guard Check-In URL:
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <input readOnly value={fullUrl} className="flex-1 px-2 py-1.5 bg-[#F8F8F6] border rounded font-mono text-[11.5px]" />
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard?.writeText(fullUrl)}
+                      className="px-2.5 py-1.5 bg-[#0A0A0A] text-white rounded text-[11.5px] inline-flex items-center gap-1"
+                    >
+                      <Copy className="w-3 h-3" /> Copy
+                    </button>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Link
+                    href={gatePass.checkin_path}
+                    className="px-3 py-1.5 bg-[#153523] text-white rounded font-semibold"
+                  >
+                    Open Gate Check-In
+                  </Link>
+                  <button type="button" onClick={() => window.print()} className="px-3 py-1.5 border rounded">
+                    Print Pass
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         );
       })()}

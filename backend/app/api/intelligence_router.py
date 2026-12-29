@@ -94,6 +94,7 @@ class IntelligenceResultOut(BaseModel):
     explanation: str
     review_status: str
     context_classification: str
+    surrounding_context: str = ""
     model_name: str
     evidence_strength: str
 
@@ -161,6 +162,7 @@ def _analyze_one(
         explanation=out.explanation,
         review_status=review_status,
         context_classification=out.context_classification,
+        surrounding_context=(neighbor_context or "").strip(),
         model_name=out.model_name,
         evidence_strength=out.evidence_strength,
     )
@@ -236,6 +238,7 @@ def list_standardized_results(
                 explanation=d.explanation,
                 review_status=d.review_status,
                 context_classification=d.context_classification,
+                surrounding_context=d.surrounding_context or "",
                 model_name=d.model_name,
                 evidence_strength=d.evidence_strength,
             )

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Loader2, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 interface PrisonerOpt {
@@ -39,6 +39,26 @@ interface AvailabilityRes {
   free_constables: ConstableOpt[];
   rooms_empty_reason?: string | null;
   constables_empty_reason?: string | null;
+}
+
+interface QuotaCheckRes {
+  allowed: boolean;
+  is_legal_exempt: boolean;
+  used_this_week: number;
+  limit: number;
+  reason: string;
+}
+
+interface SuggestRes {
+  recommended: {
+    constable_id: string;
+    constable_code: string;
+    full_name: string;
+    badge_number: string;
+    reason: string;
+    escorts_today: number;
+  } | null;
+  message: string;
 }
 
 function getDefaultIstSlot(): { date: string; time: string } {
@@ -78,6 +98,8 @@ export default function AllotVisitPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const [quota, setQuota] = useState<QuotaCheckRes | null>(null);
 
   async function handleAutoAllot() {
     if (!visitDate || !startTimeStr || !duration) return;
@@ -160,13 +182,36 @@ export default function AllotVisitPage() {
     };
   }, [visitDate, startTimeStr, duration]);
 
+  // Automatic prisoner visit quota check
+  useEffect(() => {
+    if (!prisonerId || !visitorId) {
+      setQuota(null);
+      return;
+    }
+    let cancelled = false;
+    const parsed = visitDate && startTimeStr ? new Date(`${visitDate}T${startTimeStr}:00+05:30`) : null;
+    const startParam = parsed && !Number.isNaN(parsed.getTime()) ? `&start_time=${encodeURIComponent(parsed.toISOString())}` : "";
+    apiFetch<QuotaCheckRes>(
+      `/assignments/quota-check?prisoner_id=${encodeURIComponent(prisonerId)}&visitor_id=${encodeURIComponent(visitorId)}${startParam}`
+    )
+      .then((res) => {
+        if (!cancelled) setQuota(res);
+      })
+      .catch(() => {
+        if (!cancelled) setQuota(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [prisonerId, visitorId, visitDate, startTimeStr]);
+
   const selectedPrisoner = prisoners.find((p) => p.id === prisonerId);
   const selectedVisitor = visitors.find((v) => v.id === visitorId);
   const selectedRoom = availability?.free_rooms.find((r) => r.id === roomId);
   const selectedConstable = availability?.free_constables.find((c) => c.id === constableId);
 
   const canConfirm = Boolean(
-    prisonerId && visitorId && visitDate && startTimeStr && roomId && constableId && !submitting
+    prisonerId && visitorId && visitDate && startTimeStr && roomId && constableId && !submitting && (quota ? quota.allowed : true)
   );
 
   const displayError = submitError || recordsError || availabilityError;
@@ -294,6 +339,28 @@ export default function AllotVisitPage() {
             )}
           </div>
         </div>
+
+        {quota && (
+          <div
+            className={`p-3 rounded border text-[12.5px] flex items-center gap-2 ${
+              quota.allowed
+                ? quota.is_legal_exempt
+                  ? "bg-[#FAF3D6] border-[#D9D3B8] text-[#5C4600]"
+                  : "bg-[#EAF3ED] border-[#B6D6C1] text-[#254C33]"
+                : "bg-[#FDF3F3] border-[#EAC6C6] text-[#8A2424]"
+            }`}
+          >
+            {quota.allowed ? (
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              <strong>{quota.is_legal_exempt ? "Legal Exempt:" : quota.allowed ? "Quota OK:" : "Quota Blocked:"}</strong>{" "}
+              {quota.reason}
+            </span>
+          </div>
+        )}
 
         {/* 3. Date, Start Time, Duration */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E5E5E0]">

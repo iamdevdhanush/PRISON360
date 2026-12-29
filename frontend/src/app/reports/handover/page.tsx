@@ -94,7 +94,7 @@ export default function ShiftHandoverReportPage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="text-[11px] uppercase tracking-[0.14em] text-[#E5B84B] font-semibold">
-                  Karnataka Prisons · Official Shift Digest
+                  PRISON360 · Shift Digest
                 </div>
                 <h1 className="font-display text-[24px] font-bold text-white mt-1">
                   Shift Handover Report — {data.shift_date_ist}

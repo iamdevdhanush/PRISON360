@@ -132,6 +132,8 @@ def _get_or_create_call_session(db: Session, assignment: Assignment, operator_id
         session_code=session_code,
         prison_id=assignment.prisoner.prison_id if assignment.prisoner else None,
         prisoner_id=assignment.prisoner_id,
+        visitor_id=assignment.visitor_id,
+        assignment_id=assignment.id,
         operator_id=operator_id or assignment.created_by_id,
         status="WAITING",
         consent_confirmed=True,
@@ -143,7 +145,13 @@ def _get_or_create_call_session(db: Session, assignment: Assignment, operator_id
     return session
 
 
-def _serialize_item(seg: TranscriptSegment, det: Optional[Detection], alert: Optional[Alert], engine: str) -> Dict[str, Any]:
+def _serialize_item(
+    seg: TranscriptSegment,
+    det: Optional[Detection],
+    alert: Optional[Alert],
+    engine: str,
+    session_code: Optional[str] = None,
+) -> Dict[str, Any]:
     return {
         "segment": {
             "id": seg.id,
@@ -178,12 +186,18 @@ def _serialize_item(seg: TranscriptSegment, det: Optional[Detection], alert: Opt
         "alert": {
             "id": alert.id,
             "alert_code": alert.alert_code,
+            "recording_id": alert.recording_id,
+            "live_session_id": alert.live_session_id,
+            "conversation_id": alert.recording_id or alert.live_session_id,
+            "call_id": session_code,
             "category_code": alert.category_code,
             "category_name": alert.category_name,
             "priority": alert.priority,
             "status": alert.status,
             "summary": alert.summary,
             "excerpt": alert.excerpt,
+            "ai_explanation": det.explanation if det else "",
+            "surrounding_context": det.surrounding_context if det else "",
             "timestamp_sec": alert.timestamp_sec,
             "created_at": as_utc(alert.created_at).isoformat(),
         }
@@ -197,9 +211,28 @@ def _speaker_label_for(role: str) -> str:
     return "Prisoner (Mobile 1)" if role == "prisoner" else "Visitor (Mobile 2)"
 
 
-def _asr_engine_label(asr_info: Optional[Dict[str, Any]] = None) -> str:
-    info = asr_info or get_asr_adapter().status_info()
-    provider = info.get("provider") or "asr"
+def _recent_session_context(db: Session, session_id: str, limit: int = 2) -> str:
+    rows = (
+        db.query(TranscriptSegment.text)
+        .filter(TranscriptSegment.live_session_id == session_id)
+        .order_by(TranscriptSegment.segment_index.desc())
+        .limit(limit)
+        .all()
+    )
+    texts = [r[0].strip() for r in reversed(rows) if r[0] and r[0].strip()]
+    return " | ".join(texts)
+
+
+def _asr_engine_label(asr_info: Optional[Dict[str, Any]] = None, fallback: str = "asr") -> str:
+    if asr_info is not None:
+        info = asr_info
+    else:
+        adapter = get_asr_adapter()
+        status_fn = getattr(adapter, "status_info", None)
+        if not callable(status_fn):
+            return fallback
+        info = status_fn()
+    provider = info.get("provider") or fallback
     model = info.get("model_size")
     mode = info.get("mode")
     if model and mode:
@@ -251,6 +284,7 @@ def create_call_join_links(
         "visitor_token": visitor_token,
         "prisoner_path": f"/call/{a.id}?role=prisoner&token={prisoner_token}",
         "visitor_path": f"/call/{a.id}?role=visitor&token={visitor_token}",
+        "ice_servers": get_settings().ice_server_list(),
         "asr_engine": asr_info,
     }
 
@@ -294,7 +328,15 @@ def get_call_state(
             det = dets_by_seg.get(seg.id)
             al = alerts_by_det.get(det.id) if det else None
             is_manual = "[Manual]" in (seg.speaker_label or "")
-            items.append(_serialize_item(seg, det, al, "manual-text-entry" if is_manual else engine_label))
+            items.append(
+                _serialize_item(
+                    seg,
+                    det,
+                    al,
+                    "manual-text-entry" if is_manual else engine_label,
+                    session_code=session.session_code,
+                )
+            )
 
     is_admin = auth["kind"] == "admin"
     assignment_info: Dict[str, Any] = {
@@ -331,6 +373,7 @@ def get_call_state(
         "duration_seconds": round(float(session.duration_seconds or 0.0), 1) if session else 0.0,
         "chunks_received": session.chunks_received if session else 0,
         "presence": presence,
+        "ice_servers": get_settings().ice_server_list(),
         "asr_engine": get_asr_adapter().status_info(),
         "items": items if is_admin else [],
     }
@@ -400,40 +443,55 @@ async def process_call_audio_chunk(
         .scalar()
         or 0
     )
+    prior_session_ctx = _recent_session_context(db, session.id, limit=2)
     items: List[Dict[str, Any]] = []
     alerts_to_broadcast: List[Dict[str, Any]] = []
 
-    engine_label = _asr_engine_label() if "fallback" not in (asr_res.engine or "") else asr_res.engine
+    engine_label = (
+        _asr_engine_label(fallback=asr_res.engine or "asr")
+        if "fallback" not in (asr_res.engine or "")
+        else asr_res.engine
+    )
     grouped_segs = _merge_short_chunk_segments(list(asr_res.segments))
     n_segs = len(grouped_segs)
-    for local_i, seg_data in enumerate(grouped_segs):
-        txt = (seg_data.text or "").strip()
-        if not txt:
-            continue
-        prev_ctx = grouped_segs[local_i - 1].text if local_i > 0 else ""
-        next_ctx = grouped_segs[local_i + 1].text if local_i + 1 < n_segs else ""
-        neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
-        seg, det, alert, _inc = analyze_and_persist_segment(
-            db=db,
-            text=txt,
-            start_time_sec=start_time_sec + seg_data.start_time_sec,
-            end_time_sec=start_time_sec + seg_data.end_time_sec,
-            speaker_label=_speaker_label_for(resolved_role),
-            speaker_uncertainty=False,
-            asr_confidence=seg_data.confidence,
-            live_session=session,
-            segment_index=idx,
-            neighbor_context=neighbor,
-            source_language_code=seg_data.detected_language or lang_arg,
-            text_mode=seg_data.text_mode,
-            translated_text=seg_data.translated_text,
-            is_demo_data=False,
-        )
-        idx += 1
-        item = _serialize_item(seg, det, alert, engine_label)
-        items.append(item)
-        if alert:
-            alerts_to_broadcast.append(item["alert"])
+    try:
+        for local_i, seg_data in enumerate(grouped_segs):
+            txt = (seg_data.text or "").strip()
+            if not txt:
+                continue
+            prev_ctx = grouped_segs[local_i - 1].text if local_i > 0 else prior_session_ctx
+            next_ctx = grouped_segs[local_i + 1].text if local_i + 1 < n_segs else ""
+            neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
+            seg, det, alert, _inc = analyze_and_persist_segment(
+                db=db,
+                text=txt,
+                start_time_sec=start_time_sec + seg_data.start_time_sec,
+                end_time_sec=start_time_sec + seg_data.end_time_sec,
+                speaker_label=_speaker_label_for(resolved_role),
+                speaker_uncertainty=False,
+                asr_confidence=seg_data.confidence,
+                live_session=session,
+                segment_index=idx,
+                neighbor_context=neighbor,
+                source_language_code=seg_data.detected_language or lang_arg,
+                text_mode=seg_data.text_mode,
+                translated_text=seg_data.translated_text,
+                is_demo_data=False,
+            )
+            idx += 1
+            item = _serialize_item(seg, det, alert, engine_label, session_code=session.session_code)
+            items.append(item)
+            if alert:
+                alerts_to_broadcast.append(item["alert"])
+    except Exception as exc:
+        db.rollback()
+        session = db.query(LiveSession).filter(LiveSession.id == session.id).first()
+        if session:
+            session.status = "INTERRUPTED"
+            db.commit()
+        err_note = f"AI contextual analysis failed: {exc}"
+        await call_hub.broadcast_all(a.id, {"type": "call.status", "status": "FAILED", "note": err_note})
+        raise HTTPException(status_code=503, detail=err_note) from exc
 
     db.commit()
 
@@ -473,23 +531,31 @@ async def analyze_call_text(
         .scalar()
         or 0
     )
-    seg, det, alert, _inc = analyze_and_persist_segment(
-        db=db,
-        text=payload.text.strip(),
-        start_time_sec=payload.start_time_sec,
-        end_time_sec=payload.end_time_sec,
-        speaker_label=f"{_speaker_label_for(resolved_role)} [Manual]",
-        speaker_uncertainty=False,
-        asr_confidence=None,
-        live_session=session,
-        segment_index=idx,
-        source_language_code=None if payload.language in ("auto", "", "und") else payload.language,
-        text_mode="ORIGINAL",
-        is_demo_data=False,
-    )
+    prior_ctx = _recent_session_context(db, session.id, limit=2)
+    try:
+        seg, det, alert, _inc = analyze_and_persist_segment(
+            db=db,
+            text=payload.text.strip(),
+            start_time_sec=payload.start_time_sec,
+            end_time_sec=payload.end_time_sec,
+            speaker_label=f"{_speaker_label_for(resolved_role)} [Manual]",
+            speaker_uncertainty=False,
+            asr_confidence=None,
+            live_session=session,
+            segment_index=idx,
+            neighbor_context=prior_ctx,
+            source_language_code=None if payload.language in ("auto", "", "und") else payload.language,
+            text_mode="ORIGINAL",
+            is_demo_data=False,
+        )
+    except Exception as exc:
+        db.rollback()
+        err_note = f"AI contextual analysis failed: {exc}"
+        await call_hub.broadcast_all(a.id, {"type": "call.status", "status": "FAILED", "note": err_note})
+        raise HTTPException(status_code=503, detail=err_note) from exc
     db.commit()
 
-    item = _serialize_item(seg, det, alert, "manual-text-entry")
+    item = _serialize_item(seg, det, alert, "manual-text-entry", session_code=session.session_code)
     await call_hub.broadcast_all(a.id, {"type": "call.transcript", "item": item})
     if alert and item["alert"]:
         await alert_hub.broadcast("alert.created", item["alert"])

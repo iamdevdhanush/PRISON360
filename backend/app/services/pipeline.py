@@ -54,6 +54,8 @@ def analyze_and_persist_segment(
         resolved_translated = translated_text
 
     classifier = get_contextual_classifier()
+    if classifier is None:
+        raise RuntimeError("Contextual AI classifier is unavailable.")
     result: ClassificationOutput = classifier.classify_segment(
         text=clean_text,
         language_code=lang_code,
