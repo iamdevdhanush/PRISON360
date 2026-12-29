@@ -10,20 +10,14 @@ import {
   CalendarCheck,
   CheckCheck,
   ClipboardCheck,
-  ClipboardList,
-  Database,
   FileAudio,
-  FileText,
-  FolderLock,
   LayoutDashboard,
   LogOut,
   Menu,
   Radio,
-  ScrollText,
   Settings,
   Shield,
   ShieldAlert,
-  Sparkles,
   User,
   UserCheck,
   Users,
@@ -31,8 +25,9 @@ import {
 } from "lucide-react";
 import { apiFetch, WS_BASE } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { SidebarMotif } from "@/components/ui/AbstractPattern";
 
-type NavGroup = "Visits & Duty" | "Operations" | "Intelligence" | "Governance";
+type NavGroup = "Operations" | "Review" | "Administration";
 
 interface NavItem {
   href: string;
@@ -53,33 +48,25 @@ interface NotificationItem {
   created_at: string;
 }
 
-const GROUP_ORDER: NavGroup[] = ["Operations", "Visits & Duty", "Intelligence", "Governance"];
+const GROUP_ORDER: NavGroup[] = ["Operations", "Review", "Administration"];
 
 const NAV_ITEMS: NavItem[] = [
   // Operations
-  { href: "/", label: "Overview", icon: LayoutDashboard, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "RECORDS_OFFICER", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR", "ANNOTATOR"] },
+  { href: "/", label: "Overview", icon: LayoutDashboard, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "RECORDS_OFFICER", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
   { href: "/live", label: "Live Monitoring", icon: Radio, group: "Operations", permission: "live:monitor" },
   { href: "/recordings", label: "Recorded Audio", icon: FileAudio, group: "Operations", permission: "recordings:view" },
+  { href: "/visits", label: "Visits & Duty", icon: CalendarCheck, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN"] },
+  { href: "/constable", label: "My Visit Assignments", icon: UserCheck, group: "Operations", roles: ["CONSTABLE"] },
 
-  // Visits & Duty Allotment (PR #1)
-  { href: "/visits", label: "Visit Dashboard", icon: CalendarCheck, group: "Visits & Duty", roles: ["SUPER_ADMIN", "ADMIN"] },
-  { href: "/visits/allot", label: "Book Visit (Allotment)", icon: ClipboardList, group: "Visits & Duty", roles: ["SUPER_ADMIN", "ADMIN"] },
-  { href: "/visits/records", label: "Records & Shifts", icon: Database, group: "Visits & Duty", roles: ["SUPER_ADMIN", "ADMIN"] },
-  { href: "/constable", label: "My Visit Assignments", icon: UserCheck, group: "Visits & Duty", roles: ["CONSTABLE"] },
+  // Review
+  { href: "/alerts", label: "AI Alerts", icon: Bell, group: "Review", permission: "alerts:view" },
+  { href: "/incidents", label: "Case Management", icon: ShieldAlert, group: "Review", permission: "incidents:view" },
+  { href: "/annotations", label: "Annotation Studio", icon: ClipboardCheck, group: "Review", roles: ["ANNOTATOR"] },
 
-  // Intelligence
-  { href: "/intelligence", label: "AI Intelligence", icon: Sparkles, group: "Intelligence", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
-  { href: "/alerts", label: "AI Alerts", icon: Bell, group: "Intelligence", permission: "alerts:view" },
-  { href: "/incidents", label: "Case Management", icon: ShieldAlert, group: "Intelligence", permission: "incidents:view" },
-  { href: "/transcripts", label: "Transcript Explorer", icon: FileText, group: "Intelligence", permission: "recordings:view" },
-  { href: "/annotations", label: "Annotation Studio", icon: ClipboardCheck, group: "Intelligence", permission: "annotations:view" },
-
-  // Governance
-  { href: "/prisoners", label: "Prisoner Management", icon: Users, group: "Governance", permission: "prisoners:view" },
-  { href: "/evidence", label: "Evidence Vault", icon: FolderLock, group: "Governance", permission: "evidence:view" },
-  { href: "/reports", label: "Reports", icon: BarChart3, group: "Governance", permission: "reports:view" },
-  { href: "/admin", label: "Administration", icon: Settings, group: "Governance", permission: "*" },
-  { href: "/audit-logs", label: "Audit Logs", icon: ScrollText, group: "Governance", permission: "audit:view" },
+  // Administration
+  { href: "/prisoners", label: "Prisoners", icon: Users, group: "Administration", permission: "prisoners:view" },
+  { href: "/reports", label: "Reports", icon: BarChart3, group: "Administration", permission: "reports:view" },
+  { href: "/admin", label: "Administration", icon: Settings, group: "Administration", permission: "*" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -266,8 +253,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const sidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#0F2418] text-[#E6ECE7] border-r border-[#1F3D2B] select-none">
-      <nav className="flex-1 overflow-y-auto px-2 py-2.5 space-y-2.5" aria-label="Primary navigation">
+    <div className="relative flex flex-col h-full bg-[#0D2116] text-[#E6ECE7] border-r border-[#1D3B2A] select-none overflow-hidden">
+      <SidebarMotif className="absolute bottom-8 left-0 w-full h-[260px] opacity-80" />
+      <nav className="relative z-10 flex-1 overflow-y-auto px-2.5 py-3 space-y-3" aria-label="Primary navigation">
         {GROUP_ORDER.map((group) => {
           const items = visibleItems.filter((i) => i.group === group);
           if (items.length === 0) return null;
@@ -281,9 +269,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 const isActive =
                   item.href === "/"
                     ? pathname === "/"
-                    : item.href === "/visits"
-                      ? pathname === "/visits"
-                      : pathname.startsWith(item.href);
+                    : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
@@ -306,8 +292,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Compact Karnataka Prisons Footer */}
-      <div className="shrink-0 border-t border-[#1D3B29] bg-[#0B1C12] px-4 py-2.5 text-center">
-        <div className="font-display text-[12.5px] font-bold text-white tracking-tight leading-tight">
+      <div className="relative z-10 shrink-0 border-t border-[#1D3B29] bg-[#091810]/90 px-4 py-3 text-center backdrop-blur-[2px]">
+        <div className="font-display text-[12px] font-bold text-white tracking-tight leading-tight">
           Karnataka Prisons
         </div>
         <div className="text-[10px] text-[#9BB2A2] tracking-wide mt-0.5">
@@ -318,9 +304,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F5EF] text-ink">
+    <div className="min-h-screen flex flex-col bg-canvas-editorial text-ink">
       {/* Top Karnataka Prisons Header */}
-      <header className="h-16 bg-[#0F2619] text-white border-b border-[#244A34] sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="h-16 bg-[#0D2116] text-white border-b border-[#214330] sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4 relative">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-[#E5B84B]/55 via-[#2C5B40] to-transparent pointer-events-none"
+        />
         <div className="flex items-center gap-3.5 min-w-0 relative z-10">
           <button
             onClick={() => setMobileOpen(true)}

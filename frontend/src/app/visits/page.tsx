@@ -302,6 +302,12 @@ export default function AdminVisitsDashboard() {
           >
             <BellRing className="w-4 h-4" /> Push Notification
           </button>
+          <Link
+            href="/visits/records"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#DCD8C8] hover:border-[#184029]/40 rounded text-[12.5px] font-medium text-[#17231B]"
+          >
+            Records &amp; Shifts
+          </Link>
           <button
             type="button"
             onClick={loadAssignments}

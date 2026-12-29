@@ -8,6 +8,18 @@
 
 $cf = Get-Command cloudflared -ErrorAction SilentlyContinue
 if (-not $cf) {
+  $candidates = @(
+    "C:\Program Files (x86)\cloudflared\cloudflared.exe",
+    "C:\Program Files\cloudflared\cloudflared.exe"
+  )
+  foreach ($p in $candidates) {
+    if (Test-Path $p) {
+      $cf = [pscustomobject]@{ Source = $p }
+      break
+    }
+  }
+}
+if (-not $cf) {
   Write-Host "cloudflared is not installed yet." -ForegroundColor Yellow
   Write-Host "Install it with:" -ForegroundColor Cyan
   Write-Host "  winget install --id Cloudflare.cloudflared -e" -ForegroundColor White

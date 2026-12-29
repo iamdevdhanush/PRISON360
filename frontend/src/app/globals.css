@@ -129,6 +129,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.bg-canvas-editorial {
+  background-color: var(--surface-bg);
+  background-image: radial-gradient(rgba(23, 56, 38, 0.045) 0.85px, transparent 0.85px);
+  background-size: 20px 20px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
