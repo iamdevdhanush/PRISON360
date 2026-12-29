@@ -1,0 +1,541 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Copy,
+  ExternalLink,
+  MessageSquare,
+  PhoneCall,
+  PhoneOff,
+  Radio,
+  Send,
+  ShieldAlert,
+  Smartphone,
+} from "lucide-react";
+import { apiFetch, WS_BASE } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+
+interface CallSegment {
+  id: string;
+  speaker_label: string;
+  language_code: string;
+  language_label: string;
+  text: string;
+  start_time_sec: number;
+  end_time_sec: number;
+  is_flagged: boolean;
+  asr_confidence?: number | null;
+  created_at: string;
+}
+
+interface CallDetection {
+  id: string;
+  category_code: string;
+  category_name: string;
+  priority: string;
+  context_classification: string;
+  confidence: number;
+  evidence_strength: string;
+  explanation: string;
+  matched_signals: string[];
+}
+
+interface CallAlert {
+  id: string;
+  alert_code: string;
+  category_name: string;
+  priority: string;
+  status: string;
+  summary: string;
+  excerpt: string;
+  timestamp_sec: number;
+  created_at: string;
+}
+
+interface TranscriptEntry {
+  segment: CallSegment;
+  detection: CallDetection | null;
+  alert: CallAlert | null;
+  engine: string;
+}
+
+interface CallStateRes {
+  assignment: {
+    id: string;
+    assignment_code: string;
+    room_number: string;
+    room_location: string;
+    prisoner_name: string;
+    prisoner_code: string;
+    prisoner_block?: string;
+    prisoner_cell?: string;
+    visitor_name: string;
+    visitor_relationship?: string;
+    constable_name?: string;
+    constable_badge?: string;
+    status: string;
+  };
+  session_status: string;
+  chunks_received: number;
+  presence: {
+    prisoner_connected: boolean;
+    visitor_connected: boolean;
+    monitor_count: number;
+    call_status: string;
+  };
+  asr_engine: {
+    provider?: string;
+    model_size?: string;
+    note?: string;
+  };
+  items: TranscriptEntry[];
+}
+
+interface JoinLinksRes {
+  prisoner_path: string;
+  visitor_path: string;
+  live_session_id: string;
+  session_code: string;
+}
+
+const CONTEXT_BADGE: Record<string, string> = {
+  DIRECT_INDICATOR: "bg-[#FCECEC] text-[#8A2424] border-[#E5B4B4]",
+  REPORTED_SPEECH: "bg-[#FEF2DA] text-[#8A4D09] border-[#EBD2A0]",
+  HYPOTHETICAL: "bg-[#DFECF7] text-[#1F5C8B] border-[#B6CFE6]",
+  ROUTINE_CONTEXT: "bg-[#EAF3ED] text-[#254C33] border-[#B6D6C1]",
+};
+
+export default function JuryCallMonitorPage() {
+  const params = useParams<{ assignmentId: string }>();
+  const assignmentId = params?.assignmentId || "";
+  const { token } = useAuth();
+
+  const [state, setState] = useState<CallStateRes | null>(null);
+  const [joinLinks, setJoinLinks] = useState<JoinLinksRes | null>(null);
+  const [items, setItems] = useState<TranscriptEntry[]>([]);
+  const [presence, setPresence] = useState({
+    prisoner_connected: false,
+    visitor_connected: false,
+    monitor_count: 0,
+    call_status: "WAITING",
+  });
+  const [copiedRole, setCopiedRole] = useState<"prisoner" | "visitor" | null>(null);
+  const [statusNote, setStatusNote] = useState("");
+  const [error, setError] = useState("");
+  const [wsConnected, setWsConnected] = useState(false);
+
+  // Optional manual test input (for verifying contextual suppression/flagging offline)
+  const [manualSpeaker, setManualSpeaker] = useState<"prisoner" | "visitor">("prisoner");
+  const [manualLang, setManualLang] = useState("auto");
+  const [manualText, setManualText] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const loadState = useCallback(async () => {
+    if (!assignmentId) return;
+    try {
+      const [st, links] = await Promise.all([
+        apiFetch<CallStateRes>(`/calls/${encodeURIComponent(assignmentId)}/state`),
+        apiFetch<JoinLinksRes>(`/calls/${encodeURIComponent(assignmentId)}/join-links`, { method: "POST" }),
+      ]);
+      setState(st);
+      setItems(st.items || []);
+      setPresence(st.presence);
+      setJoinLinks(links);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load live call monitor.");
+    }
+  }, [assignmentId]);
+
+  useEffect(() => {
+    loadState();
+  }, [loadState]);
+
+  useEffect(() => {
+    if (!assignmentId || !token) return;
+    let ws: WebSocket | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let closed = false;
+
+    const connect = () => {
+      if (closed) return;
+      ws = new WebSocket(
+        `${WS_BASE}/ws/call/${encodeURIComponent(assignmentId)}?role=monitor&token=${encodeURIComponent(token)}`
+      );
+      ws.onopen = () => setWsConnected(true);
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (!closed) retryTimer = setTimeout(connect, 2000);
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.type === "call.state") {
+            setPresence({
+              prisoner_connected: Boolean(data.prisoner_connected),
+              visitor_connected: Boolean(data.visitor_connected),
+              monitor_count: Number(data.monitor_count || 0),
+              call_status: data.call_status || "WAITING",
+            });
+          } else if (data.type === "call.transcript" && data.item) {
+            setItems((prev) => {
+              if (prev.some((x) => x.segment.id === data.item.segment.id)) return prev;
+              return [...prev, data.item];
+            });
+            setStatusNote("");
+          } else if (data.type === "call.status" && data.note) {
+            setStatusNote(data.note);
+          } else if (data.type === "call.ended") {
+            setPresence((p) => ({ ...p, call_status: "STOPPED" }));
+            setStatusNote("Call session ended.");
+          }
+        } catch {
+          // ignore
+        }
+      };
+    };
+
+    connect();
+    return () => {
+      closed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (ws) ws.close();
+    };
+  }, [assignmentId, token]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [items.length]);
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const prisonerUrl = joinLinks ? `${origin}${joinLinks.prisoner_path}` : "";
+  const visitorUrl = joinLinks ? `${origin}${joinLinks.visitor_path}` : "";
+
+  async function copyUrl(role: "prisoner" | "visitor", url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedRole(role);
+      setTimeout(() => setCopiedRole((c) => (c === role ? null : c)), 2000);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function endCall() {
+    if (!assignmentId) return;
+    try {
+      await apiFetch(`/calls/${encodeURIComponent(assignmentId)}/stop`, { method: "POST" });
+      setStatusNote("Call ended by supervisor.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to stop call.");
+    }
+  }
+
+  async function submitManual(e: React.FormEvent) {
+    e.preventDefault();
+    if (!manualText.trim()) return;
+    setManualBusy(true);
+    try {
+      await apiFetch(`/calls/${encodeURIComponent(assignmentId)}/analyze-text`, {
+        method: "POST",
+        body: JSON.stringify({
+          text: manualText.trim(),
+          speaker_role: manualSpeaker,
+          language: manualLang,
+          start_time_sec: items.length * 5,
+          end_time_sec: items.length * 5 + 5,
+        }),
+      });
+      setManualText("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Analysis failed.");
+    } finally {
+      setManualBusy(false);
+    }
+  }
+
+  const flaggedAlerts = items.filter((x) => x.alert !== null);
+  const asrProvider = state?.asr_engine?.provider || "auto";
+
+  return (
+    <div className="space-y-5">
+      {/* Top Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <Link href="/visits" className="text-[12px] text-[#4C5D52] hover:text-[#153523] inline-flex items-center gap-1 mb-1">
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Visit Dashboard
+          </Link>
+          <h1 className="font-display text-[24px] font-bold text-[#14291D] flex items-center gap-2">
+            <PhoneCall className="w-6 h-6 text-[#246A3D]" />
+            Live Booth Call Monitor {state?.assignment.assignment_code ? `— ${state.assignment.assignment_code}` : ""}
+          </h1>
+          <p className="text-[13px] text-[#526358]">
+            {state
+              ? `${state.assignment.prisoner_name} (${state.assignment.prisoner_code}) ↔ ${state.assignment.visitor_name} · Room ${state.assignment.room_number}`
+              : "Loading visit details…"}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-3 py-1.5 rounded-full text-[12px] font-bold inline-flex items-center gap-1.5 ${
+              presence.call_status === "CALL_ACTIVE"
+                ? "bg-[#EAF3ED] text-[#254C33] border border-[#246A3D]/40"
+                : "bg-[#FEF2DA] text-[#8A4D09] border border-[#EBD2A0]"
+            }`}
+          >
+            <Radio className="w-3.5 h-3.5" />
+            {presence.call_status}
+          </span>
+          <span className="px-3 py-1.5 rounded-full text-[12px] font-medium bg-white border border-[#DCD8C8] text-[#24372B]">
+            WS: {wsConnected ? "Live" : "Reconnecting…"}
+          </span>
+          <button
+            type="button"
+            onClick={endCall}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#B32626] hover:bg-[#931E1E] text-white text-[12.5px] font-semibold rounded"
+          >
+            <PhoneOff className="w-3.5 h-3.5" /> End Call
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-3 rounded bg-[#FDF3F3] border border-[#EAC6C6] text-[13px] text-[#8A2424]">{error}</div>
+      )}
+
+      {/* Mobile Join Links Bar */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {[
+          {
+            role: "prisoner" as const,
+            label: "Mobile 1 — Prisoner Booth",
+            connected: presence.prisoner_connected,
+            url: prisonerUrl,
+            sub: state?.assignment.prisoner_name || "Prisoner",
+          },
+          {
+            role: "visitor" as const,
+            label: "Mobile 2 — Visitor Booth",
+            connected: presence.visitor_connected,
+            url: visitorUrl,
+            sub: state?.assignment.visitor_name || "Visitor",
+          },
+        ].map((p) => (
+          <div key={p.role} className="bg-white border border-[#DCD8C8] rounded-lg p-3.5 shadow-sm flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-bold text-[13.5px] text-[#14291D]">
+                <Smartphone className="w-4 h-4 text-[#184029]" />
+                <span>{p.label}</span>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                  p.connected ? "bg-[#EAF3ED] text-[#254C33]" : "bg-[#F3F2EC] text-[#66766B]"
+                }`}
+              >
+                {p.connected ? "● Connected" : "○ Offline"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                readOnly
+                value={p.url}
+                className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#FAF9F5] border border-[#DCD8C8] rounded font-mono text-[11px] text-[#24372B]"
+              />
+              <button
+                type="button"
+                onClick={() => copyUrl(p.role, p.url)}
+                disabled={!p.url}
+                className="px-2.5 py-1.5 bg-[#184029] text-white text-[12px] font-semibold rounded inline-flex items-center gap-1 shrink-0"
+              >
+                {copiedRole === p.role ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedRole === p.role ? "Copied" : "Copy"}
+              </button>
+              <a
+                href={p.url || "#"}
+                target="_blank"
+                rel="noreferrer"
+                className="p-1.5 border border-[#DCD8C8] rounded text-[#184029] hover:bg-[#FAF6E6]"
+                title="Open call page"
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ASR Engine Notice */}
+      <div className="px-4 py-2.5 bg-[#FAF6E6] border border-[#E2DCC5] rounded-lg text-[12px] text-[#24372B] flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong>ASR Engine:</strong> {asrProvider} {state?.asr_engine?.model_size ? `(${state.asr_engine.model_size})` : ""} ·{" "}
+          {statusNote || "All AI flags are preliminary indicators requiring human officer verification."}
+        </span>
+        <span className="font-mono text-[#526358]">AI Guardrail: Human Review Mandatory</span>
+      </div>
+
+      {/* Main Split: Live Transcript Stream + Live Flagged Alerts */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Live Transcript */}
+        <section className="lg:col-span-8 bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden flex flex-col">
+          <div className="px-4 py-2.5 bg-[#153523] text-white flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <MessageSquare className="w-4 h-4 text-[#E5B84B]" />
+              <span>Live Conversation Transcript ({items.length})</span>
+            </div>
+            <span className="text-[11px] text-[#C5D5CA]">Native script preserved (KN / HI / EN)</span>
+          </div>
+
+          <div className="p-4 space-y-3 max-h-[460px] overflow-y-auto flex-1">
+            {items.length === 0 ? (
+              <div className="py-12 text-center text-[13px] text-[#5B6B5E] space-y-1">
+                <Activity className="w-6 h-6 mx-auto text-[#4F6556] opacity-70" />
+                <div className="font-semibold text-[#18291F]">Waiting for live speech…</div>
+                <p>Join both phones via the links above, or test a sentence below.</p>
+              </div>
+            ) : (
+              items.map((entry) => {
+                const isPrisoner = entry.segment.speaker_label.toLowerCase().includes("prisoner");
+                const ctx = entry.detection?.context_classification || "ROUTINE_CONTEXT";
+                return (
+                  <div
+                    key={entry.segment.id}
+                    className={`p-3 rounded-lg border text-[13px] ${
+                      entry.alert
+                        ? "bg-[#FDF3F3] border-[#E5B4B4]"
+                        : isPrisoner
+                          ? "bg-[#FAF9F5] border-[#DCD8C8]"
+                          : "bg-[#F6FAFD] border-[#D4E2EE]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                            isPrisoner ? "bg-[#153523] text-white" : "bg-[#1F5C8B] text-white"
+                          }`}
+                        >
+                          {entry.segment.speaker_label}
+                        </span>
+                        <span className="font-mono text-[11px] text-[#526358]">
+                          {entry.segment.language_label || entry.segment.language_code}
+                        </span>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded border text-[10.5px] font-bold ${
+                          CONTEXT_BADGE[ctx] || "bg-gray-100 text-gray-700"
+                        }`}
+                      >
+                        {ctx}
+                      </span>
+                    </div>
+
+                    <div className="text-[14px] text-[#14291D] font-medium leading-relaxed">
+                      {entry.segment.text}
+                    </div>
+
+                    {entry.detection && (
+                      <div className="mt-1.5 text-[11.5px] text-[#4C5D52] flex flex-wrap gap-x-3 gap-y-0.5">
+                        <span>
+                          <strong>Category:</strong> {entry.detection.category_name}
+                        </span>
+                        <span>
+                          <strong>Confidence:</strong> {Math.round(entry.detection.confidence * 100)}%
+                        </span>
+                        <span className="font-mono text-[#66766B]">({entry.engine})</span>
+                      </div>
+                    )}
+                    {entry.detection?.explanation && entry.alert && (
+                      <div className="mt-1 text-[11.5px] text-[#8A2424]">{entry.detection.explanation}</div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+            <div ref={endRef} />
+          </div>
+
+          {/* Optional Demo / Manual Contextual Check Bar */}
+          <form onSubmit={submitManual} className="p-3 bg-[#FAF9F5] border-t border-[#DCD8C8] flex flex-col sm:flex-row gap-2">
+            <select
+              value={manualSpeaker}
+              onChange={(e) => setManualSpeaker(e.target.value as "prisoner" | "visitor")}
+              className="px-2.5 py-2 border border-[#DCD8C8] rounded text-[12.5px] bg-white"
+            >
+              <option value="prisoner">Prisoner</option>
+              <option value="visitor">Visitor</option>
+            </select>
+            <select
+              value={manualLang}
+              onChange={(e) => setManualLang(e.target.value)}
+              className="px-2.5 py-2 border border-[#DCD8C8] rounded text-[12.5px] bg-white"
+            >
+              <option value="auto">Auto</option>
+              <option value="kn">KN</option>
+              <option value="hi">HI</option>
+              <option value="en">EN</option>
+            </select>
+            <input
+              value={manualText}
+              onChange={(e) => setManualText(e.target.value)}
+              placeholder="Optional manual test line (English / ಕನ್ನಡ / हिन्दी)…"
+              className="flex-1 px-3 py-2 border border-[#DCD8C8] rounded text-[13px] bg-white"
+            />
+            <button
+              type="submit"
+              disabled={manualBusy || !manualText.trim()}
+              className="px-3.5 py-2 bg-[#184029] hover:bg-[#102E1D] disabled:opacity-50 text-white text-[12.5px] font-semibold rounded inline-flex items-center justify-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" /> Test
+            </button>
+          </form>
+        </section>
+
+        {/* Flagged Threats & Alerts */}
+        <section className="lg:col-span-4 bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-hidden flex flex-col">
+          <div className="px-4 py-2.5 bg-[#7B2020] text-white flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <ShieldAlert className="w-4 h-4 text-[#FCD34D]" />
+              <span>Flagged Alerts ({flaggedAlerts.length})</span>
+            </div>
+            <Link href="/alerts" className="text-[11.5px] text-[#FDE8E8] hover:underline">
+              Officer Review →
+            </Link>
+          </div>
+          <div className="p-3 space-y-2.5 flex-1 overflow-y-auto max-h-[520px]">
+            {flaggedAlerts.length === 0 ? (
+              <div className="py-10 text-center text-[12.5px] text-[#5B6B5E]">
+                No threat indicators flagged in this call yet.
+              </div>
+            ) : (
+              flaggedAlerts.map((entry) => (
+                <div key={entry.alert!.id} className="p-3 rounded border border-[#EAC6C6] bg-[#FDF3F3] space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#8A2424]">
+                      <AlertTriangle className="w-3.5 h-3.5" /> {entry.alert!.category_name}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#B32626] text-white text-[10px] font-bold">
+                      {entry.alert!.priority}
+                    </span>
+                  </div>
+                  <div className="text-[12.5px] text-[#14291D] font-medium">“{entry.alert!.excerpt}”</div>
+                  <div className="text-[11px] text-[#617065] font-mono">
+                    {entry.segment.speaker_label} · {entry.alert!.alert_code}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

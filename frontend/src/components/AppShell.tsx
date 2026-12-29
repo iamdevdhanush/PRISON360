@@ -165,18 +165,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, [token, triggerPopup]);
 
+  const isPublicCall = pathname.startsWith("/call/");
+
   useEffect(() => {
+    if (isPublicCall) return;
     if (!loading && !user && pathname !== "/login") {
       router.replace("/login");
     } else if (!loading && user && pathname === "/") {
       const role = (user.role?.code || "").toUpperCase();
       if (role === "CONSTABLE") router.replace("/constable");
     }
-  }, [loading, user, pathname, router]);
+  }, [isPublicCall, loading, user, pathname, router]);
 
   // Initial fetch + auto-reconnecting WebSocket for live notifications
   useEffect(() => {
-    if (!token || !user) return;
+    if (isPublicCall || !token || !user) return;
     loadNotifications();
 
     let ws: WebSocket | null = null;
@@ -222,9 +225,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (ws) ws.close();
     };
-  }, [token, user, loadNotifications]);
+  }, [isPublicCall, token, user, loadNotifications]);
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || isPublicCall) {
     return <>{children}</>;
   }
 
