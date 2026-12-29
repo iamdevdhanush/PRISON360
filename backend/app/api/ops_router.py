@@ -133,36 +133,7 @@ def _rank_free_constables(
 
 
 # ==============================================================================
-# 1. SMART AUTO-ALLOTMENT ("Suggest Best Constable")
-# ==============================================================================
-@ops_router.get("/assignments/suggest-constable")
-def suggest_best_constable(
-    start_time: datetime,
-    duration_minutes: int = Query(default=30, ge=5, le=240),
-    prisoner_id: Optional[str] = Query(default=None),
-    exclude_assignment_id: Optional[str] = Query(default=None),
-    _admin: User = Depends(require_roles(ADMIN_ROLES)),
-    db: Session = Depends(get_db),
-):
-    prisoner_block = ""
-    if prisoner_id:
-        p = VisitRepository(db).get_prisoner(prisoner_id)
-        if p:
-            prisoner_block = p.block_ward or ""
-    ranked = _rank_free_constables(db, as_utc(start_time), duration_minutes, prisoner_block, exclude_assignment_id)
-    return {
-        "recommended": ranked[0] if ranked else None,
-        "ranked_candidates": ranked,
-        "message": (
-            f"Recommended {ranked[0]['full_name']} ({ranked[0]['reason']})"
-            if ranked
-            else "No on-shift free constables available for this time window."
-        ),
-    }
-
-
-# ==============================================================================
-# 2. VISITOR GATE-PASS QR CODE CHECK-IN
+# 2. VISITOR GATE-PASS QR CODE CHECK-IN (Note: smart auto-allotment lives in visits_router.py /assignments/auto-recommend)
 # ==============================================================================
 @ops_router.post("/assignments/{assignment_id}/gate-pass")
 def issue_gate_pass(

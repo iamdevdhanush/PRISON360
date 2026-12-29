@@ -1,20 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
-  BarChart3,
-  CheckCircle2,
+  ChevronRight,
   Clock,
   FileAudio,
-  Flag,
+  Plus,
   Radio,
   RefreshCw,
-  ScrollText,
-  ShieldAlert,
+  ShieldCheck,
+  Upload,
+  UserCheck,
 } from "lucide-react";
 import {
   Area,
@@ -22,9 +22,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -32,8 +29,8 @@ import {
 } from "recharts";
 import { apiFetch, getStoredToken, WS_BASE } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
-import { PriorityBadge, StatusBadge } from "@/components/Badges";
-import type { AlertItem, AuditLogItem, Recording } from "@/types";
+import { StatusBadge } from "@/components/Badges";
+import type { AlertItem, AudioSource, AuditLogItem, Recording } from "@/types";
 
 interface ActiveCallItem {
   id: string;
@@ -66,46 +63,140 @@ interface OverviewResponse {
   recent_flagged_conversations?: Recording[];
   active_live_calls?: ActiveCallItem[];
   recent_recordings: Recording[];
+  audio_sources?: AudioSource[];
   recent_audit_logs: AuditLogItem[];
 }
 
-const PRIORITY_COLORS: Record<string, string> = {
-  CRITICAL: "#B33A3A",
-  HIGH: "#C87D20",
-  MEDIUM: "#4A5D3F",
-  LOW: "#6B8E78",
-};
+interface PatternResponse {
+  shared_visitors: Array<{
+    visitor_name: string;
+    visitor_code: string;
+    identifier: string;
+    visit_count: number;
+    distinct_prisoners: number;
+    prisoners: string[];
+  }>;
+  repeat_prisoner_patterns: Array<{
+    prisoner_code: string;
+    prisoner_name: string;
+    category_name: string;
+    count: number;
+    highest_priority: string;
+  }>;
+}
 
-export default function CentralizedMonitoringDashboard() {
-  const [data, setData] = useState<OverviewResponse | null>(null);
+interface LiveStripData {
+  active_live_calls: Array<{
+    assignment_id: string;
+    assignment_code: string;
+    prisoner_name: string;
+    visitor_name: string;
+    room_number: string;
+  }>;
+  overdue_unacknowledged: Array<{
+    id: string;
+    assignment_code: string;
+    constable_name: string;
+    minutes_waiting: number;
+  }>;
+}
+
+interface PrisonItem {
+  id: string;
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+interface PrisonerItem {
+  id: string;
+  prison_id: string;
+  record_status: string;
+}
+
+function LiveIstClock() {
+  const [text, setText] = useState("—");
+  useEffect(() => {
+    const tick = () => {
+      const d = new Date();
+      const datePart = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+      const timePart = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+      setText(`${datePart} · ${timePart} IST`);
+    };
+    tick();
+    const id = setInterval(tick, 15000);
+    return () => clearInterval(id);
+  }, []);
+  return <span className="tabular-nums">{text}</span>;
+}
+
+function cleanAlertSummary(raw: string): string {
+  return raw
+    .replace(/\s*\[en\s+translation\]\s*/gi, "")
+    .replace(/\s+indicator\s+in\s+/i, " · ")
+    .trim();
+}
+
+function priorityDotColor(priority: string): string {
+  const p = (priority || "").toUpperCase();
+  if (p === "CRITICAL") return "bg-[#B42318]";
+  if (p === "HIGH") return "bg-[#B54708]";
+  return "bg-[#8A8F98]";
+}
+
+function priorityTextColor(priority: string): string {
+  const p = (priority || "").toUpperCase();
+  if (p === "CRITICAL") return "text-[#B42318]";
+  if (p === "HIGH") return "text-[#B54708]";
+  return "text-[#575B62]";
+}
+
+export default function OperationsDashboardPage() {
+  const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [patterns, setPatterns] = useState<PatternResponse | null>(null);
+  const [liveStrip, setLiveStrip] = useState<LiveStripData | null>(null);
+  const [prisons, setPrisons] = useState<PrisonItem[]>([]);
+  const [prisoners, setPrisoners] = useState<PrisonerItem[]>([]);
+  const [selectedFacility, setSelectedFacility] = useState("ALL");
+  const [days, setDays] = useState("30");
+  const [category, setCategory] = useState("ALL");
+  const [trendMode, setTrendMode] = useState<"daily" | "weekly">("daily");
+  const [alertFilter, setAlertFilter] = useState<"ALL" | "CRITICAL" | "HIGH">("ALL");
+  const [wsLive, setWsLive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [days, setDays] = useState<string>("30");
-  const [category, setCategory] = useState<string>("ALL");
-  const [trendMode, setTrendMode] = useState<"daily" | "weekly">("daily");
-  const [wsLive, setWsLive] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     try {
       const p = new URLSearchParams();
       if (days && days !== "all") p.set("days", days);
       if (category && category !== "ALL") p.set("category", category);
-      const res = await apiFetch<OverviewResponse>(`/dashboard/overview?${p.toString()}`);
-      setData(res);
+
+      const [ov, pr, ps, pat, strip] = await Promise.all([
+        apiFetch<OverviewResponse>(`/dashboard/overview?${p.toString()}`),
+        apiFetch<PrisonItem[]>("/prisons").catch(() => []),
+        apiFetch<PrisonerItem[]>("/prisoners").catch(() => []),
+        apiFetch<PatternResponse>("/intelligence/patterns").catch(() => null),
+        apiFetch<LiveStripData>("/reports/shift-handover").catch(() => null),
+      ]);
+      setOverview(ov);
+      setPrisons(Array.isArray(pr) ? pr : []);
+      setPrisoners(Array.isArray(ps) ? ps : []);
+      setPatterns(pat);
+      setLiveStrip(strip);
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load live dashboard metrics.");
+      setError(err instanceof Error ? err.message : "Unable to load live dashboard metrics.");
     } finally {
       setLoading(false);
     }
   }, [days, category]);
 
   useEffect(() => {
-    setLoading(true);
     loadDashboard();
   }, [loadDashboard]);
 
-  // Real-time WebSocket updates when recordings finish, live calls change, or alerts are reviewed
+  // Real-time WebSocket updates for alerts/recordings/live calls
   useEffect(() => {
     const token = getStoredToken();
     if (!token) return;
@@ -119,16 +210,16 @@ export default function CentralizedMonitoringDashboard() {
         setWsLive(true);
         void loadDashboard();
       };
-      ws.onmessage = () => {
-        void loadDashboard();
-      };
+      ws.onmessage = () => void loadDashboard();
       ws.onclose = () => {
         setWsLive(false);
-        if (!closed) retry = setTimeout(connect, 3000);
+        if (!closed) retry = setTimeout(connect, 4000);
       };
     };
     connect();
-    const poll = setInterval(loadDashboard, 20000);
+    const poll = setInterval(() => {
+      if (!document.hidden) void loadDashboard();
+    }, 25000);
     return () => {
       closed = true;
       clearInterval(poll);
@@ -137,476 +228,684 @@ export default function CentralizedMonitoringDashboard() {
     };
   }, [loadDashboard]);
 
-  const m = data?.metrics;
-  const catData = data?.category_distribution || [];
-  const prioData = (data?.priority_distribution || []).filter((p) => p.count > 0);
-  const dailyData = data?.daily_trends || [];
-  const weeklyData = data?.weekly_trends || [];
-  const pendingItems = data?.pending_review_items || data?.recent_alerts || [];
-  const flaggedConvs = data?.recent_flagged_conversations || [];
-  const activeCalls = data?.active_live_calls || [];
-  const auditLogs = data?.recent_audit_logs || [];
-  const reports = data?.recent_recordings || [];
-  const categories = data?.available_categories || [];
+  const filteredPrisoners = useMemo(
+    () => (selectedFacility === "ALL" ? prisoners : prisoners.filter((p) => p.prison_id === selectedFacility)),
+    [prisoners, selectedFacility]
+  );
+
+  const metrics = overview?.metrics;
+  const pendingAlerts = metrics?.pending_officer_reviews ?? 0;
+  const activePrisoners = filteredPrisoners.filter((p) => p.record_status === "ACTIVE").length;
+  const availableCategories = overview?.available_categories ?? [];
+  const categoryDist = useMemo(
+    () => [...(overview?.category_distribution ?? [])].sort((a, b) => b.count - a.count),
+    [overview]
+  );
+  const maxCatCount = categoryDist.reduce((m, c) => Math.max(m, c.count), 1);
+
+  const allAlerts = overview?.pending_review_items ?? overview?.recent_alerts ?? [];
+  const visibleAlerts = useMemo(() => {
+    if (alertFilter === "ALL") return allAlerts;
+    return allAlerts.filter((a) => (a.priority || "").toUpperCase() === alertFilter);
+  }, [allAlerts, alertFilter]);
+
+  const recentRecordings = overview?.recent_recordings ?? [];
+  const recentAuditLogs = overview?.recent_audit_logs ?? [];
+  const dailyData = overview?.daily_trends ?? [];
+  const weeklyData = overview?.weekly_trends ?? [];
+
+  const hasLiveStrip =
+    Boolean(liveStrip) &&
+    ((liveStrip?.active_live_calls?.length ?? 0) > 0 || (liveStrip?.overdue_unacknowledged?.length ?? 0) > 0);
+
+  const hasPatterns =
+    Boolean(patterns) &&
+    ((patterns?.shared_visitors?.length ?? 0) > 0 || (patterns?.repeat_prisoner_patterns?.length ?? 0) > 0);
+
+  const kpiCells = [
+    {
+      label: "Pending Alerts",
+      value: loading ? "—" : pendingAlerts,
+      sub: pendingAlerts > 0 ? "Awaiting review" : "Queue clear",
+      href: "/alerts",
+      emphasizeRed: pendingAlerts > 0,
+    },
+    {
+      label: "Open Cases",
+      value: loading ? "—" : metrics?.open_incidents ?? 0,
+      sub: `${metrics?.flagged_segments ?? 0} flagged lines`,
+      href: "/incidents",
+    },
+    {
+      label: "Recordings",
+      value: loading ? "—" : metrics?.total_recordings ?? 0,
+      sub: `${metrics?.active_live_sessions ?? 0} live sessions`,
+      href: "/recordings",
+    },
+    {
+      label: "Prisoners",
+      value: loading ? "—" : filteredPrisoners.length,
+      sub: `${activePrisoners} active records`,
+      href: "/prisoners",
+    },
+    {
+      label: "Resolved",
+      value: loading ? "—" : metrics?.resolved_alerts ?? 0,
+      sub: `${metrics?.high_priority_alerts ?? 0} high/critical`,
+      href: "/reports",
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Header + Date-Range & Category Filters */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-canvas-border pb-4">
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
-            Module 5 · Centralized Command &amp; Compliance Overview
+    <div className="space-y-6 animate-p360-enter">
+      {/* Clean Editorial Header — Zero Giant AI Hero Banner */}
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5 text-[11.5px] font-medium text-[#7C8088]">
+            <LiveIstClock />
+            <span className="text-[#D0D0C8]">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  wsLive ? "bg-[#067647]" : "bg-[#B54708]"
+                }`}
+              />
+              <span className={wsLive ? "text-[#067647]" : "text-[#7C8088]"}>
+                {wsLive ? "Live sync" : "Polling"}
+              </span>
+            </span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink mt-1">
-            Monitoring Dashboard
+          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#141619] leading-tight">
+            Operations Overview
           </h1>
-          <p className="text-[13px] text-ink-secondary mt-0.5">
-            Live database metrics across recorded audio, active calls, AI detections, and officer reviews.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`px-2.5 py-1.5 rounded-sm border text-[11.5px] font-medium inline-flex items-center gap-1.5 ${
+            className={`px-2.5 py-1.5 rounded-md border text-[11.5px] font-medium inline-flex items-center gap-1.5 ${
               wsLive
-                ? "bg-[#EAF3ED] border-[#B6D6C1] text-[#254C33]"
-                : "bg-white border-canvas-border text-ink-secondary"
+                ? "bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]"
+                : "bg-white border-[#E2E2DB] text-[#575B62]"
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
             {wsLive ? "Live Alerts Connected" : "Disconnected — Reconnecting…"}
           </span>
-
           <select
             value={days}
             onChange={(e) => setDays(e.target.value)}
             aria-label="Date range"
-            className="px-2.5 py-1.5 bg-white border border-canvas-border rounded-sm text-[12.5px]"
+            className="h-9 px-3 bg-white border border-[#E2E2DB] rounded-md text-[12.5px] font-medium text-[#3C4047] hover:border-[#C8C8BE] focus:outline-none cursor-pointer"
           >
-            <option value="7">Last 7 Days</option>
-            <option value="30">Last 30 Days</option>
-            <option value="90">Last 90 Days</option>
-            <option value="all">All Time</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="all">All time</option>
           </select>
 
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            aria-label="Category filter"
-            className="px-2.5 py-1.5 bg-white border border-canvas-border rounded-sm text-[12.5px]"
-          >
-            <option value="ALL">All Categories</option>
-            {categories.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          {availableCategories.length > 0 && (
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-label="Category filter"
+              className="h-9 px-3 bg-white border border-[#E2E2DB] rounded-md text-[12.5px] font-medium text-[#3C4047] hover:border-[#C8C8BE] focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">All categories</option>
+              {availableCategories.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {prisons.length > 1 && (
+            <select
+              value={selectedFacility}
+              onChange={(e) => setSelectedFacility(e.target.value)}
+              aria-label="Facility filter"
+              className="h-9 px-3 bg-white border border-[#E2E2DB] rounded-md text-[12.5px] font-medium text-[#3C4047] hover:border-[#C8C8BE] focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">All facilities ({prisons.length})</option>
+              {prisons.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <button
             type="button"
             onClick={() => loadDashboard()}
-            className="p-2 bg-white border border-canvas-border hover:border-obsidian rounded-sm text-ink-secondary"
-            title="Refresh dashboard"
-            aria-label="Refresh dashboard"
+            title="Refresh metrics"
+            aria-label="Refresh metrics"
+            className="h-9 w-9 inline-flex items-center justify-center bg-white border border-[#E2E2DB] hover:border-[#141619] rounded-md text-[#575B62] hover:text-[#141619] transition cursor-pointer"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-3.5 h-3.5" />
           </button>
+
+          <Link
+            href="/reports/handover"
+            className="h-9 px-3.5 inline-flex items-center bg-white border border-[#E2E2DB] hover:border-[#C8C8BE] rounded-md text-[12.5px] font-medium text-[#141619] transition"
+          >
+            Shift Handover
+          </Link>
+
+          <Link
+            href="/visits/allot"
+            className="h-9 px-3.5 inline-flex items-center gap-1.5 bg-[#141619] hover:bg-[#252930] rounded-md text-[12.5px] font-semibold text-white transition"
+          >
+            <Plus className="w-3.5 h-3.5" /> Book Visit
+          </Link>
         </div>
       </div>
 
       {error && (
-        <div className="p-3.5 bg-critical-soft border border-critical/35 rounded-sm text-[13px] text-critical-dark flex items-center justify-between gap-2">
+        <div className="px-4 py-3 bg-[#FEF3F2] border border-[#FECDCA] rounded-lg text-[12.5px] text-[#B42318] flex items-center justify-between gap-3">
           <span>{error}</span>
-          <button type="button" onClick={loadDashboard} className="underline font-semibold text-[12px]">
+          <button type="button" onClick={loadDashboard} className="font-semibold underline shrink-0">
             Retry
           </button>
         </div>
       )}
 
-      {/* 6 Real-Time Statistics Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        {[
-          {
-            label: "Recordings Analysed",
-            value: m?.analysed_recordings ?? m?.total_recordings ?? 0,
-            sub: `${m?.total_recordings ?? 0} total uploaded`,
-            icon: FileAudio,
-            href: "/recordings",
-            accent: "text-ink",
-          },
-          {
-            label: "Active Live Calls",
-            value: m?.active_live_sessions ?? 0,
-            sub: "Connected now",
-            icon: Radio,
-            href: "/live",
-            accent: (m?.active_live_sessions ?? 0) > 0 ? "text-[#254C33]" : "text-ink",
-          },
-          {
-            label: "Flagged Conversations",
-            value: m?.total_flagged_conversations ?? 0,
-            sub: `${m?.flagged_segments ?? 0} flagged segments`,
-            icon: Flag,
-            href: "/intelligence",
-            accent: "text-ink",
-          },
-          {
-            label: "Pending Reviews",
-            value: m?.pending_officer_reviews ?? 0,
-            sub: "Awaiting officer",
-            icon: Clock,
-            href: "/alerts",
-            accent: (m?.pending_officer_reviews ?? 0) > 0 ? "text-[#8A4D09]" : "text-ink",
-          },
-          {
-            label: "High-Priority Alerts",
-            value: m?.high_priority_alerts ?? 0,
-            sub: "High & Critical open",
-            icon: AlertTriangle,
-            href: "/alerts?priority=HIGH",
-            accent: (m?.high_priority_alerts ?? 0) > 0 ? "text-critical-dark" : "text-ink",
-          },
-          {
-            label: "Resolved Alerts",
-            value: m?.resolved_alerts ?? 0,
-            sub: "Reviewed / Dismissed",
-            icon: CheckCircle2,
-            href: "/alerts?status=RESOLVED",
-            accent: "text-[#254C33]",
-          },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
+      {/* Calm Structured Live Status Ribbon (only when live call or overdue duty exists) */}
+      {hasLiveStrip && (
+        <div className="bg-white border border-[#E2E2DB] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[#ECECE7] flex flex-col sm:flex-row overflow-hidden">
+          {liveStrip?.active_live_calls?.slice(0, 2).map((c) => (
             <Link
-              key={card.label}
-              href={card.href}
-              className="bg-white border border-canvas-border hover:border-obsidian/50 rounded-sm p-4 transition-colors flex flex-col justify-between gap-2"
+              key={c.assignment_code}
+              href={`/visits/call/${c.assignment_id}`}
+              className="flex-1 px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary leading-tight">
-                  {card.label}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#12B76A] opacity-60" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#067647]" />
                 </span>
-                <Icon className="w-4 h-4 text-ink-tertiary shrink-0" />
+                <span className="text-[12.5px] font-medium text-[#141619] truncate">
+                  <span className="text-[#067647] font-semibold">Live</span> · {c.prisoner_name} ↔ {c.visitor_name}
+                </span>
+                <span className="text-[11px] font-mono text-[#7C8088] shrink-0 hidden md:inline">
+                  Room {c.room_number}
+                </span>
               </div>
-              <div className={`text-[26px] font-semibold tabular-nums leading-none ${card.accent}`}>
-                {loading && !data ? "—" : card.value}
-              </div>
-              <div className="text-[11px] text-ink-tertiary truncate">{card.sub}</div>
+              <span className="text-[11.5px] font-medium text-[#575B62] inline-flex items-center gap-1 shrink-0">
+                Open <ArrowRight className="w-3 h-3" />
+              </span>
             </Link>
-          );
-        })}
-      </div>
+          ))}
+          {liveStrip?.overdue_unacknowledged?.slice(0, 2).map((u) => (
+            <Link
+              key={u.id}
+              href="/visits"
+              className="px-4 py-2.5 flex items-center justify-between gap-3 bg-[#FFFAEB]/55 hover:bg-[#FFFAEB] transition sm:max-w-[340px]"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#B54708] shrink-0" />
+                <span className="text-[12px] font-medium text-[#93370D] truncate">
+                  {u.constable_name} unack&apos;d ({u.minutes_waiting}m)
+                </span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 text-[#B54708] shrink-0" />
+            </Link>
+          ))}
+        </div>
+      )}
 
-      {/* Charts Row: Category Bar + Daily/Weekly Trend + Priority Donut */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* 1. Category-wise Flagged Conversations */}
-        <section className="lg:col-span-5 bg-white border border-canvas-border rounded-sm p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[14px] font-semibold text-ink flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-obsidian" /> Category-wise Flags
-            </h2>
-          </div>
-          {catData.length === 0 ? (
-            <div className="h-56 flex items-center justify-center text-[12.5px] text-ink-tertiary">
-              No flagged detections in this period.
+      {/* Connected Architectural KPI Bar — Zero Rainbow Stripes */}
+      <section className="bg-white border border-[#E2E2DB] rounded-xl overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-[#ECECE7]">
+        {kpiCells.map((cell) => (
+          <Link
+            key={cell.label}
+            href={cell.href}
+            className="px-5 py-4 hover:bg-[#FAFAF8] transition-colors group"
+          >
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#7C8088] group-hover:text-[#3C4047] transition-colors">
+              {cell.label}
             </div>
-          ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={catData} layout="vertical" margin={{ left: 10, right: 16 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#ECE9DC" />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: "#525E49" }} />
-                  <YAxis
-                    type="category"
-                    dataKey="category"
-                    width={130}
-                    tick={{ fontSize: 11, fill: "#1D2418" }}
-                  />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#4A5D3F" radius={[0, 2, 2, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div
+              className={`font-display text-[30px] font-semibold tracking-[-0.03em] tabular-nums leading-none mt-2 ${
+                cell.emphasizeRed ? "text-[#B42318]" : "text-[#141619]"
+              }`}
+            >
+              {cell.value}
             </div>
-          )}
-        </section>
+            <div className="text-[11.5px] text-[#7C8088] mt-1.5">{cell.sub}</div>
+          </Link>
+        ))}
+      </section>
 
-        {/* 2. Daily & Weekly Alert Trends */}
-        <section className="lg:col-span-4 bg-white border border-canvas-border rounded-sm p-5">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="text-[14px] font-semibold text-ink">Alert Trends</h2>
-            <div className="inline-flex border border-canvas-border rounded-sm overflow-hidden text-[11px] font-medium">
+      {/* Real Analytics Row (8 / 4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Alert Volume Trend Chart */}
+        <section className="lg:col-span-8 p360-card p-5 flex flex-col">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-[14px] font-semibold text-[#141619]">Flagged Activity Trend</h2>
+              <p className="text-[11.5px] text-[#7C8088] mt-0.5">
+                Total detections vs high/critical indicators from database logs
+              </p>
+            </div>
+            <div className="inline-flex items-center bg-[#F4F4F0] p-0.5 rounded-md border border-[#E6E6DE]">
               <button
                 type="button"
                 onClick={() => setTrendMode("daily")}
-                className={`px-2 py-1 ${trendMode === "daily" ? "bg-obsidian text-white" : "bg-white text-ink-secondary"}`}
+                className={`px-2.5 py-1 text-[11.5px] font-medium rounded transition cursor-pointer ${
+                  trendMode === "daily" ? "bg-white text-[#141619] shadow-sm" : "text-[#575B62]"
+                }`}
               >
                 Daily
               </button>
               <button
                 type="button"
                 onClick={() => setTrendMode("weekly")}
-                className={`px-2 py-1 ${trendMode === "weekly" ? "bg-obsidian text-white" : "bg-white text-ink-secondary"}`}
+                className={`px-2.5 py-1 text-[11.5px] font-medium rounded transition cursor-pointer ${
+                  trendMode === "weekly" ? "bg-white text-[#141619] shadow-sm" : "text-[#575B62]"
+                }`}
               >
                 Weekly
               </button>
             </div>
           </div>
-          {(trendMode === "daily" ? dailyData : weeklyData).length === 0 ? (
-            <div className="h-56 flex items-center justify-center text-[12.5px] text-ink-tertiary">
-              No alert trend data for this range yet.
+
+          <div className="h-[220px] w-full flex-1">
+            {trendMode === "daily" ? (
+              dailyData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={dailyData} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="p360TotalFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#141619" stopOpacity={0.14} />
+                        <stop offset="95%" stopColor="#141619" stopOpacity={0.01} />
+                      </linearGradient>
+                      <linearGradient id="p360CritFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#B42318" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#B42318" stopOpacity={0.01} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ECECE7" vertical={false} />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 10.5, fill: "#7C8088" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 10.5, fill: "#7C8088" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#141619",
+                        border: "none",
+                        borderRadius: "8px",
+                        fontSize: "12px",
+                        color: "#FFFFFF",
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="total"
+                      name="Total Alerts"
+                      stroke="#141619"
+                      strokeWidth={2}
+                      fill="url(#p360TotalFill)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="high_critical"
+                      name="High / Critical"
+                      stroke="#B42318"
+                      strokeWidth={1.75}
+                      fill="url(#p360CritFill)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex items-center justify-center text-[12.5px] text-[#7C8088]">
+                  No daily trend points in this window.
+                </div>
+              )
+            ) : weeklyData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weeklyData} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ECECE7" vertical={false} />
+                  <XAxis
+                    dataKey="week"
+                    tick={{ fontSize: 10.5, fill: "#7C8088" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 10.5, fill: "#7C8088" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#141619",
+                      border: "none",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                      color: "#FFFFFF",
+                    }}
+                  />
+                  <Bar dataKey="count" name="Weekly Detections" fill="#141619" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-[12.5px] text-[#7C8088]">
+                No weekly trend points in this window.
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Category Breakdown */}
+        <section className="lg:col-span-4 p360-card p-5 flex flex-col">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-[14px] font-semibold text-[#141619]">By Category</h2>
+            <Link
+              href="/reports"
+              className="text-[11.5px] font-medium text-[#575B62] hover:text-[#141619] inline-flex items-center gap-1"
+            >
+              Reports <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          {categoryDist.length > 0 ? (
+            <div className="space-y-3.5 flex-1">
+              {categoryDist.slice(0, 6).map((cat) => {
+                const pct = Math.max(6, Math.round((cat.count / maxCatCount) * 100));
+                const isSevere = /threat|escape|violence|weapon/i.test(cat.category);
+                return (
+                  <div key={cat.category} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[12.5px] gap-2">
+                      <span className="font-medium text-[#2A2D32] truncate">{cat.category}</span>
+                      <span className="font-mono text-[11.5px] font-semibold text-[#141619] tabular-nums shrink-0">
+                        {cat.count}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full bg-[#F1F1EC] rounded-full overflow-hidden">
+                      <div
+                        style={{ width: `${pct}%` }}
+                        className={`h-full rounded-full ${isSevere ? "bg-[#B42318]" : "bg-[#3C4047]"}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                {trendMode === "daily" ? (
-                  <AreaChart data={dailyData} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ECE9DC" />
-                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#525E49" }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#525E49" }} />
-                    <Tooltip />
-                    <Area type="monotone" dataKey="total" stroke="#4A5D3F" fill="#EFF3EB" strokeWidth={2} />
-                    <Area type="monotone" dataKey="high_critical" stroke="#B33A3A" fill="#FCECEC" strokeWidth={1.5} />
-                  </AreaChart>
-                ) : (
-                  <BarChart data={weeklyData} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ECE9DC" />
-                    <XAxis dataKey="week" tick={{ fontSize: 10, fill: "#525E49" }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#525E49" }} />
-                    <Tooltip />
-                    <Bar dataKey="count" fill="#4A5D3F" radius={[2, 2, 0, 0]} />
-                  </BarChart>
-                )}
-              </ResponsiveContainer>
+            <div className="flex-1 flex items-center justify-center text-[12.5px] text-[#7C8088]">
+              No detections logged yet.
             </div>
           )}
         </section>
+      </div>
 
-        {/* 3. Alert Priority Distribution */}
-        <section className="lg:col-span-3 bg-white border border-canvas-border rounded-sm p-5">
-          <h2 className="text-[14px] font-semibold text-ink mb-3">Priority Distribution</h2>
-          {prioData.length === 0 ? (
-            <div className="h-56 flex items-center justify-center text-[12.5px] text-ink-tertiary">
-              No alerts recorded yet.
-            </div>
-          ) : (
-            <div className="h-56 flex flex-col">
-              <div className="flex-1 min-h-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={prioData}
-                      dataKey="count"
-                      nameKey="priority"
-                      innerRadius={42}
-                      outerRadius={68}
-                      paddingAngle={2}
-                    >
-                      {prioData.map((entry) => (
-                        <Cell key={entry.priority} fill={PRIORITY_COLORS[entry.priority] || "#737F69"} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary pt-1">
-                {prioData.map((p) => (
-                  <span key={p.priority} className="inline-flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: PRIORITY_COLORS[p.priority] || "#737F69" }}
-                    />
-                    {p.priority}: {p.count}
-                  </span>
+      {/* Main Operational Row (8 / 4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left: Priority Review Queue */}
+        <section className="lg:col-span-8 p360-card overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#ECECE7] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className="text-[14px] font-semibold text-[#141619]">Priority Review Queue</h2>
+              <div className="inline-flex items-center gap-1">
+                {(["ALL", "CRITICAL", "HIGH"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setAlertFilter(tab)}
+                    className={`px-2 py-0.5 text-[11px] font-medium rounded-full transition cursor-pointer ${
+                      alertFilter === tab
+                        ? "bg-[#141619] text-white"
+                        : "text-[#7C8088] hover:text-[#141619] hover:bg-[#F2F2ED]"
+                    }`}
+                  >
+                    {tab === "ALL" ? "All" : tab[0] + tab.slice(1).toLowerCase()}
+                  </button>
                 ))}
               </div>
             </div>
-          )}
-        </section>
-      </div>
-
-      {/* Middle Row: Pending Review Table + Active Live Calls */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Pending Review Table */}
-        <section className="lg:col-span-8 bg-white border border-canvas-border rounded-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-canvas-border flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold text-ink flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-critical" /> Pending Officer Reviews
-            </h2>
-            <Link href="/alerts" className="text-[12px] text-ink-secondary hover:text-ink inline-flex items-center gap-1">
-              Open Alerts <ArrowRight className="w-3.5 h-3.5" />
+            <Link
+              href="/alerts"
+              className="text-[12px] font-medium text-[#575B62] hover:text-[#141619] inline-flex items-center gap-1"
+            >
+              Open queue <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-[12.5px]">
-              <thead className="bg-[#FAF6E6] border-b border-canvas-border">
-                <tr>
-                  <th className="p-3">Alert</th>
-                  <th className="p-3">Category</th>
-                  <th className="p-3">Priority</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 text-right">Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-canvas-border">
-                {pendingItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="p-8 text-center text-ink-tertiary">
-                      No pending reviews in queue.
-                    </td>
-                  </tr>
-                ) : (
-                  pendingItems.slice(0, 6).map((a) => (
-                    <tr key={a.id} className="hover:bg-[#FAF6E6]/40">
-                      <td className="p-3">
-                        <Link href="/alerts" className="font-mono text-[11.5px] font-semibold text-obsidian hover:underline">
-                          {a.alert_code}
-                        </Link>
-                        <div className="text-[12px] text-ink-secondary line-clamp-1">“{a.excerpt}”</div>
-                      </td>
-                      <td className="p-3 text-ink">{a.category_name}</td>
-                      <td className="p-3"><PriorityBadge priority={a.priority} /></td>
-                      <td className="p-3"><StatusBadge status={a.status} /></td>
-                      <td className="p-3 text-right text-[11.5px] text-ink-tertiary tabular-nums">
-                        {formatDateTime(a.created_at)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
 
-        {/* Active Live Calls List */}
-        <section className="lg:col-span-4 bg-white border border-canvas-border rounded-sm overflow-hidden flex flex-col">
-          <div className="px-5 py-3.5 border-b border-canvas-border flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold text-ink flex items-center gap-2">
-              <Radio className="w-4 h-4 text-[#254C33]" /> Active Live Calls
-            </h2>
-            <Link href="/live" className="text-[12px] text-ink-secondary hover:text-ink inline-flex items-center gap-1">
-              Monitor <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-          <div className="divide-y divide-canvas-border flex-1">
-            {activeCalls.length === 0 ? (
-              <div className="p-8 text-center text-[12.5px] text-ink-tertiary">
-                No active live calls right now.
-              </div>
-            ) : (
-              activeCalls.map((s) => (
-                <div key={s.id} className="px-5 py-3 flex items-center justify-between gap-2 text-[12.5px]">
-                  <div className="min-w-0">
-                    <div className="font-mono font-semibold text-ink truncate">{s.session_code}</div>
-                    <div className="text-[11px] text-ink-tertiary">
-                      {s.chunks_received} chunks · {formatDuration(s.duration_seconds)}
+          {visibleAlerts.length > 0 ? (
+            <div className="divide-y divide-[#F1F1EC]">
+              {visibleAlerts.slice(0, 6).map((item) => (
+                <Link
+                  key={item.id}
+                  href="/alerts"
+                  className="group px-5 py-3.5 flex items-start justify-between gap-4 hover:bg-[#FAFAF8] transition-colors"
+                >
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <span
+                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${priorityDotColor(item.priority)}`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[13px] font-semibold text-[#141619] truncate">
+                          {cleanAlertSummary(item.summary)}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold uppercase tracking-wider ${priorityTextColor(
+                            item.priority
+                          )}`}
+                        >
+                          {item.priority}
+                        </span>
+                      </div>
+                      {item.excerpt && (
+                        <p className="text-[13px] text-[#3C4047] mt-1 line-clamp-1 leading-snug">
+                          “{item.excerpt}”
+                        </p>
+                      )}
+                      <div className="text-[11px] text-[#8A8F98] mt-1 flex items-center gap-2 font-mono tabular-nums">
+                        <span>{item.alert_code}</span>
+                        <span>·</span>
+                        <span>{formatDateTime(item.created_at)}</span>
+                      </div>
                     </div>
                   </div>
-                  <StatusBadge status={s.status} />
-                </div>
-              ))
-            )}
-          </div>
+                  <span className="text-[11.5px] font-medium text-[#8A8F98] group-hover:text-[#141619] inline-flex items-center gap-0.5 shrink-0 pt-1 transition-colors">
+                    Review <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="p-10 text-center">
+              <ShieldCheck className="w-6 h-6 text-[#067647] mx-auto mb-2" />
+              <div className="text-[13.5px] font-semibold text-[#141619]">Queue is clear</div>
+              <p className="text-[12px] text-[#7C8088] mt-1">
+                No {alertFilter === "ALL" ? "" : alertFilter.toLowerCase() + " "}alerts awaiting officer review.
+              </p>
+            </div>
+          )}
         </section>
-      </div>
 
-      {/* Bottom Row: Recent Flagged Conversations + Recent Officer Activity + Historical Reports */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Recent Flagged Conversations */}
-        <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-canvas-border flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold text-ink">Recent Flagged Conversations</h2>
-            <Link href="/recordings" className="text-[12px] text-ink-secondary hover:text-ink">View all</Link>
-          </div>
-          <div className="divide-y divide-canvas-border">
-            {flaggedConvs.length === 0 ? (
-              <div className="p-6 text-center text-[12.5px] text-ink-tertiary">
-                No flagged conversations yet.
+        {/* Right Column: Clean Dispatch + Recent Audio + Patterns + Activity */}
+        <div className="lg:col-span-4 space-y-5">
+          {/* Tactile Dispatch List (replaces clunky wireframe buttons) */}
+          <section className="p360-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#ECECE7]">
+              <h2 className="text-[12.5px] font-semibold text-[#141619]">Quick Dispatch</h2>
+            </div>
+            <div className="divide-y divide-[#F1F1EC]">
+              <Link
+                href="/live"
+                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-[#141619] text-white flex items-center justify-center shrink-0">
+                    <Radio className="w-4 h-4 text-[#D4A843]" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[#141619]">Live Monitoring</div>
+                    <div className="text-[11px] text-[#7C8088]">Real-time Sarvam transcription</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#B0B3B8] group-hover:text-[#141619] transition" />
+              </Link>
+              <Link
+                href="/visits"
+                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-[#F4F4F0] border border-[#E2E2DB] text-[#141619] flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[#141619]">Visits &amp; Booth Calls</div>
+                    <div className="text-[11px] text-[#7C8088]">Manage allotments &amp; duty</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#B0B3B8] group-hover:text-[#141619] transition" />
+              </Link>
+              <Link
+                href="/recordings"
+                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-[#F4F4F0] border border-[#E2E2DB] text-[#141619] flex items-center justify-center shrink-0">
+                    <Upload className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[#141619]">Upload Audio Evidence</div>
+                    <div className="text-[11px] text-[#7C8088]">AES-256-GCM vault ingestion</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#B0B3B8] group-hover:text-[#141619] transition" />
+              </Link>
+            </div>
+          </section>
+
+          {/* Recent Audio Vault */}
+          <section className="p360-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#ECECE7] flex items-center justify-between">
+              <h2 className="text-[12.5px] font-semibold text-[#141619]">Recent Audio</h2>
+              <Link
+                href="/recordings"
+                className="text-[11.5px] font-medium text-[#575B62] hover:text-[#141619] inline-flex items-center gap-0.5"
+              >
+                All <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            {recentRecordings.length > 0 ? (
+              <div className="divide-y divide-[#F1F1EC]">
+                {recentRecordings.slice(0, 4).map((rec) => (
+                  <Link
+                    key={rec.id}
+                    href={`/recordings?id=${rec.id}`}
+                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileAudio className="w-3.5 h-3.5 text-[#7C8088] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-medium text-[#141619] truncate">
+                          {rec.original_filename}
+                        </div>
+                        <div className="text-[11px] text-[#8A8F98] font-mono tabular-nums">
+                          {formatDuration(rec.duration_seconds)} ·{" "}
+                          {rec.detected_languages.length > 0 ? rec.detected_languages.join(", ") : "Pending"}
+                        </div>
+                      </div>
+                    </div>
+                    <StatusBadge status={rec.processing_status} />
+                  </Link>
+                ))}
               </div>
             ) : (
-              flaggedConvs.slice(0, 5).map((r) => (
+              <div className="p-6 text-center text-[12px] text-[#7C8088]">No recordings uploaded yet.</div>
+            )}
+          </section>
+
+          {/* Cross-Visit Patterns (only when present) */}
+          {hasPatterns && (
+            <section className="p360-card overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#ECECE7] flex items-center justify-between">
+                <h2 className="text-[12.5px] font-semibold text-[#141619]">Cross-Visit Patterns</h2>
                 <Link
-                  key={r.id}
-                  href={`/recordings?id=${r.id}`}
-                  className="block px-5 py-3 hover:bg-[#FAF6E6]/40 transition-colors"
+                  href="/reports/handover"
+                  className="text-[11.5px] font-medium text-[#575B62] hover:text-[#141619]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[13px] text-ink truncate">{r.title}</span>
-                    <span className="text-[11px] font-mono font-bold text-critical-dark shrink-0">
-                      {r.detection_count} flag{r.detection_count !== 1 ? "s" : ""}
+                  Handover
+                </Link>
+              </div>
+              <div className="divide-y divide-[#F1F1EC] text-[12px]">
+                {patterns?.shared_visitors.slice(0, 2).map((sv) => (
+                  <div key={sv.visitor_code} className="px-4 py-2.5 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium text-[#141619] truncate">
+                        {sv.visitor_name} · {sv.distinct_prisoners} prisoners
+                      </div>
+                      <div className="text-[11px] text-[#7C8088] truncate">{sv.prisoners.join(", ")}</div>
+                    </div>
+                    <span className="text-[10.5px] font-semibold text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] px-1.5 py-0.5 rounded-full shrink-0">
+                      {sv.visit_count} visits
                     </span>
                   </div>
-                  <div className="text-[11px] text-ink-tertiary font-mono mt-0.5">
-                    {r.reference_code} · {formatDuration(r.duration_seconds)}
+                ))}
+                {patterns?.repeat_prisoner_patterns.slice(0, 2).map((rp) => (
+                  <div
+                    key={`${rp.prisoner_code}-${rp.category_name}`}
+                    className="px-4 py-2.5 flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium text-[#141619] truncate">
+                        {rp.prisoner_code} · {rp.category_name}
+                      </div>
+                      <div className="text-[11px] text-[#7C8088]">{rp.prisoner_name}</div>
+                    </div>
+                    <span className="text-[10.5px] font-semibold text-[#B42318] bg-[#FEF3F2] border border-[#FECDCA] px-1.5 py-0.5 rounded-full shrink-0">
+                      {rp.count}×
+                    </span>
                   </div>
-                </Link>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* Recent Officer Activity */}
-        <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-canvas-border flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold text-ink flex items-center gap-2">
-              <ScrollText className="w-4 h-4 text-ink-secondary" /> Recent Officer Activity
-            </h2>
-            <Link href="/audit-logs" className="text-[12px] text-ink-secondary hover:text-ink">Audit logs</Link>
-          </div>
-          <div className="divide-y divide-canvas-border">
-            {auditLogs.length === 0 ? (
-              <div className="p-6 text-center text-[12.5px] text-ink-tertiary">
-                No officer activity logged yet.
+                ))}
               </div>
-            ) : (
-              auditLogs.slice(0, 5).map((log) => (
-                <div key={log.id} className="px-5 py-2.5 text-[12px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-ink truncate">{log.action.replace(/_/g, " ")}</span>
-                    <span className="text-[10.5px] text-ink-tertiary tabular-nums shrink-0">
+            </section>
+          )}
+
+          {/* Compact Audit Activity */}
+          <section className="p360-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#ECECE7] flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#7C8088]" />
+                <h2 className="text-[12.5px] font-semibold text-[#141619]">Recent Activity</h2>
+              </div>
+              <Link href="/admin?tab=audit" className="text-[11.5px] font-medium text-[#575B62] hover:text-[#141619]">
+                Audit log
+              </Link>
+            </div>
+            {recentAuditLogs.length > 0 ? (
+              <div className="divide-y divide-[#F1F1EC]">
+                {recentAuditLogs.slice(0, 4).map((log) => (
+                  <div key={log.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-[11.5px]">
+                    <span className="font-medium text-[#2A2D32] truncate">
+                      {log.action.replace(/_/g, " ")}
+                    </span>
+                    <span className="text-[#8A8F98] tabular-nums shrink-0">
                       {formatDateTime(log.created_at)}
                     </span>
                   </div>
-                  <div className="text-[11px] text-ink-tertiary truncate">
-                    {log.actor_email} · {log.resource_type}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* Historical Analysis Reports */}
-        <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-canvas-border flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold text-ink">Historical Analysis Reports</h2>
-            <Link href="/reports" className="text-[12px] text-ink-secondary hover:text-ink">Full reports</Link>
-          </div>
-          <div className="divide-y divide-canvas-border">
-            {reports.length === 0 ? (
-              <div className="p-6 text-center text-[12.5px] text-ink-tertiary">
-                No recordings analysed yet.
+                ))}
               </div>
             ) : (
-              reports.slice(0, 5).map((r) => (
-                <Link
-                  key={r.id}
-                  href={`/recordings?id=${r.id}`}
-                  className="px-5 py-2.5 flex items-center justify-between gap-2 hover:bg-[#FAF6E6]/40 text-[12px]"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-ink truncate">{r.title}</div>
-                    <div className="text-[11px] font-mono text-ink-tertiary">
-                      {r.reference_code} · {r.segment_count} segments
-                    </div>
-                  </div>
-                  <StatusBadge status={r.processing_status} />
-                </Link>
-              ))
+              <div className="p-5 text-center text-[12px] text-[#7C8088]">No recent activity.</div>
             )}
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );

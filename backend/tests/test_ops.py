@@ -112,18 +112,17 @@ def test_smart_suggest_gate_pass_and_sla(client: TestClient):
     assert b1.status_code == 201, b1.text
     asn = b1.json()
 
-    # Smart auto-allotment should rank c2 ahead of c1 (0 escorts today vs 1)
+    # Smart auto-allotment (visits_router.py) should rank c2 ahead of c1 (0 escorts today vs 1)
     sug = client.get(
-        "/api/v1/assignments/suggest-constable",
+        "/api/v1/assignments/auto-recommend",
         headers=hdr,
         params={
             "start_time": (d["t0"] + timedelta(hours=2)).isoformat(),
             "duration_minutes": 30,
-            "prisoner_id": d["p2"]["id"],
         },
     )
     assert sug.status_code == 200
-    assert sug.json()["recommended"]["constable_id"] == d["c2"]["id"]
+    assert sug.json()["recommended_constable"]["id"] == d["c2"]["id"]
 
     # Gate pass issuance + check-in notifies assigned constable c1
     gp = client.post(f"/api/v1/assignments/{asn['id']}/gate-pass", headers=hdr)

@@ -84,6 +84,8 @@ def init_postgres_db() -> int:
 
 def seed_visit_demo() -> int:
     """Idempotently seed SUPER_ADMIN, 10 constables, rooms, prisoners, visitors, and shifts."""
+    import os
+    import secrets
     from datetime import datetime, timedelta, timezone
     from app.models.entities import Constable, DutyShift, Prisoner, Room, Visitor
     from app.schemas.visits import ConstableCreate, DutyShiftCreate, RoomCreate, VisitPrisonerCreate, VisitorCreate
@@ -95,6 +97,9 @@ def seed_visit_demo() -> int:
         seed_database(db)
         svc = VisitService(db)
 
+        admin_pwd = (os.getenv("SEED_SUPER_ADMIN_PASSWORD") or "").strip() or secrets.token_urlsafe(18)
+        const_pwd_default = (os.getenv("SEED_CONSTABLE_PASSWORD") or "").strip()
+
         sa_role = db.query(Role).filter(Role.code == "SUPER_ADMIN").first()
         admin = db.query(User).filter(User.email == "admin@karnataka.gov.in").first()
         if not admin and sa_role:
@@ -103,37 +108,38 @@ def seed_visit_demo() -> int:
                 full_name="Super Admin",
                 badge_number="SUPER-ADMIN-01",
                 facility="Karnataka Prisons HQ",
-                password_hash=hash_password("Admin@2026"),
+                password_hash=hash_password(admin_pwd),
                 role_id=sa_role.id,
                 is_active=True,
             )
             db.add(admin)
             db.commit()
             db.refresh(admin)
-            print("Created SUPER_ADMIN: admin@karnataka.gov.in / Admin@2026")
+            src = "SEED_SUPER_ADMIN_PASSWORD" if os.getenv("SEED_SUPER_ADMIN_PASSWORD") else "generated random"
+            print(f"Created SUPER_ADMIN: admin@karnataka.gov.in (password source: {src})")
         else:
             print("SUPER_ADMIN already exists: admin@karnataka.gov.in")
 
         constables_data = [
-            ("CON-001", "Ramesh Naik", "KPR-BG-101", "9845011001", "ramesh.naik@karnataka.gov.in", "Constable@101"),
-            ("CON-002", "Suresh Gowda", "KPR-BG-102", "9845011002", "suresh.gowda@karnataka.gov.in", "Constable@102"),
-            ("CON-003", "Mahesh Kulkarni", "KPR-BG-103", "9845011003", "mahesh.kulkarni@karnataka.gov.in", "Constable@103"),
-            ("CON-004", "Prakash Shetty", "KPR-BG-104", "9845011004", "prakash.shetty@karnataka.gov.in", "Constable@104"),
-            ("CON-005", "Vinay Hegde", "KPR-BG-105", "9845011005", "vinay.hegde@karnataka.gov.in", "Constable@105"),
-            ("CON-006", "Kiran Patil", "KPR-BG-106", "9845011006", "kiran.patil@karnataka.gov.in", "Constable@106"),
-            ("CON-007", "Santosh Rao", "KPR-BG-107", "9845011007", "santosh.rao@karnataka.gov.in", "Constable@107"),
-            ("CON-008", "Deepak Joshi", "KPR-BG-108", "9845011008", "deepak.joshi@karnataka.gov.in", "Constable@108"),
-            ("CON-009", "Manjunath Bhat", "KPR-BG-109", "9845011009", "manjunath.bhat@karnataka.gov.in", "Constable@109"),
-            ("CON-010", "Anil Deshmukh", "KPR-BG-110", "9845011010", "anil.deshmukh@karnataka.gov.in", "Constable@110"),
+            ("CON-001", "Ramesh Naik", "KPR-BG-101", "9845011001", "ramesh.naik@karnataka.gov.in"),
+            ("CON-002", "Suresh Gowda", "KPR-BG-102", "9845011002", "suresh.gowda@karnataka.gov.in"),
+            ("CON-003", "Mahesh Kulkarni", "KPR-BG-103", "9845011003", "mahesh.kulkarni@karnataka.gov.in"),
+            ("CON-004", "Prakash Shetty", "KPR-BG-104", "9845011004", "prakash.shetty@karnataka.gov.in"),
+            ("CON-005", "Vinay Hegde", "KPR-BG-105", "9845011005", "vinay.hegde@karnataka.gov.in"),
+            ("CON-006", "Kiran Patil", "KPR-BG-106", "9845011006", "kiran.patil@karnataka.gov.in"),
+            ("CON-007", "Santosh Rao", "KPR-BG-107", "9845011007", "santosh.rao@karnataka.gov.in"),
+            ("CON-008", "Deepak Joshi", "KPR-BG-108", "9845011008", "deepak.joshi@karnataka.gov.in"),
+            ("CON-009", "Manjunath Bhat", "KPR-BG-109", "9845011009", "manjunath.bhat@karnataka.gov.in"),
+            ("CON-010", "Anil Deshmukh", "KPR-BG-110", "9845011010", "anil.deshmukh@karnataka.gov.in"),
         ]
         now_utc = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-        for code, name, badge, phone, email, pwd in constables_data:
+        for code, name, badge, phone, email in constables_data:
             c = db.query(Constable).filter(Constable.constable_code == code).first()
             if not c:
                 out = svc.create_constable(
                     ConstableCreate(
                         constable_code=code, full_name=name, badge_number=badge,
-                        phone=phone, email=email, password=pwd,
+                        phone=phone, email=email, password=const_pwd_default or secrets.token_urlsafe(18),
                     )
                 )
                 c = db.query(Constable).filter(Constable.id == out.id).first()

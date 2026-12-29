@@ -4,6 +4,7 @@ Supports PostgreSQL in production via DATABASE_URL and gracefully falls back
 to SQLite for zero-config local hackathon development.
 """
 
+import importlib.util
 from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
@@ -18,9 +19,18 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
+# Normalize Render / Railway / Heroku style postgres:// or postgresql:// URLs for SQLAlchemy
+# Prefer psycopg v3 if installed locally, otherwise fall back to psycopg2 (cloud/Render).
+_db_url = settings.database_url
+_pg_driver = "psycopg" if importlib.util.find_spec("psycopg") else "psycopg2"
+if _db_url.startswith("postgres://"):
+    _db_url = f"postgresql+{_pg_driver}://" + _db_url[len("postgres://") :]
+elif _db_url.startswith("postgresql://"):
+    _db_url = f"postgresql+{_pg_driver}://" + _db_url[len("postgresql://") :]
+
 connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
 engine = create_engine(
-    settings.database_url,
+    _db_url,
     connect_args=connect_args,
     pool_pre_ping=True,
     future=True,

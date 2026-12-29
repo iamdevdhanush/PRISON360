@@ -410,9 +410,9 @@ export default function AlertsPage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button disabled={saving} onClick={() => applyAction("CONFIRMED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-success text-white rounded-sm hover:opacity-95 disabled:opacity-50">Confirm Flag</button>
-                <button disabled={saving} onClick={() => applyAction("DISMISSED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-critical-soft border border-critical/30 text-critical-dark rounded-sm hover:bg-critical/15 disabled:opacity-50">Dismiss</button>
-                <button disabled={saving} onClick={() => applyAction("ESCALATED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-amberx text-white rounded-sm hover:opacity-95 disabled:opacity-50">Escalate for Further Review</button>
+                <button disabled={saving} onClick={() => applyAction("CONFIRMED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-success text-white rounded-md hover:opacity-95 disabled:opacity-50">Confirm Flag</button>
+                <button disabled={saving} onClick={() => applyAction("DISMISSED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-critical-soft border border-critical/30 text-critical-dark rounded-md hover:bg-critical/15 disabled:opacity-50">Dismiss</button>
+                <button disabled={saving} onClick={() => applyAction("ESCALATED")} className="px-3.5 py-1.5 text-[12.5px] font-semibold bg-[#B54708] text-white rounded-md hover:bg-[#93370D] transition disabled:opacity-50">Escalate for Further Review</button>
               </div>
               <p className="text-[11px] text-ink-tertiary">
                 Review decisions record your officer ID, reason, and timestamp and update the alert queue only — never dispatch staff or recommend punishment automatically.

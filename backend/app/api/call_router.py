@@ -223,6 +223,44 @@ def _recent_session_context(db: Session, session_id: str, limit: int = 2) -> str
     return " | ".join(texts)
 
 
+def _asr_engine_label(asr_info: Optional[Dict[str, Any]] = None, fallback: str = "asr") -> str:
+    if asr_info is not None:
+        info = asr_info
+    else:
+        adapter = get_asr_adapter()
+        status_fn = getattr(adapter, "status_info", None)
+        if not callable(status_fn):
+            return fallback
+        info = status_fn()
+    provider = info.get("provider") or fallback
+    model = info.get("model_size")
+    mode = info.get("mode")
+    if model and mode:
+        return f"{provider} ({model} · {mode})"
+    if model:
+        return f"{provider} ({model})"
+    return str(provider)
+
+
+def _merge_short_chunk_segments(segments: List[Any], max_span_sec: float = 12.0) -> List[Any]:
+    """Merge fragmented word-pause splits inside a single short live call chunk when language matches."""
+    if len(segments) <= 1:
+        return segments
+    merged: List[Any] = [segments[0]]
+    for seg in segments[1:]:
+        prev = merged[-1]
+        same_lang = (prev.detected_language or "und") == (seg.detected_language or "und")
+        span = float(seg.end_time_sec) - float(prev.start_time_sec)
+        if same_lang and span <= max_span_sec and (len(prev.text) + len(seg.text)) <= 280:
+            prev.text = f"{prev.text.strip()} {seg.text.strip()}".strip()
+            prev.end_time_sec = max(float(prev.end_time_sec), float(seg.end_time_sec))
+            if prev.confidence is not None and seg.confidence is not None:
+                prev.confidence = round((float(prev.confidence) + float(seg.confidence)) / 2.0, 2)
+        else:
+            merged.append(seg)
+    return merged
+
+
 # ==============================================================================
 # ADMIN: GENERATE SECURE JOIN LINKS FOR PRISONER & VISITOR PHONES
 # ==============================================================================
@@ -266,6 +304,9 @@ def get_call_state(
     session_code = f"CALL-{a.assignment_code}"
     session = db.query(LiveSession).filter(LiveSession.session_code == session_code).first()
 
+    asr_info = get_asr_adapter().status_info()
+    engine_label = _asr_engine_label(asr_info)
+
     items: List[Dict[str, Any]] = []
     if session:
         segs = (
@@ -286,7 +327,16 @@ def get_call_state(
         for seg in segs:
             det = dets_by_seg.get(seg.id)
             al = alerts_by_det.get(det.id) if det else None
-            items.append(_serialize_item(seg, det, al, det.model_name if det else "live", session_code=session.session_code))
+            is_manual = "[Manual]" in (seg.speaker_label or "")
+            items.append(
+                _serialize_item(
+                    seg,
+                    det,
+                    al,
+                    "manual-text-entry" if is_manual else engine_label,
+                    session_code=session.session_code,
+                )
+            )
 
     is_admin = auth["kind"] == "admin"
     assignment_info: Dict[str, Any] = {
@@ -397,14 +447,20 @@ async def process_call_audio_chunk(
     items: List[Dict[str, Any]] = []
     alerts_to_broadcast: List[Dict[str, Any]] = []
 
-    n_segs = len(asr_res.segments)
+    engine_label = (
+        _asr_engine_label(fallback=asr_res.engine or "asr")
+        if "fallback" not in (asr_res.engine or "")
+        else asr_res.engine
+    )
+    grouped_segs = _merge_short_chunk_segments(list(asr_res.segments))
+    n_segs = len(grouped_segs)
     try:
-        for local_i, seg_data in enumerate(asr_res.segments):
+        for local_i, seg_data in enumerate(grouped_segs):
             txt = (seg_data.text or "").strip()
             if not txt:
                 continue
-            prev_ctx = asr_res.segments[local_i - 1].text if local_i > 0 else prior_session_ctx
-            next_ctx = asr_res.segments[local_i + 1].text if local_i + 1 < n_segs else ""
+            prev_ctx = grouped_segs[local_i - 1].text if local_i > 0 else prior_session_ctx
+            next_ctx = grouped_segs[local_i + 1].text if local_i + 1 < n_segs else ""
             neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
             seg, det, alert, _inc = analyze_and_persist_segment(
                 db=db,
@@ -423,7 +479,7 @@ async def process_call_audio_chunk(
                 is_demo_data=False,
             )
             idx += 1
-            item = _serialize_item(seg, det, alert, asr_res.engine, session_code=session.session_code)
+            item = _serialize_item(seg, det, alert, engine_label, session_code=session.session_code)
             items.append(item)
             if alert:
                 alerts_to_broadcast.append(item["alert"])
@@ -445,7 +501,7 @@ async def process_call_audio_chunk(
         if al_dict:
             await alert_hub.broadcast("alert.created", al_dict)
 
-    return {"status": "COMPLETED", "engine": asr_res.engine, "items": items}
+    return {"status": "COMPLETED", "engine": engine_label, "items": items}
 
 
 # ==============================================================================

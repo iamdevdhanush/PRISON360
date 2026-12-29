@@ -321,7 +321,9 @@ export default function AdminVisitsDashboard() {
 
   useEffect(() => {
     loadAssignments();
-    const t = setInterval(loadAssignments, 15000);
+    const t = setInterval(() => {
+      if (!document.hidden) loadAssignments();
+    }, 30000);
     return () => clearInterval(t);
   }, [loadAssignments]);
 

@@ -444,49 +444,53 @@ export default function MobileVisitCallPage() {
   const isPrisoner = roleParam === "prisoner";
 
   return (
-    <div className="min-h-screen bg-[#0F2619] text-white flex flex-col justify-between p-5">
+    <div className="min-h-screen bg-gradient-to-br from-[#05070B] via-[#0B1222] to-[#0F172A] text-white flex flex-col justify-between p-5">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
-      {/* Top Karnataka Prisons Header */}
-      <div className="flex items-center justify-between border-b border-[#244A34] pb-3.5">
+      {/* Top Header */}
+      <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
-          <img src="/images/karnataka-emblem.png" alt="Karnataka" className="w-10 h-8 object-contain" />
+          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1E293B] to-[#0B1120] border border-[#D4A843]/45 flex items-center justify-center shrink-0">
+            <Shield className="w-[18px] h-[18px] text-[#E5B84B]" />
+          </div>
           <div>
             <div className="font-display text-[17px] font-extrabold leading-none">
-              PRISON<span className="text-[#E5B84B]">360</span>
+              PRISON<span className="bg-gradient-to-r from-[#F1D58B] to-[#D4A843] bg-clip-text text-transparent">360</span>
             </div>
-            <div className="text-[10.5px] text-[#B7C9BD]">Monitored Visit Booth Call</div>
+            <div className="text-[10.5px] text-slate-400">Monitored Visit Booth</div>
           </div>
         </div>
         <span
           className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide ${
-            isPrisoner ? "bg-[#E5B84B] text-[#0F2619]" : "bg-[#2C6B9E] text-white"
+            isPrisoner
+              ? "bg-gradient-to-r from-[#E5B84B] to-[#C9962B] text-[#05070B]"
+              : "bg-gradient-to-r from-blue-500 to-indigo-600 text-white"
           }`}
         >
-          {isPrisoner ? "Mobile 1 · Prisoner" : "Mobile 2 · Visitor"}
+          {isPrisoner ? "Prisoner Booth" : "Visitor Booth"}
         </span>
       </div>
 
       {/* Main Call Panel */}
       <div className="max-w-sm w-full mx-auto my-6 space-y-5 text-center">
         {insecureHttp && (
-          <div className="p-3 rounded-lg bg-[#5A2D0C] border border-[#E5B84B]/50 text-[12px] text-[#FDE68A] text-left flex gap-2">
+          <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-400/40 text-[12px] text-amber-200 text-left flex gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              Opened over plain HTTP. Mobile browsers require <strong>HTTPS</strong> for microphone access. Open the HTTPS tunnel link instead.
+              Opened over plain HTTP. Open the <strong>HTTPS</strong> link so your browser allows microphone access.
             </span>
           </div>
         )}
 
         {error && (
-          <div className="p-3 rounded-lg bg-[#5A1818] border border-[#EF4444]/60 text-[12.5px] text-[#FEE2E2]">
+          <div className="p-3 rounded-xl bg-red-950/70 border border-red-400/50 text-[12.5px] text-red-100">
             {error}
           </div>
         )}
 
-        <div className="w-24 h-24 mx-auto rounded-full bg-[#193E29] border-2 border-[#E5B84B] flex items-center justify-center relative">
+        <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-[#1E293B] to-[#0B1120] border-2 border-[#D4A843]/80 shadow-[0_0_40px_-8px_rgba(212,168,67,0.45)] flex items-center justify-center relative">
           {callState === "connected" && (
-            <span className="absolute inset-0 rounded-full border-2 border-[#4ADE80] animate-ping opacity-40" />
+            <span className="absolute inset-0 rounded-full border-2 border-emerald-400 animate-ping opacity-35" />
           )}
           <Phone className="w-10 h-10 text-[#E5B84B]" />
         </div>
@@ -498,18 +502,18 @@ export default function MobileVisitCallPage() {
         )}
 
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold">
+          <h1 className="font-display text-2xl font-bold text-white">
             {isPrisoner
               ? assignment?.prisoner_name || "Prisoner Booth"
               : assignment?.visitor_name || "Visitor Booth"}
           </h1>
           {assignment && (
-            <div className="text-[12.5px] text-[#B7C9BD] font-mono">
+            <div className="text-[12.5px] text-slate-400 font-mono">
               {assignment.assignment_code} · Room {assignment.room_number}
             </div>
           )}
-          <div className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[#193E29] text-[12px] font-semibold">
-            <Radio className={`w-3.5 h-3.5 ${callState === "connected" ? "text-[#4ADE80]" : "text-[#E5B84B]"}`} />
+          <div className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[12px] font-semibold">
+            <Radio className={`w-3.5 h-3.5 ${callState === "connected" ? "text-emerald-400" : "text-[#E5B84B]"}`} />
             {callState === "idle" && "Ready to join call"}
             {callState === "connecting" && "Requesting microphone…"}
             {callState === "waiting" && (peerConnected ? "Connecting voice…" : "Waiting for other phone…")}
@@ -519,12 +523,12 @@ export default function MobileVisitCallPage() {
         </div>
 
         {/* Language selector */}
-        <div className="bg-[#163624] border border-[#28533B] rounded-lg p-3 text-left text-[12.5px] space-y-1.5">
-          <label className="block text-[#B7C9BD] font-semibold">Spoken Language (for AI analysis)</label>
+        <div className="bg-white/[0.05] border border-white/10 rounded-xl p-3.5 text-left text-[12.5px] space-y-2">
+          <label className="block text-slate-300 font-semibold">Spoken Language</label>
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="w-full px-3 py-2 rounded bg-[#0F2619] border border-[#2C553D] text-white text-[13px]"
+            className="w-full px-3 py-2 rounded-lg bg-[#0B1220] border border-white/15 text-white text-[13px]"
           >
             <option value="auto">Auto Detect (KN / HI / EN)</option>
             <option value="kn">Kannada (ಕನ್ನಡ)</option>
@@ -533,21 +537,21 @@ export default function MobileVisitCallPage() {
           </select>
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <label className="block text-[10.5px] text-[#9BB2A2] mb-0.5">Clip Interval</label>
+              <label className="block text-[10.5px] text-slate-400 mb-0.5">Clip Interval</label>
               <select
                 value={chunkSeconds}
                 onChange={(e) => setChunkSeconds(Number(e.target.value))}
-                className="w-full px-2 py-1 rounded bg-[#0F2619] border border-[#2C553D] text-white text-[12px]"
+                className="w-full px-2 py-1 rounded bg-[#0B1220] border border-white/15 text-white text-[12px]"
               >
                 <option value={4}>4s (faster near-real-time)</option>
                 <option value={6}>6s (balanced)</option>
                 <option value={8}>8s (stable on slow net)</option>
               </select>
             </div>
-            <div className="flex flex-col justify-end text-right text-[11px] text-[#9BB2A2]">
+            <div className="flex flex-col justify-end text-right text-[11px] text-slate-400">
               <span>Clips sent: {chunksSent}</span>
-              <span className={`truncate ${asrFailed ? "text-[#FCA5A5] font-semibold" : ""}`}>
-                {asrNote || "Near-real-time"}
+              <span className={`truncate ${asrFailed ? "text-rose-400 font-semibold" : ""}`}>
+                {asrNote || "Consented live demo"}
               </span>
             </div>
           </div>
@@ -557,7 +561,7 @@ export default function MobileVisitCallPage() {
           <button
             type="button"
             onClick={unlockAudio}
-            className="w-full py-2.5 rounded-lg bg-[#2C6B9E] text-white font-semibold text-[13px] inline-flex items-center justify-center gap-2"
+            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold text-[13px] inline-flex items-center justify-center gap-2"
           >
             <Volume2 className="w-4 h-4" /> Tap to Enable Speaker Audio
           </button>
@@ -570,7 +574,7 @@ export default function MobileVisitCallPage() {
               type="button"
               onClick={joinCall}
               disabled={!token}
-              className="w-full py-3.5 px-6 rounded-xl bg-[#246A3D] hover:bg-[#1B522F] disabled:opacity-50 text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-lg"
+              className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 disabled:opacity-50 text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-lg transition"
             >
               <Phone className="w-5 h-5" />
               {callState === "ended" ? "Rejoin Call" : "Join Live Call"}
@@ -580,8 +584,8 @@ export default function MobileVisitCallPage() {
               <button
                 type="button"
                 onClick={toggleMute}
-                className={`py-3 px-5 rounded-full font-semibold text-[13px] inline-flex items-center gap-1.5 ${
-                  muted ? "bg-[#E5B84B] text-[#0F2619]" : "bg-[#1E442E] text-white border border-[#3B6B4F]"
+                className={`py-3 px-5 rounded-full font-semibold text-[13px] inline-flex items-center gap-1.5 transition ${
+                  muted ? "bg-amber-400 text-slate-950" : "bg-white/10 text-white border border-white/20"
                 }`}
                 aria-label={muted ? "Unmute" : "Mute"}
               >
@@ -591,7 +595,7 @@ export default function MobileVisitCallPage() {
               <button
                 type="button"
                 onClick={endCall}
-                className="py-3.5 px-7 rounded-full bg-[#B32626] hover:bg-[#931E1E] text-white font-bold text-[14px] inline-flex items-center gap-2 shadow-lg"
+                className="py-3.5 px-7 rounded-full bg-gradient-to-r from-rose-600 to-red-700 hover:brightness-110 text-white font-bold text-[14px] inline-flex items-center gap-2 shadow-lg transition"
               >
                 <PhoneOff className="w-5 h-5" /> End Call
               </button>
@@ -600,10 +604,10 @@ export default function MobileVisitCallPage() {
         </div>
       </div>
 
-      {/* Responsible AI Disclosure Footer */}
-      <div className="border-t border-[#244A34] pt-3 text-center text-[11px] text-[#9BB2A2] flex items-center justify-center gap-1.5">
+      {/* Footer */}
+      <div className="border-t border-white/10 pt-3 text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
         <Shield className="w-3.5 h-3.5 text-[#E5B84B] shrink-0" />
-        <span>Consented hackathon demo. Keep one phone on earpiece to avoid echo.</span>
+        <span>Use earpiece on one phone to avoid echo.</span>
       </div>
     </div>
   );

@@ -93,13 +93,36 @@ export default function AllotVisitPage() {
   const [constableId, setConstableId] = useState("");
 
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [autoAllotting, setAutoAllotting] = useState(false);
+  const [autoReason, setAutoReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [success, setSuccess] = useState("");
 
   const [quota, setQuota] = useState<QuotaCheckRes | null>(null);
-  const [suggesting, setSuggesting] = useState(false);
-  const [suggestNote, setSuggestNote] = useState("");
+
+  async function handleAutoAllot() {
+    if (!visitDate || !startTimeStr || !duration) return;
+    const parsed = new Date(`${visitDate}T${startTimeStr}:00+05:30`);
+    if (Number.isNaN(parsed.getTime())) return;
+    setAutoAllotting(true);
+    setAutoReason("");
+    setAvailabilityError("");
+    try {
+      const res = await apiFetch<{
+        recommended_room: RoomOpt | null;
+        recommended_constable: ConstableOpt | null;
+        reason: string;
+      }>(`/assignments/auto-recommend?start_time=${encodeURIComponent(parsed.toISOString())}&duration_minutes=${duration}`);
+      if (res.recommended_room) setRoomId(res.recommended_room.id);
+      if (res.recommended_constable) setConstableId(res.recommended_constable.id);
+      setAutoReason(res.reason || "");
+    } catch (err) {
+      setAvailabilityError(err instanceof Error ? err.message : "Auto-allot failed.");
+    } finally {
+      setAutoAllotting(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -181,32 +204,6 @@ export default function AllotVisitPage() {
       cancelled = true;
     };
   }, [prisonerId, visitorId, visitDate, startTimeStr]);
-
-  async function handleSuggestConstable() {
-    if (!visitDate || !startTimeStr) return;
-    const parsed = new Date(`${visitDate}T${startTimeStr}:00+05:30`);
-    if (Number.isNaN(parsed.getTime())) return;
-    setSuggesting(true);
-    setSuggestNote("");
-    try {
-      const params = new URLSearchParams({
-        start_time: parsed.toISOString(),
-        duration_minutes: String(duration),
-      });
-      if (prisonerId) params.set("prisoner_id", prisonerId);
-      const res = await apiFetch<SuggestRes>(`/assignments/suggest-constable?${params.toString()}`);
-      if (res.recommended) {
-        setConstableId(res.recommended.constable_id);
-        setSuggestNote(res.message);
-      } else {
-        setSuggestNote(res.message || "No free on-shift constable found.");
-      }
-    } catch (err) {
-      setSuggestNote(err instanceof Error ? err.message : "Could not compute suggestion.");
-    } finally {
-      setSuggesting(false);
-    }
-  }
 
   const selectedPrisoner = prisoners.find((p) => p.id === prisonerId);
   const selectedVisitor = visitors.find((v) => v.id === visitorId);
@@ -402,7 +399,27 @@ export default function AllotVisitPage() {
         </div>
 
         {/* 4 & 5. Free Rooms & Free Constables */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E5E5E0]">
+        <div className="space-y-3 pt-2 border-t border-[#E5E5E0]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold text-slate-600">
+              Room &amp; Constable Assignment
+            </span>
+            <button
+              type="button"
+              disabled={checking || autoAllotting}
+              onClick={handleAutoAllot}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-gradient-to-r from-[#E5B84B] to-[#C9962B] text-[#05070B] hover:brightness-105 disabled:opacity-50 transition shadow-sm"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {autoAllotting ? "Picking best…" : "Auto-Allot Best Available"}
+            </button>
+          </div>
+          {autoReason && (
+            <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[12px] text-amber-900">
+              {autoReason}
+            </div>
+          )}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
               <span>4. Free Meeting Room</span>
@@ -436,30 +453,19 @@ export default function AllotVisitPage() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <label className="text-[12px] font-semibold text-[#0A0A0A] flex items-center gap-1.5">
-                <span>5. Free On-Shift Constable</span>
-                {checking && (
-                  <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
-                    <Loader2 className="w-3 h-3 animate-spin" /> checking…
-                  </span>
-                )}
-                {!checking && availability && (
-                  <span className="font-mono text-[11px] font-medium text-[#525252]">
-                    ({availability.free_constables.length} free)
-                  </span>
-                )}
-              </label>
-              <button
-                type="button"
-                disabled={suggesting || checking || !availability?.free_constables.length}
-                onClick={handleSuggestConstable}
-                className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#153523] hover:bg-[#1E4A31] disabled:opacity-40 text-white rounded text-[11px] font-semibold"
-              >
-                <Sparkles className="w-3 h-3 text-[#D4A843]" />
-                {suggesting ? "Ranking…" : "Suggest Best"}
-              </button>
-            </div>
+            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
+              <span>5. Free On-Shift Constable</span>
+              {checking && (
+                <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
+                  <Loader2 className="w-3 h-3 animate-spin" /> checking…
+                </span>
+              )}
+              {!checking && availability && (
+                <span className="font-mono text-[11px] font-medium text-[#525252]">
+                  ({availability.free_constables.length} free)
+                </span>
+              )}
+            </label>
             <select
               required
               value={constableId}
@@ -473,13 +479,11 @@ export default function AllotVisitPage() {
                 </option>
               ))}
             </select>
-            {suggestNote && (
-              <p className="text-[11.5px] text-[#254C33] mt-1 font-medium">{suggestNote}</p>
-            )}
             {!checking && availability && availability.free_constables.length === 0 && (
               <p className="text-[11.5px] text-[#9A5B13] mt-1">{availability.constables_empty_reason}</p>
             )}
           </div>
+        </div>
         </div>
 
         {/* 6. Summary */}

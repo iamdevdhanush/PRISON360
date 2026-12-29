@@ -10,6 +10,7 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   User,
   UserCheck,
@@ -82,7 +83,28 @@ export default function ConstableDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [sosBusy, setSosBusy] = useState(false);
+  const [sosMsg, setSosMsg] = useState("");
   const [tab, setTab] = useState<"active" | "completed" | "notifications">("active");
+
+  async function triggerSos(assignmentId?: string) {
+    const ok = window.confirm("Send an IMMEDIATE emergency escalation alert to all active Supervisors / Admins?");
+    if (!ok) return;
+    setSosBusy(true);
+    setSosMsg("");
+    setError("");
+    try {
+      const res = await apiFetch<{ notified_admins: number }>("/constable/emergency", {
+        method: "POST",
+        body: JSON.stringify({ assignment_id: assignmentId || null }),
+      });
+      setSosMsg(`Emergency escalation sent to ${res.notified_admins} supervisor(s).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send emergency alert.");
+    } finally {
+      setSosBusy(false);
+    }
+  }
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -147,29 +169,47 @@ export default function ConstableDashboardPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-4 pb-8">
       {/* Constable Header Card */}
-      <div className="bg-[#0A0A0A] text-white rounded-lg p-4 shadow-sm flex items-center justify-between gap-3">
+      <div className="p360-hero-gradient text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-[#171717] border border-[#D4A843] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5 text-[#D4A843]" />
+          <div className="w-10 h-10 rounded-xl bg-white/10 border border-[#D4A843]/70 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5 text-[#E5B84B]" />
           </div>
           <div className="min-w-0">
             <div className="font-display text-[17px] font-bold truncate">
               {user?.full_name || "Constable"}
             </div>
-            <div className="text-[11.5px] text-[#D4D4D4] font-mono truncate">
+            <div className="text-[11.5px] text-slate-300 font-mono truncate">
               {user?.badge_number || "CONSTABLE"} · {user?.email}
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={loadAll}
-          className="p-2 bg-[#171717] hover:bg-[#2F5D43] rounded-md text-white shrink-0"
-          aria-label="Refresh"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={sosBusy}
+            onClick={() => triggerSos(activeItems[0]?.id)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-rose-600 to-red-700 hover:brightness-110 disabled:opacity-50 rounded-lg text-[12px] font-bold text-white shadow-sm"
+            aria-label="Emergency Escalation"
+          >
+            <ShieldAlert className="w-4 h-4" />
+            <span>{sosBusy ? "Sending…" : "SOS"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadAll}
+            className="p-2 bg-white/10 hover:bg-white/20 rounded-lg text-white shrink-0"
+            aria-label="Refresh"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
+
+      {sosMsg && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[13px] text-emerald-800 font-medium">
+          {sosMsg}
+        </div>
+      )}
 
       {/* Tabs: Active | History | Notifications */}
       <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E0E0DA] rounded-lg p-1.5 shadow-sm text-[12.5px] font-semibold">

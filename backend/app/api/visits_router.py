@@ -254,6 +254,67 @@ def get_availability(
     return VisitService(db).check_availability(start_time, duration_minutes, exclude_assignment_id)
 
 
+@visits_router.get("/assignments/auto-recommend")
+def auto_recommend_assignment(
+    start_time: datetime,
+    duration_minutes: int = Query(default=30, ge=5, le=240),
+    _admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Fair workload-balancing Auto-Allot: picks least-burdened free on-shift constable + first free room."""
+    from app.models.entities import Assignment
+
+    avail = VisitService(db).check_availability(start_time, duration_minutes)
+    ist_day = as_utc(start_time).astimezone(IST).date()
+    day_start_utc = datetime.combine(ist_day, time.min, tzinfo=IST).astimezone(timezone.utc)
+    day_end_utc = (datetime.combine(ist_day, time.min, tzinfo=IST) + timedelta(days=1)).astimezone(timezone.utc)
+
+    # Count today's non-cancelled assignments per constable for fair load balancing
+    today_rows = (
+        db.query(Assignment.constable_id)
+        .filter(
+            Assignment.start_time >= day_start_utc,
+            Assignment.start_time < day_end_utc,
+            Assignment.status != "CANCELLED",
+        )
+        .all()
+    )
+    load_map: dict[str, int] = {}
+    for (cid,) in today_rows:
+        load_map[cid] = load_map.get(cid, 0) + 1
+
+    rec_room = avail.free_rooms[0] if avail.free_rooms else None
+    rec_constable = None
+    constable_load = 0
+    if avail.free_constables:
+        ordered = sorted(
+            avail.free_constables,
+            key=lambda c: (load_map.get(c.id, 0), c.constable_code),
+        )
+        rec_constable = ordered[0]
+        constable_load = load_map.get(rec_constable.id, 0)
+
+    reason = None
+    if rec_room and rec_constable:
+        reason = (
+            f"Auto-selected least-burdened on-shift constable ({rec_constable.constable_code} "
+            f"{rec_constable.full_name}, {constable_load} escort(s) today) and Room {rec_room.room_number}."
+        )
+    elif not rec_room:
+        reason = avail.rooms_empty_reason or "No free meeting rooms available."
+    else:
+        reason = avail.constables_empty_reason or "No free on-shift constables available."
+
+    return {
+        "recommended_room": rec_room.model_dump() if rec_room else None,
+        "recommended_constable": rec_constable.model_dump() if rec_constable else None,
+        "constable_load_today": constable_load,
+        "free_rooms_count": len(avail.free_rooms),
+        "free_constables_count": len(avail.free_constables),
+        "reason": reason,
+    }
+
+
 @visits_router.post("/assignments", response_model=AssignmentOut, status_code=status.HTTP_201_CREATED)
 async def create_assignment(
     payload: AssignmentCreate,
@@ -370,6 +431,58 @@ def complete_assignment(
     db: Session = Depends(get_db),
 ):
     return VisitService(db).transition_assignment(assignment_id, "COMPLETED", current_user)
+
+
+@visits_router.post("/constable/emergency")
+async def trigger_constable_emergency(
+    payload: dict = {},
+    current_user: User = Depends(require_roles(["CONSTABLE"])),
+    db: Session = Depends(get_db),
+):
+    """1-tap emergency escalation from a constable to all active Super Admins / Admins."""
+    from app.models.entities import Role
+
+    repo = VisitRepository(db)
+    constable = repo.get_constable_by_user(current_user.id)
+    badge = constable.badge_number if constable else (current_user.badge_number or "CONSTABLE")
+    assignment_id = payload.get("assignment_id") if isinstance(payload, dict) else None
+    note = str(payload.get("note") or "").strip()[:300] if isinstance(payload, dict) else ""
+
+    location_bits: List[str] = []
+    if assignment_id:
+        a = repo.get_assignment(str(assignment_id))
+        if a and constable and a.constable_id == constable.id:
+            location_bits.append(f"Assignment {a.assignment_code}")
+            if a.room:
+                location_bits.append(f"Room {a.room.room_number}")
+            if a.prisoner:
+                location_bits.append(f"Prisoner {a.prisoner.prisoner_code} ({a.prisoner.full_name})")
+
+    loc_str = " · ".join(location_bits) if location_bits else "Active duty area"
+    title = f"EMERGENCY ESCALATION — {current_user.full_name} ({badge})"
+    message = f"{loc_str}." + (f" Note: {note}" if note else " Immediate supervisor assistance requested.")
+
+    admin_users = (
+        db.query(User)
+        .join(Role, User.role_id == Role.id)
+        .filter(User.is_active == True, Role.code.in_(ADMIN_ROLES))  # noqa: E712
+        .all()
+    )
+    created: List[Notification] = []
+    for admin in admin_users:
+        n = Notification(
+            user_id=admin.id,
+            assignment_id=assignment_id if location_bits else None,
+            title=title,
+            message=message,
+        )
+        db.add(n)
+        created.append(n)
+    db.commit()
+    for n in created:
+        db.refresh(n)
+        await visit_notification_hub.send_to_user(n.user_id, _push_notification_payload(n))
+    return {"status": "ESCALATED", "notified_admins": len(created), "message": message}
 
 
 # ==============================================================================
@@ -552,6 +665,17 @@ async def notifications_websocket(
     except Exception:
         await websocket.close(code=1008)
         return
+
+    from app.core.database import SessionLocal
+
+    check_db = SessionLocal()
+    try:
+        u = check_db.query(User).filter(User.id == user_id).first()
+        if not u or not u.is_active:
+            await websocket.close(code=4403)
+            return
+    finally:
+        check_db.close()
 
     await visit_notification_hub.connect(user_id, websocket)
     try:
