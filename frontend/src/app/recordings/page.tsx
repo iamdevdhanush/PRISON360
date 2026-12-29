@@ -443,7 +443,7 @@ export default function RecordingsPage() {
 
       {/* Upload Modal */}
       {uploadOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
+        <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -1113,6 +1113,13 @@ export default function RecordingsPage() {
                   </div>
                 </div>
 
+                <div className="px-5 sm:px-6 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2 text-[11.5px] text-[#475569]">
+                  <Info className="w-3.5 h-3.5 shrink-0 text-[#B38728]" />
+                  <span>
+                    Speaker labels (S1/S2) are automated estimates — verify speaker identity directly from the audio before citing.
+                  </span>
+                </div>
+
                 {showAddSeg && (
                   <form onSubmit={handleAddSegment} className="p-5 bg-[#FAFAF8] border-b border-[#E2E2DB] space-y-3">
                     <textarea
@@ -1221,10 +1228,16 @@ export default function RecordingsPage() {
                                   >
                                     {speakerInitials(seg.speaker_label)}
                                   </span>
-                                  <span className="font-semibold text-[#141619]">{seg.speaker_label}</span>
-                                  {seg.speaker_uncertainty && (
-                                    <span className="text-[10.5px] text-[#8A8F98]">unverified</span>
-                                  )}
+                                  <span
+                                    className="font-semibold text-[#141619]"
+                                    title={
+                                      seg.speaker_uncertainty
+                                        ? "Automated acoustic speaker estimate — verify identity from audio before citing."
+                                        : undefined
+                                    }
+                                  >
+                                    {seg.speaker_label}
+                                  </span>
                                   <span className="px-1.5 py-0.5 rounded bg-[#F4F4F0] text-[10.5px] font-medium text-[#575B62]">
                                     {seg.language_label}
                                   </span>

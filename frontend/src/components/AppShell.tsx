@@ -276,31 +276,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const sidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#ECECE7] border-r border-[#DEDED7] select-none">
-      {/* Unified Brand Header inside Sidebar (eliminates jarring L-frame seam) */}
-      <div className="h-14 px-4 flex items-center shrink-0 border-b border-[#DEDED7]/80">
+    <div className="flex flex-col h-full p360-sidebar-gradient text-white border-r border-[#081525] select-none">
+      {/* Official Department Identity Header */}
+      <div className="px-4 py-3.5 shrink-0 border-b border-white/10">
         <Link
           href={roleCode === "CONSTABLE" ? "/constable" : "/"}
           onClick={() => setMobileOpen(false)}
-          className="inline-flex items-center gap-2.5 group"
+          className="flex items-center gap-3 group"
         >
-          <span className="w-7 h-7 rounded-md bg-[#141619] text-[#E5E5DF] flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.18)]">
-            <Shield className="w-3.5 h-3.5 text-[#D4A843]" strokeWidth={2.2} />
+          <span className="w-9 h-9 rounded-lg bg-white/95 p-1 flex items-center justify-center shrink-0 shadow-sm ring-1 ring-[#D4A843]/40">
+            <img
+              src="/images/karnataka-emblem.png"
+              alt="Official Emblem"
+              className="w-full h-full object-contain"
+            />
           </span>
-          <span className="font-display text-[15px] font-bold tracking-[-0.025em] leading-none text-[#141619]">
-            PRISON<span className="text-[#9A7424]">360</span>
-          </span>
+          <div className="min-w-0 leading-tight">
+            <div className="font-display text-[15.5px] font-bold tracking-[-0.02em] text-white">
+              PRISON<span className="text-[#E5B84B]">360</span>
+            </div>
+            <div className="text-[10px] font-medium text-[#9DB2CC] tracking-wide truncate mt-0.5">
+              Karnataka Prisons Dept.
+            </div>
+          </div>
         </Link>
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5" aria-label="Primary navigation">
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scroll-smooth" aria-label="Primary navigation">
         {GROUP_ORDER.map((group) => {
           const items = visibleItems.filter((i) => i.group === group);
           if (items.length === 0) return null;
           return (
             <div key={group} className="space-y-0.5">
-              <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#7C8088]">
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7E97B8]">
                 {group}
               </div>
               {items.map((item) => {
@@ -314,15 +323,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 ${item.isSubItem ? "pl-7 pr-2.5 py-[6px] text-[12px]" : "px-2.5 py-[7px] text-[13px]"} rounded-md transition-all ${
+                    className={`relative flex items-center gap-2.5 ${item.isSubItem ? "pl-7 pr-2.5 py-[6.5px] text-[12px]" : "px-2.5 py-[8px] text-[13px]"} rounded-md transition-all duration-150 ${
                       isActive
-                        ? "bg-white text-[#141619] font-semibold shadow-[0_1px_2px_rgba(17,19,21,0.06)] border border-[#DFDFD8]"
-                        : "text-[#4D5158] hover:bg-[#E2E2DC]/75 hover:text-[#141619] border border-transparent font-medium"
+                        ? "bg-white/[0.12] text-white font-semibold shadow-sm"
+                        : "text-[#C3D2E5] hover:bg-white/[0.06] hover:text-white font-medium"
                     }`}
                   >
+                    {isActive && (
+                      <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#E5B84B]" />
+                    )}
                     <Icon
-                      className={`w-[15px] h-[15px] shrink-0 ${
-                        isActive ? "text-[#141619]" : "text-[#7C8088]"
+                      className={`w-[15px] h-[15px] shrink-0 transition-colors ${
+                        isActive ? "text-[#E5B84B]" : "text-[#8BA3C2]"
                       }`}
                       strokeWidth={isActive ? 2.1 : 1.8}
                     />
@@ -335,32 +347,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      <div className="shrink-0 border-t border-[#DEDED7] px-4 py-3.5">
-        <div className="text-[11px] font-semibold text-[#3C4047] tracking-tight">
-          PRISON360
+      <div className="shrink-0 border-t border-white/10 px-4 py-3.5 bg-black/15">
+        <div className="text-[11px] font-semibold text-[#E2EBF5] tracking-tight">
+          Government of Karnataka
         </div>
-        <div className="text-[10.5px] text-[#7C8088] mt-0.5 leading-snug">
-          Officer verified oversight
+        <div className="text-[10px] text-[#8BA3C2] mt-0.5 leading-snug">
+          Home Dept. · Officer-Verified Oversight
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F6F6F3] text-[#141619]">
-      {/* Full-Height Unified Left Sidebar */}
-      <aside className="hidden lg:block w-[232px] shrink-0 sticky top-0 h-screen z-30">
+    <div className="min-h-screen flex bg-[#F4F6F9] text-[#0F172A]">
+      {/* Subtle 3px Constitutional Top Accent Ribbon */}
+      <div aria-hidden="true" className="fixed top-0 left-0 right-0 h-[3px] z-50 p360-gov-ribbon" />
+
+      {/* Full-Height Unified Sovereign Navy Sidebar */}
+      <aside className="hidden lg:block w-[244px] shrink-0 sticky top-[3px] h-[calc(100vh-3px)] z-30">
         {sidebarContent()}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-[244px] h-full shadow-2xl relative z-10">{sidebarContent()}</div>
-          <div className="flex-1 bg-black/35 backdrop-blur-[1px]" onClick={() => setMobileOpen(false)} />
+          <div className="w-[252px] h-full shadow-2xl relative z-10">{sidebarContent()}</div>
+          <div className="flex-1 bg-black/45 backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
           <button
             onClick={() => setMobileOpen(false)}
-            className="fixed top-3 right-3 z-20 p-2 bg-white border border-[#E2E2DB] text-[#141619] rounded-md shadow-sm"
+            className="fixed top-3 right-3 z-20 p-2 bg-white border border-[#DCE2EA] text-[#0D213A] rounded-md shadow-sm"
             aria-label="Close navigation"
           >
             <X className="w-4 h-4" />
@@ -369,24 +384,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Right Workspace Column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Minimal Frosted Top Utility Bar */}
-        <header className="h-14 sticky top-0 z-20 px-4 sm:px-7 bg-[#F6F6F3]/85 backdrop-blur-md border-b border-[#E4E4DD] flex items-center justify-between gap-4">
+      <div className="flex-1 flex flex-col min-w-0 pt-[3px]">
+        {/* Crisp Official Top Utility Bar */}
+        <header className="h-14 sticky top-[3px] z-20 px-4 sm:px-7 bg-white/[0.92] backdrop-blur-md border-b border-[#DCE2EA] flex items-center justify-between gap-4 shadow-[0_1px_2px_rgba(13,33,58,0.03)]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-1.5 text-[#4D5158] hover:text-[#141619] bg-white border border-[#E2E2DB] rounded-md"
+              className="lg:hidden p-1.5 text-[#334155] hover:text-[#0D213A] bg-white border border-[#DCE2EA] rounded-md"
               aria-label="Open navigation"
             >
               <Menu className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2 text-[12.5px] min-w-0">
-              <span className="text-[#7C8088] hidden sm:inline">{activeNav?.group || "Workspace"}</span>
-              <span className="text-[#C8C8C0] hidden sm:inline">/</span>
-              <span className="font-semibold text-[#141619] truncate">
+              <span className="text-[#64748B] hidden sm:inline">{activeNav?.group || "Workspace"}</span>
+              <span className="text-[#CBD5E1] hidden sm:inline">/</span>
+              <span className="font-semibold text-[#0D213A] truncate">
                 {activeNav?.label || "PRISON360"}
               </span>
             </div>
+            <span className="hidden md:inline-flex items-center gap-1.5 ml-2 px-2 py-0.5 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#067647]" />
+              Official Oversight Portal
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">

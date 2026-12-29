@@ -7,27 +7,33 @@
   --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Unified Warm-Stone & Deep-Graphite Architectural Palette */
-  --surface-bg: #f6f6f3;
-  --surface-rail: #ecece7;
+  /* Sovereign Government Portal Palette — Constitutional Navy, Alabaster & Ceremonial Gold */
+  --surface-bg: #f4f6f9;
+  --surface-rail: #0d213a;
   --surface-panel: #ffffff;
-  --surface-elevated: #fafaf8;
-  --surface-border: #e2e2db;
-  --surface-border-strong: #cfcfc6;
+  --surface-elevated: #f8fafc;
+  --surface-border: #dce2ea;
+  --surface-border-strong: #c5ced9;
 
-  --text-primary: #141619;
-  --text-secondary: #575b62;
-  --text-muted: #7c8088;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
 
-  --accent-black: #141619;
-  --accent-oled: #0e1012;
-  --accent-brass: #9a7424;
+  --accent-navy: #0d213a;
+  --accent-navy-soft: #163358;
+  --accent-black: #0f172a;
+  --accent-oled: #0b1220;
+  --accent-brass: #b38728;
   --accent-critical: #b42318;
   --accent-warning: #b54708;
   --accent-success: #067647;
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
     background-color: var(--surface-bg);
@@ -129,34 +135,46 @@
   background-color: var(--surface-bg);
 }
 
-/* Primary surface classes (preserved class names for full cross-page harmony) */
+/* Official Government Top Accent Ribbon (subtle constitutional stripe) */
+.p360-gov-ribbon {
+  background: linear-gradient(90deg, #d97706 0%, #d97706 33.3%, #ffffff 33.3%, #0d213a 50%, #0d213a 66.6%, #0f6245 66.6%, #0f6245 100%);
+}
+
+/* Primary surface classes (Sovereign Navy & Alabaster) */
 .p360-hero-gradient {
-  background-color: #16181c;
-  background-image: linear-gradient(160deg, #1b1e24 0%, #121417 100%);
+  background-color: #0d213a;
+  background-image: linear-gradient(155deg, #122b4b 0%, #0b1b30 100%);
 }
 
 .p360-header-gradient {
-  background-color: rgba(246, 246, 243, 0.88);
+  background-color: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(12px);
 }
 
 .p360-sidebar-gradient {
-  background-color: var(--surface-rail);
+  background-color: #0d213a;
+  background-image: linear-gradient(180deg, #0f2542 0%, #0b1b30 100%);
 }
 
 .p360-btn-primary {
-  background-color: #141619;
+  background-color: #0d213a;
   color: #ffffff;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms ease, box-shadow 180ms ease;
 }
 .p360-btn-primary:hover {
-  background-color: #252930;
+  background-color: #163358;
 }
 
 .p360-card {
   background-color: var(--surface-panel);
   border: 1px solid var(--surface-border);
   border-radius: 0.625rem;
-  box-shadow: 0 1px 2px rgba(17, 19, 21, 0.035);
+  box-shadow: 0 1px 2px rgba(13, 33, 58, 0.04), 0 4px 16px -10px rgba(13, 33, 58, 0.08);
+  transition: border-color 180ms ease, box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.p360-card:hover {
+  border-color: #cbd5e1;
 }
 
 /* Quiet, tactile motion system */
@@ -167,7 +185,7 @@
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -206,8 +224,18 @@
   }
 }
 
+/* Prevent Tailwind space-y-* utilities from offsetting viewport modals */
+.fixed.inset-0 {
+  margin: 0 !important;
+}
+
 .animate-p360-enter {
-  animation: p360-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: p360-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Smooth fade-in glide for main route views */
+main > div {
+  animation: p360-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-p360-shimmer {

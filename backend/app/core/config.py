@@ -72,12 +72,6 @@ class Settings(BaseSettings):
     auto_incident_min_confidence: float = 0.55
     auto_incident_min_priority: str = "MEDIUM"
 
-    # Optional Google Gemini Contextual Analysis (Code-Word Intelligence module only; disabled by default)
-    gemini_enabled: bool = False
-    gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_timeout_seconds: float = 25.0
-
     # Live Audio
     live_audio_sample_rate: int = 16000
     live_audio_chunk_seconds: float = 3.0

@@ -4,8 +4,7 @@ Pipeline:
   Input (manual text OR Sarvam-transcribed audio)
     -> Transcript Normalization
     -> Stage 1: Curated Lexicon Matching (multilingual + transliteration variations)
-    -> Stage 2: Optional Gemini Contextual Analysis (strictly schema-validated, off by default)
-    -> Stage 3: Deterministic Contextual & Ambiguity Verification
+    -> Stage 2: Deterministic Contextual & Ambiguity Verification
     -> Structured Neutral Analysis Results (NEVER triggers existing Alert/Incident/Detection!)
 """
 
@@ -19,7 +18,6 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.models.codewords import CodeWordAnalysis, CodeWordEntry
-from app.services.gemini_codeword_adapter import GeminiCodeWordAdapter, get_gemini_codeword_adapter
 from app.services.language_id import LANGUAGE_LABELS, identify_segment_language
 
 UNCERTAINTY_NOTICE = (
@@ -203,27 +201,10 @@ def stage1_lexicon_match(
     return candidates
 
 
-def _resolve_match_status(cues: List[str], gemini_finding: Optional[dict]) -> str:
+def _resolve_match_status(cues: List[str]) -> str:
     """Assign strictly neutral linguistic status (never claims guilt or intent)."""
     if "short_context" in cues:
-        if gemini_finding and not gemini_finding.get("sufficient_evidence", False):
-            return "Insufficient Context"
         return "Insufficient Context"
-
-    if gemini_finding is not None:
-        if not gemini_finding.get("sufficient_evidence", False):
-            return "Insufficient Context"
-        if gemini_finding.get("multiple_possible_meanings", True) and not gemini_finding.get(
-            "supports_nonliteral_meaning", False
-        ):
-            return "Ambiguous"
-        if gemini_finding.get("supports_nonliteral_meaning", False) and not any(
-            c in cues for c in ("negation", "hypothetical_or_joking", "reported_speech", "ordinary_context")
-        ):
-            return "Potential Match"
-        return "Ambiguous"
-
-    # Local Stage 3 verification fallback (when Gemini is disabled or unavailable)
     if any(c in cues for c in ("negation", "hypothetical_or_joking", "reported_speech", "ordinary_context")):
         return "Ambiguous"
     return "Potential Match"
@@ -236,10 +217,9 @@ def run_codeword_analysis(
     context_window: Optional[str] = None,
     analysis_source: str = "TEXT",
     created_by: Optional[str] = None,
-    gemini_adapter: Optional[GeminiCodeWordAdapter] = None,
     persist: bool = True,
 ) -> CodeWordAnalysis:
-    """Execute the full independent 3-stage pipeline and optionally persist standalone record."""
+    """Execute the Sarvam-backed local lexicon & contextual verification pipeline."""
     clean_text = (transcript_text or "").strip()
     lid = identify_segment_language(clean_text)
     if requested_language and requested_language not in ("auto", "und"):
@@ -251,61 +231,27 @@ def run_codeword_analysis(
 
     # Stage 1: Curated Lexicon Matching
     candidates = stage1_lexicon_match(db, clean_text, language_filter=resolved_lang)
-    candidate_dicts = [
-        {
-            "entry_id": c.entry.id,
-            "expression": c.entry.expression,
-            "language": c.entry.language,
-            "contextual_definition": c.entry.contextual_definition,
-            "category": c.entry.category,
-            "provenance": c.entry.provenance,
-            "matched_text": c.matched_text,
-            "match_kind": c.match_kind,
-            "occurrence_count": c.occurrence_count,
-        }
-        for c in candidates
-    ]
 
-    # Stage 2: Optional Gemini Contextual Analysis
-    adapter = gemini_adapter or get_gemini_codeword_adapter()
-    gemini_outcome = adapter.analyze_context(
-        transcript_text=clean_text,
-        language=resolved_lang,
-        dictionary_candidates=candidate_dicts,
-        context_window=context_window or "",
-    )
-    gemini_by_expr: Dict[str, dict] = {
-        normalize_expression(f.expression): f.model_dump() for f in gemini_outcome.findings
-    }
-
-    # Stage 3: Deterministic Contextual & Ambiguity Verification
+    # Stage 2: Deterministic Contextual & Ambiguity Verification (local, zero external LLM)
     matches: List[Dict[str, Any]] = []
     for c in candidates:
         entry = c.entry
         cues, notes = _detect_context_cues(c.excerpt, clean_text, c.occurrence_count)
-        g_find = gemini_by_expr.get(normalize_expression(entry.expression)) or gemini_by_expr.get(
-            entry.normalized_expression
-        )
-        status_label = _resolve_match_status(cues, g_find)
+        status_label = _resolve_match_status(cues)
 
         possible_interp = (
-            (g_find or {}).get("possible_interpretation")
-            or f"Locally defined entry ({entry.category}): {entry.contextual_definition}"
+            f"Locally defined entry ({entry.category}): {entry.contextual_definition}"
         )
         literal_interp = (
-            (g_find or {}).get("ordinary_literal_interpretation")
-            or f"Ordinary literal usage of '{c.matched_text}' in everyday {entry.language.upper()} conversation."
+            f"Ordinary literal usage of '{c.matched_text}' in everyday {entry.language.upper()} conversation."
         )
         uncertainty_parts = list(notes)
-        if g_find and g_find.get("uncertainty_explanation"):
-            uncertainty_parts.append(g_find["uncertainty_explanation"])
         if not uncertainty_parts:
             uncertainty_parts.append(
                 "Dictionary match alone does not prove nonliteral meaning; confirm surrounding intent via human review."
             )
         addl_context = (
-            (g_find or {}).get("additional_context_needed")
-            or "Full turn-by-turn audio context, speaker relationship, and prior conversation history."
+            "Full turn-by-turn audio context, speaker relationship, and prior conversation history."
         )
 
         matches.append(
@@ -326,7 +272,7 @@ def run_codeword_analysis(
                 "context_cues": cues,
                 "occurrence_count": c.occurrence_count,
                 "dictionary_confidence": entry.confidence,
-                "source": "LEXICON+GEMINI" if g_find else "LEXICON",
+                "source": "LEXICON",
             }
         )
 
@@ -354,7 +300,10 @@ def run_codeword_analysis(
             "matches": matches,
             "uncertainty_notice": UNCERTAINTY_NOTICE,
         },
-        gemini_results=gemini_outcome.to_dict(),
+        gemini_results={
+            "status": "REMOVED",
+            "summary_note": "Analyzed locally via curated lexicon & contextual rules (Sarvam AI STT base only).",
+        },
         overall_status=overall,
         created_by=created_by,
     )

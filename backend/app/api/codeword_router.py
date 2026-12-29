@@ -44,7 +44,6 @@ from app.services.codeword_service import (
     normalize_expression,
     run_codeword_analysis,
 )
-from app.services.gemini_codeword_adapter import get_gemini_codeword_adapter
 
 codeword_router = APIRouter(prefix="/codewords", tags=["Code-Word Intelligence"])
 
@@ -62,7 +61,6 @@ def _serialize_analysis(
     asr_note: Optional[str] = None,
 ) -> CodeWordAnalysisOut:
     lex = record.lexicon_results or {}
-    gem = record.gemini_results or {}
     reviews = list(record.reviews or [])
     latest = reviews[0] if reviews else None
     review_status = _DECISION_STATUS_MAP.get(latest.decision, "Pending Review") if latest else "Pending Review"
@@ -77,8 +75,8 @@ def _serialize_analysis(
         language_label=lex.get("language_label") or record.language,
         overall_status=overall,
         lexicon_match_status=lex.get("status") or ("MATCHED" if matches else "NO_MATCH"),
-        gemini_status=gem.get("status") or "DISABLED",
-        gemini_summary=gem.get("summary_note") or gem.get("note") or None,
+        gemini_status="REMOVED",
+        gemini_summary=None,
         asr_engine=asr_engine or lex.get("asr_engine"),
         asr_status=asr_status or lex.get("asr_status"),
         asr_note=asr_note or lex.get("asr_note"),
@@ -123,16 +121,12 @@ def codeword_overview(
             pending += 1
 
     active_entries = db.query(CodeWordEntry).filter(CodeWordEntry.is_active.is_(True)).count()
-    gem_info = get_gemini_codeword_adapter().status_info()
     asr_info = get_asr_adapter().status_info()
 
     notice_parts = []
     if asr_info.get("is_cloud_api"):
         notice_parts.append(f"Audio uploads use {asr_info.get('provider')} cloud STT.")
-    if gem_info.get("active"):
-        notice_parts.append(f"Matched excerpts are sent to Google Gemini ({gem_info['model']}) for context review.")
-    else:
-        notice_parts.append("External Gemini processing is disabled; local lexicon & contextual checks only.")
+    notice_parts.append("Code-word matching runs locally via curated lexicon & contextual rules only (no external LLM).")
 
     return CodeWordOverviewOut(
         total_analyses=total,
@@ -141,9 +135,9 @@ def codeword_overview(
         confirmed_dictionary_matches=confirmed,
         active_lexicon_entries=active_entries,
         dismissed_analyses=dismissed,
-        gemini_enabled=bool(gem_info["enabled"]),
-        gemini_configured=bool(gem_info["configured"]),
-        gemini_model=str(gem_info["model"]),
+        gemini_enabled=False,
+        gemini_configured=False,
+        gemini_model="removed",
         asr_provider=str(asr_info.get("provider") or "unavailable"),
         external_transmission_notice=" ".join(notice_parts),
     )

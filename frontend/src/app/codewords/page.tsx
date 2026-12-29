@@ -180,7 +180,7 @@ function AnalysisResultPanel({
         <div className="flex items-center gap-2 text-[11px] text-[#7C8088] font-mono">
           <span>Lexicon: {analysis.lexicon_match_status}</span>
           <span>·</span>
-          <span>Gemini: {analysis.gemini_status}</span>
+          <span>Engine: Sarvam Base + Local Rules</span>
         </div>
       </div>
 
@@ -537,14 +537,8 @@ export default function CodeWordsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-mono">
-          <span
-            className={`px-2.5 py-1 rounded-full border ${
-              overview?.gemini_enabled && overview?.gemini_configured
-                ? "bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]"
-                : "bg-[#F4F4F0] border-[#E2E2DB] text-[#575B62]"
-            }`}
-          >
-            Gemini: {overview?.gemini_enabled ? (overview?.gemini_configured ? overview.gemini_model : "Key missing") : "Off (local mode)"}
+          <span className="px-2.5 py-1 rounded-full border bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]">
+            Base AI: {overview?.asr_provider || "sarvam"} · Local Lexicon
           </span>
         </div>
       </div>
@@ -913,7 +907,7 @@ export default function CodeWordsPage() {
 
       {/* Add / Edit Lexicon Entry Modal */}
       {entryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
+        <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
           <form
             onSubmit={saveEntry}
             className="w-full max-w-lg bg-white border border-[#E2E2DB] rounded-xl shadow-2xl overflow-hidden animate-p360-enter"
