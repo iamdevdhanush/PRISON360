@@ -13,7 +13,7 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { API_BASE, apiFetch, getStoredToken } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { ContextBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { EmptyState } from "@/components/EmptyState";
@@ -52,6 +52,8 @@ export default function LiveMonitoringPage() {
   const [error, setError] = useState("");
   const [savedRecording, setSavedRecording] = useState<RecordingDetail | null>(null);
   const [savingRecording, setSavingRecording] = useState(false);
+  const [saveStage, setSaveStage] = useState<"idle" | "packaging" | "uploading" | "analyzing">("idle");
+  const [saveProgress, setSaveProgress] = useState(0);
 
   const [segments, setSegments] = useState<Array<{ seg: TranscriptSegment; det: Detection }>>([]);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
@@ -122,10 +124,10 @@ export default function LiveMonitoringPage() {
       }
       setAudioLevel(Math.min(100, Math.round(Math.sqrt(sum / bufferLength) * 240)));
 
-      ctx.fillStyle = "#FAF6E6";
+      ctx.fillStyle = "#F5F5F3";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#4A5D3F";
+      ctx.strokeStyle = "#0A0A0A";
       ctx.beginPath();
       const sliceWidth = canvas.width / bufferLength;
       let x = 0;
@@ -337,7 +339,9 @@ export default function LiveMonitoringPage() {
       await apiFetch(`/live/sessions/${activeSession.id}/stop`, { method: "POST" }).catch(() => { });
       if (finalBlob && finalBlob.size >= 100) {
         setSavingRecording(true);
-        setStatusMessage("Saving full audio recording and transcript…");
+        setSaveStage("packaging");
+        setSaveProgress(10);
+        setStatusMessage("Packaging audio stream for protected vault storage…");
         try {
           const form = new FormData();
           form.append("file", new File([finalBlob], `${activeSession.session_code}.webm`, { type: finalBlob.type || "audio/webm" }));
@@ -349,14 +353,75 @@ export default function LiveMonitoringPage() {
           if (lines.length > 0) {
             form.append("manual_transcript", lines.join("\n"));
           }
-          const created = await apiFetch<RecordingDetail>("/recordings/upload", { method: "POST", body: form });
+
+          await new Promise((r) => setTimeout(r, 180));
+          setSaveStage("uploading");
+          setSaveProgress(18);
+          setStatusMessage("Uploading recording to Evidence Vault…");
+
+          const token = getStoredToken() || "";
+          const created = await new Promise<RecordingDetail>((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", `${API_BASE}/recordings/upload`);
+            if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+            xhr.upload.onprogress = (ev) => {
+              if (ev.lengthComputable && ev.total > 0) {
+                const pct = Math.min(82, 18 + Math.round((ev.loaded / ev.total) * 64));
+                setSaveProgress(pct);
+                if (ev.loaded >= ev.total) {
+                  setSaveStage("analyzing");
+                  setStatusMessage(
+                    lines.length === 0
+                      ? `Transcribing via ${engineLabel} & hashing SHA-256…`
+                      : "Running contextual analysis & computing SHA-256…"
+                  );
+                }
+              }
+            };
+            xhr.upload.onload = () => {
+              setSaveStage("analyzing");
+              setSaveProgress(88);
+              setStatusMessage(
+                lines.length === 0
+                  ? `Transcribing via ${engineLabel} & hashing SHA-256…`
+                  : "Running contextual analysis & computing SHA-256…"
+              );
+            };
+            xhr.onload = () => {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                setSaveProgress(100);
+                try {
+                  resolve(JSON.parse(xhr.responseText));
+                } catch {
+                  reject(new Error("Invalid response while saving recording."));
+                }
+              } else {
+                try {
+                  reject(new Error(JSON.parse(xhr.responseText).detail || "Failed to save recording."));
+                } catch {
+                  reject(new Error("Failed to save recording."));
+                }
+              }
+            };
+            xhr.onerror = () => reject(new Error("Network error while saving recording."));
+            xhr.send(form);
+          });
+
           setSavedRecording(created);
+          setStatusMessage("Monitoring stopped and saved to Recorded Audio.");
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not save live recording.");
+          setStatusMessage("Recording save failed — please try again.");
         } finally {
           setSavingRecording(false);
+          setSaveStage("idle");
         }
+      } else {
+        setStatusMessage("Monitoring stopped (no audio data captured).");
       }
+    } else {
+      setStatusMessage("Monitoring stopped.");
     }
-    setStatusMessage("Monitoring stopped and saved to Recorded Audio.");
   }
 
   async function submitLiveSegment(e: React.FormEvent) {
@@ -395,13 +460,13 @@ export default function LiveMonitoringPage() {
         actions={
           <div className="flex items-center gap-2.5">
             <StatusBadge status={state} />
-            <span className="font-mono text-[13px] px-2.5 py-1 bg-canvas-subtle border border-canvas-border rounded-sm text-[#36462E] tabular-nums">
+            <span className="font-mono text-[13px] px-2.5 py-1 bg-canvas-subtle border border-canvas-border rounded-sm text-[#0A0A0A] tabular-nums">
               {formatDuration(elapsed)}
             </span>
             {!isRunning ? (
               <button
                 onClick={startMonitoring}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#4A5D3F] hover:bg-[#36462E] text-white text-[13px] font-semibold rounded-sm"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#0A0A0A] hover:bg-[#0A0A0A] text-white text-[13px] font-semibold rounded-sm"
               >
                 <Mic className="w-4 h-4" /> Connect Mic
               </button>
@@ -418,7 +483,7 @@ export default function LiveMonitoringPage() {
       />
 
       {isSarvam && (
-        <div className="p-3 bg-[#FAF6E6] border border-[#D49A45]/40 rounded-sm text-[12px] text-[#36462E] flex items-center gap-2">
+        <div className="p-3 bg-[#F5F5F3] border border-[#D49A45]/40 rounded-sm text-[12px] text-[#0A0A0A] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-[#B57B27] shrink-0" />
           <span>
             <strong>Cloud API Active ({engineLabel})</strong> — Consented demo mode only. Audio chunks are sent to Sarvam AI API for native-script transcription (no English translation).
@@ -433,19 +498,78 @@ export default function LiveMonitoringPage() {
       )}
 
       {savingRecording && (
-        <div className="p-3 bg-amberx-soft border border-canvas-border rounded-sm text-sm text-[#36462E]">
-          Saving audio recording and transcript to Recorded Audio…
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-p360-enter relative overflow-hidden rounded-md bg-[#000000] border border-[#262626] text-white p-4 sm:p-5 shadow-[0_14px_34px_-18px_rgba(0,0,0,0.65)]"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-sm bg-[#141414] border border-[#2B2B2B] flex items-end justify-center gap-[3px] pb-2.5 px-2 shrink-0">
+                <span className="w-[3px] h-4 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "0ms" }} />
+                <span className="w-[3px] h-5 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "140ms" }} />
+                <span className="w-[3px] h-3.5 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "280ms" }} />
+                <span className="w-[3px] h-5 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "180ms" }} />
+                <span className="w-[3px] h-3 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "320ms" }} />
+              </div>
+
+              <div className="min-w-0">
+                <div className="font-display text-[14px] font-semibold text-white tracking-tight">
+                  {saveStage === "packaging"
+                    ? "Packaging live audio stream"
+                    : saveStage === "uploading"
+                      ? "Uploading to Evidence Vault"
+                      : "Processing transcript & SHA-256 custody hash"}
+                </div>
+                <div className="text-[12px] text-[#A3A3A3] mt-0.5 truncate">
+                  {statusMessage}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="hidden md:flex items-center gap-2 text-[10.5px] font-mono uppercase tracking-wider">
+                <span className={saveStage === "packaging" ? "text-[#D4A843]" : "text-[#737373]"}>01 Pack</span>
+                <span className="text-[#333333]">/</span>
+                <span className={saveStage === "uploading" ? "text-[#D4A843]" : saveStage === "analyzing" ? "text-white" : "text-[#525252]"}>02 Upload</span>
+                <span className="text-[#333333]">/</span>
+                <span className={saveStage === "analyzing" ? "text-[#D4A843]" : "text-[#525252]"}>03 Vault</span>
+              </div>
+              <span className="font-mono text-[13px] font-semibold text-[#D4A843] tabular-nums">
+                {saveProgress}%
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 h-[3px] w-full bg-[#1C1C1C] rounded-full overflow-hidden relative">
+            <div
+              style={{ width: `${Math.max(8, saveProgress)}%` }}
+              className="h-full bg-[#D4A843] rounded-full transition-[width] duration-300 ease-out relative overflow-hidden"
+            >
+              <span className="absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent animate-p360-shimmer" />
+            </div>
+          </div>
         </div>
       )}
 
-      {savedRecording && (
-        <div className="p-3.5 bg-success-soft border border-success/40 rounded-sm text-[13px] text-success-dark flex items-center justify-between gap-3 flex-wrap">
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            Saved as <strong className="font-mono">{savedRecording.reference_code}</strong> ({savedRecording.segment_count} segment{savedRecording.segment_count !== 1 ? "s" : ""}, {savedRecording.detection_count} flag{savedRecording.detection_count !== 1 ? "s" : ""})
+      {savedRecording && !savingRecording && (
+        <div className="animate-p360-enter p-4 bg-success-soft border border-success/35 rounded-md text-[13px] text-success-dark flex items-center justify-between gap-3 flex-wrap shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          <span className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 shrink-0 text-success animate-p360-check" />
+            <span>
+              Saved &amp; SHA-256 verified as{" "}
+              <strong className="font-mono text-[#0A0A0A]">{savedRecording.reference_code}</strong>{" "}
+              <span className="text-success-dark/85">
+                ({savedRecording.segment_count} segment{savedRecording.segment_count !== 1 ? "s" : ""},{" "}
+                {savedRecording.detection_count} flag{savedRecording.detection_count !== 1 ? "s" : ""})
+              </span>
+            </span>
           </span>
-          <Link href={`/recordings?id=${savedRecording.id}`} className="inline-flex items-center gap-1.5 font-semibold underline">
-            Open Recording <ExternalLink className="w-3.5 h-3.5" />
+          <Link
+            href={`/recordings?id=${savedRecording.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A0A0A] hover:bg-[#262626] text-white text-[12px] font-semibold rounded-sm transition-colors"
+          >
+            Open Recording <ExternalLink className="w-3.5 h-3.5 text-[#D4A843]" />
           </Link>
         </div>
       )}
@@ -499,8 +623,8 @@ export default function LiveMonitoringPage() {
                     disabled={isRunning}
                     onClick={() => setSelectedSourceId(s.id)}
                     className={`w-full text-left p-2.5 rounded-sm border transition-colors ${selectedSourceId === s.id
-                        ? "border-[#4A5D3F] bg-[#FAF6E6]"
-                        : "border-canvas-border hover:border-[#4A5D3F]/50"
+                        ? "border-[#0A0A0A] bg-[#F5F5F3]"
+                        : "border-canvas-border hover:border-[#0A0A0A]/50"
                       }`}
                   >
                     <div className="text-[12.5px] font-medium text-ink truncate">{s.name}</div>
@@ -533,7 +657,7 @@ export default function LiveMonitoringPage() {
         {/* CENTRE PANEL */}
         <section className="lg:col-span-6 bg-white border border-canvas-border rounded-sm flex flex-col">
           <div className="p-4 border-b border-canvas-border space-y-3">
-            <canvas ref={canvasRef} width={540} height={80} className="w-full h-[80px] bg-[#FAF6E6] border border-canvas-border rounded-sm" />
+            <canvas ref={canvasRef} width={540} height={80} className="w-full h-[80px] bg-[#F5F5F3] border border-canvas-border rounded-sm" />
             <div className="flex items-center justify-between gap-3 pt-1 text-[11.5px] leading-normal text-ink-secondary">
               <span className="flex items-center gap-1.5 truncate">
                 <Radio className={`w-3.5 h-3.5 shrink-0 ${isRunning ? "text-success" : "text-ink-tertiary"}`} />
@@ -551,7 +675,7 @@ export default function LiveMonitoringPage() {
                 placeholder="Or type a spoken line to analyse immediately…"
                 className="flex-1 px-3 py-1.5 bg-white border border-canvas-border rounded-sm text-[13px]"
               />
-              <button type="submit" className="px-3 py-1.5 bg-[#4A5D3F] text-white text-[12px] font-semibold rounded-sm inline-flex items-center gap-1.5">
+              <button type="submit" className="px-3 py-1.5 bg-[#0A0A0A] text-white text-[12px] font-semibold rounded-sm inline-flex items-center gap-1.5">
                 <Send className="w-3.5 h-3.5" /> Analyse
               </button>
             </form>
@@ -566,7 +690,7 @@ export default function LiveMonitoringPage() {
               />
             ) : (
               segments.map(({ seg, det }) => (
-                <div key={seg.id} className={`p-4 ${seg.is_flagged ? "bg-critical-soft/50 border-l-2 border-l-critical" : ""}`}>
+                <div key={seg.id} className={`animate-p360-enter p-4 transition-colors ${seg.is_flagged ? "bg-critical-soft/50 border-l-2 border-l-critical" : ""}`}>
                   <div className="flex items-center justify-between gap-2 flex-wrap text-[11.5px] text-ink-secondary">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono shrink-0">{formatDuration(seg.start_time_sec)}</span>
@@ -576,7 +700,7 @@ export default function LiveMonitoringPage() {
                       </span>
                       <span className="truncate">{seg.language_label}</span>
                       {seg.text_mode === "ENGLISH_TRANSLATION" && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#36462E] shrink-0">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#0A0A0A] shrink-0">
                           EN Translation
                         </span>
                       )}
@@ -596,7 +720,7 @@ export default function LiveMonitoringPage() {
         {/* RIGHT PANEL */}
         <section className="lg:col-span-3 bg-white border border-canvas-border rounded-sm flex flex-col">
           <div className="px-4 py-3 border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-2">
-            <Bell className="w-3.5 h-3.5 text-[#4A5D3F]" /> AI Review Flags ({alerts.length})
+            <Bell className="w-3.5 h-3.5 text-[#0A0A0A]" /> AI Review Flags ({alerts.length})
           </div>
           <div className="flex-1 divide-y divide-canvas-border min-h-[280px] max-h-[520px] overflow-y-auto">
             {alerts.length === 0 ? (
@@ -614,7 +738,7 @@ export default function LiveMonitoringPage() {
                   </div>
                   <div className="text-[12.5px] font-medium text-ink">{a.summary}</div>
                   <p className="text-[11.5px] text-ink-secondary line-clamp-2">“{a.excerpt}”</p>
-                  <Link href="/alerts" className="inline-block text-[11.5px] text-[#4A5D3F] font-medium hover:underline pt-1">
+                  <Link href="/alerts" className="inline-block text-[11.5px] text-[#0A0A0A] font-medium hover:underline pt-1">
                     Review in Alerts →
                   </Link>
                 </div>

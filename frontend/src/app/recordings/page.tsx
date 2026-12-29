@@ -389,11 +389,11 @@ export default function RecordingsPage() {
                   <button
                     key={rec.id}
                     onClick={() => loadDetail(rec.id)}
-                    className={`w-full text-left px-4 py-3.5 transition-colors ${active ? "bg-[#FAF6E6] border-l-2 border-l-[#4A5D3F]" : "hover:bg-[#FAF6E6]/40"
+                    className={`w-full text-left px-4 py-3.5 transition-colors ${active ? "bg-[#F5F5F3] border-l-2 border-l-[#0A0A0A]" : "hover:bg-[#F5F5F3]/40"
                       }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[13px] font-medium line-clamp-1 ${active ? "text-[#36462E] font-semibold" : "text-ink"}`}>
+                      <span className={`text-[13px] font-medium line-clamp-1 ${active ? "text-[#0A0A0A] font-semibold" : "text-ink"}`}>
                         {rec.title}
                       </span>
                       {rec.detection_count > 0 && (
@@ -484,7 +484,7 @@ export default function RecordingsPage() {
                 )}
 
                 {/* Clean Light Audio Player */}
-                <div className="bg-[#FAF6E6] border border-[#E2DCC5] rounded-sm p-4 text-ink">
+                <div className="bg-[#F5F5F3] border border-[#E5E5E0] rounded-sm p-4 text-ink">
                   {selected.has_audio_file && (
                     <audio
                       ref={audioRef}
@@ -541,7 +541,7 @@ export default function RecordingsPage() {
                             type="button"
                             onClick={() => seekTo(pct)}
                             style={{ height: `${Math.max(16, Math.min(100, peak * 100))}%` }}
-                            className={`flex-1 rounded-[1px] transition-colors ${flagged ? "bg-critical" : active ? "bg-[#4A5D3F]" : "bg-[#D9D2B6]"
+                            className={`flex-1 rounded-[1px] transition-colors ${flagged ? "bg-critical" : active ? "bg-[#0A0A0A]" : "bg-[#D9D2B6]"
                               }`}
                             title={formatDuration(pct)}
                           />
@@ -555,7 +555,7 @@ export default function RecordingsPage() {
                   </div>
 
                   {flaggedDetections.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-[#E2DCC5] flex flex-wrap gap-1.5">
+                    <div className="mt-3 pt-3 border-t border-[#E5E5E0] flex flex-wrap gap-1.5">
                       {flaggedDetections.map((d) => (
                         <button
                           key={d.id}
@@ -637,7 +637,7 @@ export default function RecordingsPage() {
                               </span>
                               <span className="text-[11px] text-ink-tertiary">{seg.language_label}</span>
                               {seg.text_mode === "ENGLISH_TRANSLATION" && (
-                                <span className="text-[10px] font-medium px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#36462E]">
+                                <span className="text-[10px] font-medium px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#0A0A0A]">
                                   EN Translation
                                 </span>
                               )}

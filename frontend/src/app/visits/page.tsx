@@ -289,8 +289,8 @@ export default function AdminVisitsDashboard() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="font-display text-[24px] font-bold text-[#14291D]">Visit Allotment Dashboard</h1>
-          <p className="text-[13px] text-[#526358]">
+          <h1 className="font-display text-[24px] font-bold text-[#0A0A0A]">Visit Allotment Dashboard</h1>
+          <p className="text-[13px] text-[#525252]">
             Monitor today&apos;s prisoner visits in real time (Asia/Kolkata), reassign, cancel, or inspect audit history.
           </p>
         </div>
@@ -298,26 +298,26 @@ export default function AdminVisitsDashboard() {
           <button
             type="button"
             onClick={() => setPushOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#E5B84B] hover:bg-[#D5A73B] text-[#0F2619] text-[12.5px] font-bold rounded"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#D4A843] hover:bg-[#D5A73B] text-[#000000] text-[12.5px] font-bold rounded"
           >
             <BellRing className="w-4 h-4" /> Push Notification
           </button>
           <Link
             href="/visits/records"
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#DCD8C8] hover:border-[#184029]/40 rounded text-[12.5px] font-medium text-[#17231B]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A]"
           >
             Records &amp; Shifts
           </Link>
           <button
             type="button"
             onClick={loadAssignments}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#DCD8C8] rounded text-[12.5px] font-medium"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] rounded text-[12.5px] font-medium"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
           <Link
             href="/visits/allot"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#184029] hover:bg-[#102E1D] text-white text-[13px] font-semibold rounded"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-white text-[13px] font-semibold rounded"
           >
             <Plus className="w-4 h-4" /> Book Visit
           </Link>
@@ -337,20 +337,20 @@ export default function AdminVisitsDashboard() {
       )}
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-white border border-[#DCD8C8] rounded-lg p-3 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-white border border-[#E0E0DA] rounded-lg p-3 shadow-sm">
         <div className="flex items-center gap-2">
-          <Calendar className="w-4 h-4 text-[#526358] shrink-0" />
+          <Calendar className="w-4 h-4 text-[#525252] shrink-0" />
           <input
             type="date"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-[#FAF9F5] border border-[#DCD8C8] rounded text-[13px]"
+            className="w-full px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-2.5 py-1.5 bg-[#FAF9F5] border border-[#DCD8C8] rounded text-[13px]"
+          className="px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
         >
           <option value="">All Statuses</option>
           <option value="ASSIGNED">ASSIGNED</option>
@@ -362,7 +362,7 @@ export default function AdminVisitsDashboard() {
         <select
           value={constableFilter}
           onChange={(e) => setConstableFilter(e.target.value)}
-          className="px-2.5 py-1.5 bg-[#FAF9F5] border border-[#DCD8C8] rounded text-[13px]"
+          className="px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
         >
           <option value="">All Constables</option>
           {constables.map((c) => (
@@ -374,7 +374,7 @@ export default function AdminVisitsDashboard() {
         <select
           value={roomFilter}
           onChange={(e) => setRoomFilter(e.target.value)}
-          className="px-2.5 py-1.5 bg-[#FAF9F5] border border-[#DCD8C8] rounded text-[13px]"
+          className="px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
         >
           <option value="">All Rooms</option>
           {rooms.map((r) => (
@@ -386,16 +386,16 @@ export default function AdminVisitsDashboard() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#DCD8C8] rounded-lg shadow-sm overflow-x-auto">
+      <div className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm overflow-x-auto">
         {loading ? (
-          <div className="p-8 text-center text-[13px] text-[#5B6B5E]">Loading assignments…</div>
+          <div className="p-8 text-center text-[13px] text-[#525252]">Loading assignments…</div>
         ) : assignments.length === 0 ? (
-          <div className="p-8 text-center text-[13px] text-[#5B6B5E]">
+          <div className="p-8 text-center text-[13px] text-[#525252]">
             No assignments match the selected filters.
           </div>
         ) : (
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="bg-[#FAF6E6] border-b border-[#DCD8C8]">
+            <thead className="bg-[#F5F5F3] border-b border-[#E0E0DA]">
               <tr>
                 <th className="p-3">Assignment ID</th>
                 <th className="p-3">Time (IST)</th>
@@ -412,14 +412,14 @@ export default function AdminVisitsDashboard() {
                 const canCancel = a.status !== "COMPLETED" && a.status !== "CANCELLED";
                 const canReassign = a.status === "ASSIGNED" || a.status === "ACKNOWLEDGED";
                 return (
-                  <tr key={a.id} className="hover:bg-[#FAF9F5]">
-                    <td className="p-3 font-mono font-semibold text-[#184029]">{a.assignment_code}</td>
+                  <tr key={a.id} className="hover:bg-[#F8F8F6]">
+                    <td className="p-3 font-mono font-semibold text-[#0A0A0A]">{a.assignment_code}</td>
                     <td className="p-3 tabular-nums">
                       {fmtIstTime(a.start_time)} – {fmtIstTime(a.end_time)}
                     </td>
                     <td className="p-3">
                       <div className="font-medium">{a.prisoner_name}</div>
-                      <div className="text-[11px] text-[#66766B] font-mono">
+                      <div className="text-[11px] text-[#737373] font-mono">
                         {a.prisoner_code} · B:{a.prisoner_block || "-"} C:{a.prisoner_cell || "-"}
                       </div>
                     </td>
@@ -427,7 +427,7 @@ export default function AdminVisitsDashboard() {
                     <td className="p-3 font-mono">{a.room_number}</td>
                     <td className="p-3">
                       <div>{a.constable_name}</div>
-                      <div className="text-[11px] text-[#66766B] font-mono">{a.constable_badge}</div>
+                      <div className="text-[11px] text-[#737373] font-mono">{a.constable_badge}</div>
                     </td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${STATUS_COLORS[a.status] || "bg-gray-100"}`}>
@@ -459,7 +459,7 @@ export default function AdminVisitsDashboard() {
                       <button
                         type="button"
                         onClick={() => openHistory(a)}
-                        className="text-[#184029] hover:underline inline-flex items-center gap-1"
+                        className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1"
                       >
                         <History className="w-3.5 h-3.5" /> History
                       </button>
@@ -500,11 +500,11 @@ export default function AdminVisitsDashboard() {
       {reassignTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <form onSubmit={submitReassign} className="bg-white rounded-lg shadow-xl w-full max-w-md p-5 space-y-3 text-[13px]">
-            <div className="flex items-center justify-between font-bold text-[#153523]">
+            <div className="flex items-center justify-between font-bold text-[#0A0A0A]">
               <span>Reassign {reassignTarget.assignment_code}</span>
               <button type="button" onClick={() => setReassignTarget(null)}><X className="w-4 h-4" /></button>
             </div>
-            <p className="text-[12px] text-[#526358]">
+            <p className="text-[12px] text-[#525252]">
               Status will reset to ASSIGNED and both old and new constables will be notified.
             </p>
             <label className="block font-semibold">Constable</label>
@@ -525,7 +525,7 @@ export default function AdminVisitsDashboard() {
             <input required minLength={3} value={reassignReason} onChange={(e) => setReassignReason(e.target.value)} placeholder="Reason for reassignment" className="w-full p-2 border rounded" />
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setReassignTarget(null)} className="px-3 py-1.5 border rounded">Close</button>
-              <button type="submit" className="px-4 py-1.5 bg-[#184029] text-white font-semibold rounded">Confirm Reassign</button>
+              <button type="submit" className="px-4 py-1.5 bg-[#0A0A0A] text-white font-semibold rounded">Confirm Reassign</button>
             </div>
           </form>
         </div>
@@ -539,7 +539,7 @@ export default function AdminVisitsDashboard() {
         return (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
             <form onSubmit={submitPush} className="bg-white rounded-lg shadow-xl w-full max-w-lg p-5 space-y-3 text-[13px] max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between font-bold text-[#153523]">
+              <div className="flex items-center justify-between font-bold text-[#0A0A0A]">
                 <span className="inline-flex items-center gap-2">
                   <BellRing className="w-4 h-4 text-[#9A5B13]" /> Send Visit / Escort Notification
                 </span>
@@ -552,7 +552,7 @@ export default function AdminVisitsDashboard() {
                   required
                   value={pushPrisonerId}
                   onChange={(e) => setPushPrisonerId(e.target.value)}
-                  className="w-full p-2 border rounded bg-[#FAF9F5]"
+                  className="w-full p-2 border rounded bg-[#F8F8F6]"
                 >
                   <option value="">-- Choose Prisoner --</option>
                   {prisoners.map((p) => (
@@ -569,7 +569,7 @@ export default function AdminVisitsDashboard() {
                   required
                   value={pushVisitorId}
                   onChange={(e) => setPushVisitorId(e.target.value)}
-                  className="w-full p-2 border rounded bg-[#FAF9F5]"
+                  className="w-full p-2 border rounded bg-[#F8F8F6]"
                 >
                   <option value="">-- Choose Visitor --</option>
                   {visitors.map((v) => (
@@ -586,7 +586,7 @@ export default function AdminVisitsDashboard() {
                   <select
                     value={pushMode}
                     onChange={(e) => setPushMode(e.target.value as "ON_DUTY" | "ON_DUTY_FREE" | "ALL_ACTIVE" | "SPECIFIC")}
-                    className="w-full p-2 border rounded bg-[#FAF9F5]"
+                    className="w-full p-2 border rounded bg-[#F8F8F6]"
                   >
                     <option value="ON_DUTY">Currently Working (On Duty Now)</option>
                     <option value="ON_DUTY_FREE">On Duty &amp; Free Now</option>
@@ -600,7 +600,7 @@ export default function AdminVisitsDashboard() {
                   <select
                     value={pushRoomId}
                     onChange={(e) => setPushRoomId(e.target.value)}
-                    className="w-full p-2 border rounded bg-[#FAF9F5]"
+                    className="w-full p-2 border rounded bg-[#F8F8F6]"
                   >
                     <option value="">-- Optional --</option>
                     {rooms.map((r) => (
@@ -619,7 +619,7 @@ export default function AdminVisitsDashboard() {
                     required
                     value={pushConstableId}
                     onChange={(e) => setPushConstableId(e.target.value)}
-                    className="w-full p-2 border rounded bg-[#FAF9F5]"
+                    className="w-full p-2 border rounded bg-[#F8F8F6]"
                   >
                     <option value="">-- Choose Constable --</option>
                     {constables.map((c) => (
@@ -643,8 +643,8 @@ export default function AdminVisitsDashboard() {
 
               {/* Live Auto-Fetched Preview */}
               {(selP || selV) && (
-                <div className="p-3 rounded bg-[#FAF6E6] border border-[#E2DCC5] text-[12px] space-y-1">
-                  <div className="font-bold text-[#153523]">Auto-Fetched Notification Preview:</div>
+                <div className="p-3 rounded bg-[#F5F5F3] border border-[#E5E5E0] text-[12px] space-y-1">
+                  <div className="font-bold text-[#0A0A0A]">Auto-Fetched Notification Preview:</div>
                   {selP && (
                     <div>
                       <strong>Prisoner:</strong> {selP.full_name} ({selP.prisoner_code}) · Block {selP.block_ward || "-"}, Cell {selP.cell_number || "-"}
@@ -666,7 +666,7 @@ export default function AdminVisitsDashboard() {
 
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setPushOpen(false)} className="px-3 py-1.5 border rounded">Cancel</button>
-                <button type="submit" disabled={pushBusy} className="px-4 py-1.5 bg-[#184029] text-white font-semibold rounded">
+                <button type="submit" disabled={pushBusy} className="px-4 py-1.5 bg-[#0A0A0A] text-white font-semibold rounded">
                   {pushBusy ? "Sending…" : "Send Notification"}
                 </button>
               </div>
@@ -679,7 +679,7 @@ export default function AdminVisitsDashboard() {
       {historyTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-xl max-h-[80vh] flex flex-col overflow-hidden">
-            <div className="px-4 py-3 bg-[#153523] text-white flex items-center justify-between">
+            <div className="px-4 py-3 bg-[#0A0A0A] text-white flex items-center justify-between">
               <span className="font-semibold text-[14px]">History — {historyTarget.assignment_code}</span>
               <button type="button" onClick={() => setHistoryTarget(null)}><X className="w-4 h-4" /></button>
             </div>
@@ -687,12 +687,12 @@ export default function AdminVisitsDashboard() {
               {historyItems.map((h) => (
                 <div key={h.id} className="py-2.5 space-y-1">
                   <div className="flex justify-between">
-                    <span className="font-bold text-[#14291D]">{h.action}</span>
-                    <span className="text-[#66766B] tabular-nums">{fmtIstFull(h.created_at)}</span>
+                    <span className="font-bold text-[#0A0A0A]">{h.action}</span>
+                    <span className="text-[#737373] tabular-nums">{fmtIstFull(h.created_at)}</span>
                   </div>
                   <div className="text-[#4C5D52]">By: {h.actor_name} ({h.actor_role})</div>
                   {h.reason && <div className="text-[#24372B]">Reason: {h.reason}</div>}
-                  <div className="text-[11px] font-mono text-[#66766B]">
+                  <div className="text-[11px] font-mono text-[#737373]">
                     Old: {JSON.stringify(h.old_value)} → New: {JSON.stringify(h.new_value)}
                   </div>
                 </div>

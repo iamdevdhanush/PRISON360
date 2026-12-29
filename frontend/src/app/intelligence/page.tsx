@@ -79,7 +79,7 @@ export default function IntelligencePage() {
             {String(status?.asr?.provider || "Loading…")} ({String(status?.asr?.model_size || "auto")})
           </div>
           {status?.asr?.is_cloud_api ? (
-            <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-sm bg-[#FAF6E6] border border-[#D49A45]/40 text-[#36462E]">
+            <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-sm bg-[#F5F5F3] border border-[#D49A45]/40 text-[#0A0A0A]">
               Cloud API · Key {status.asr.api_key_configured ? "configured" : "missing"}
               {status.asr.fallback_provider ? ` · Fallback: ${String(status.asr.fallback_provider)}` : ""}
             </div>
@@ -93,7 +93,7 @@ export default function IntelligencePage() {
             </p>
           )}
           {Boolean(status?.asr?.multilingual_strategy) && (
-            <p className="text-[11.5px] text-[#36462E] bg-[#FAF6E6] border border-canvas-border rounded-sm p-2 mt-2">
+            <p className="text-[11.5px] text-[#0A0A0A] bg-[#F5F5F3] border border-canvas-border rounded-sm p-2 mt-2">
               {String(status?.asr?.multilingual_strategy)}
             </p>
           )}
@@ -109,7 +109,7 @@ export default function IntelligencePage() {
             {status?.classifier?.note}
           </p>
           {status?.classifier?.auxiliary_ml_model && (
-            <div className="text-[11.5px] text-[#36462E] bg-[#FAF6E6] border border-canvas-border rounded-sm p-2 mt-2">
+            <div className="text-[11.5px] text-[#0A0A0A] bg-[#F5F5F3] border border-canvas-border rounded-sm p-2 mt-2">
               <strong>Aux ML:</strong> {status.classifier.auxiliary_ml_model.model_id} (
               {status.classifier.auxiliary_ml_model.available ? "Loaded" : "Unavailable"}) — {status.classifier.auxiliary_ml_model.scope}
             </div>
@@ -202,10 +202,10 @@ export default function IntelligencePage() {
       </section>
 
       {/* Ethical Guardrails */}
-      <div className="bg-[#FAF6E6] text-[#1D2418] p-5 rounded-sm border border-[#E2DCC5] flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-[#4A5D3F] shrink-0 mt-0.5" />
+      <div className="bg-[#F5F5F3] text-[#1D2418] p-5 rounded-sm border border-[#E5E5E0] flex items-start gap-3">
+        <ShieldCheck className="w-5 h-5 text-[#0A0A0A] shrink-0 mt-0.5" />
         <div className="text-[12.5px] leading-relaxed">
-          <div className="font-semibold text-[#36462E]">Responsible AI Guardrails</div>
+          <div className="font-semibold text-[#0A0A0A]">Responsible AI Guardrails</div>
           PRISON360 never infers guilt, dangerousness, emotional state, or identity from voice acoustics. Voice characteristics are not treated as proof of identity. Every alert is a preliminary indicator that requires verification by an authorised officer.
         </div>
       </div>

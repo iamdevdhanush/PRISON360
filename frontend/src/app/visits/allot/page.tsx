@@ -137,10 +137,10 @@ export default function AllotVisitPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       <div>
-        <h1 className="font-display text-[24px] font-bold text-[#14291D] flex items-center gap-2">
+        <h1 className="font-display text-[24px] font-bold text-[#0A0A0A] flex items-center gap-2">
           <ClipboardList className="w-6 h-6 text-[#246A3D]" /> Book Visit &amp; Allot Constable
         </h1>
-        <p className="text-[13px] text-[#526358]">
+        <p className="text-[13px] text-[#525252]">
           Select prisoner, visitor, and time slot (IST). Only available rooms and on-shift constables are shown.
         </p>
       </div>
@@ -158,7 +158,7 @@ export default function AllotVisitPage() {
         </div>
       )}
 
-      <form onSubmit={handleConfirm} className="bg-white border border-[#DCD8C8] rounded-lg shadow-sm p-6 space-y-5">
+      <form onSubmit={handleConfirm} className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm p-6 space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* 1. Prisoner */}
           <div>
@@ -167,7 +167,7 @@ export default function AllotVisitPage() {
               required
               value={prisonerId}
               onChange={(e) => setPrisonerId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#FAF9F5] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
             >
               <option value="">-- Choose Prisoner --</option>
               {prisoners.map((p) => (
@@ -188,7 +188,7 @@ export default function AllotVisitPage() {
               required
               value={visitorId}
               onChange={(e) => setVisitorId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#FAF9F5] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
             >
               <option value="">-- Choose Visitor --</option>
               {visitors.map((v) => (
@@ -212,7 +212,7 @@ export default function AllotVisitPage() {
               required
               value={visitDate}
               onChange={(e) => setVisitDate(e.target.value)}
-              className="w-full px-3 py-2 bg-[#FAF9F5] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
             />
           </div>
           <div>
@@ -222,7 +222,7 @@ export default function AllotVisitPage() {
               required
               value={startTimeStr}
               onChange={(e) => setStartTimeStr(e.target.value)}
-              className="w-full px-3 py-2 bg-[#FAF9F5] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
             />
           </div>
           <div>
@@ -234,7 +234,7 @@ export default function AllotVisitPage() {
               required
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value) || 30)}
-              className="w-full px-3 py-2 bg-[#FAF9F5] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
             />
           </div>
         </div>
@@ -249,7 +249,7 @@ export default function AllotVisitPage() {
               required
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#FAF9F5] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
             >
               <option value="">-- Choose Free Room --</option>
               {(availability?.free_rooms || []).map((r) => (
@@ -271,7 +271,7 @@ export default function AllotVisitPage() {
               required
               value={constableId}
               onChange={(e) => setConstableId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#FAF9F5] border border-[#D4D0C2] rounded text-[13px]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D0C2] rounded text-[13px]"
             >
               <option value="">-- Choose Free Constable --</option>
               {(availability?.free_constables || []).map((c) => (
@@ -287,8 +287,8 @@ export default function AllotVisitPage() {
         </div>
 
         {/* 6. Summary */}
-        <div className="p-4 rounded bg-[#FAF6E6] border border-[#E2DCC5] text-[13px] space-y-1">
-          <div className="font-bold text-[#153523]">6. Allotment Summary</div>
+        <div className="p-4 rounded bg-[#F5F5F3] border border-[#E5E5E0] text-[13px] space-y-1">
+          <div className="font-bold text-[#0A0A0A]">6. Allotment Summary</div>
           <div>
             <strong>Prisoner:</strong> {selectedPrisoner ? `${selectedPrisoner.full_name} (${selectedPrisoner.prisoner_code})` : "—"}
           </div>
@@ -310,7 +310,7 @@ export default function AllotVisitPage() {
           <button
             type="submit"
             disabled={!canConfirm}
-            className="px-5 py-2.5 bg-[#184029] hover:bg-[#102E1D] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm"
+            className="px-5 py-2.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm"
           >
             {submitting ? "Confirming…" : "Confirm Allotment"}
           </button>

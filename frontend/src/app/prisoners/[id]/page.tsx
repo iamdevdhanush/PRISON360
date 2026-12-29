@@ -296,7 +296,7 @@ export default function PrisonerProfilePage() {
                           <span className="font-semibold text-ink">{c.contact_name}</span>
                           <span className="text-[12px] text-ink-secondary">({c.relationship_type})</span>
                           {c.is_legal_privileged && (
-                            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase px-1.5 py-0.5 bg-[#FAF3D6] border border-[#D9D3B8] text-[#36462E] rounded-sm">
+                            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase px-1.5 py-0.5 bg-[#FAF3D6] border border-[#D9D3B8] text-[#0A0A0A] rounded-sm">
                               <Shield className="w-3 h-3" /> Privileged Legal
                             </span>
                           )}

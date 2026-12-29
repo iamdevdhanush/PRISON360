@@ -123,16 +123,16 @@ export default function AlertsPage() {
                     setSelected(a);
                     setRemarks(a.officer_remarks || "");
                   }}
-                  className={`w-full text-left px-4 py-3.5 transition-colors ${active ? "bg-[#FAF6E6] border-l-2 border-l-[#4A5D3F]" : "hover:bg-[#FAF6E6]/40"}`}
+                  className={`w-full text-left px-4 py-3.5 transition-colors ${active ? "bg-[#F5F5F3] border-l-2 border-l-[#0A0A0A]" : "hover:bg-[#F5F5F3]/40"}`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <PriorityBadge priority={a.priority} />
-                      <span className={`font-mono text-[11px] ${active ? "text-[#36462E] font-medium" : "text-ink-secondary"}`}>{a.alert_code}</span>
+                      <span className={`font-mono text-[11px] ${active ? "text-[#0A0A0A] font-medium" : "text-ink-secondary"}`}>{a.alert_code}</span>
                     </div>
                     <StatusBadge status={a.status} />
                   </div>
-                  <div className={`text-[13px] font-medium mt-1.5 ${active ? "text-[#36462E] font-semibold" : "text-ink"}`}>
+                  <div className={`text-[13px] font-medium mt-1.5 ${active ? "text-[#0A0A0A] font-semibold" : "text-ink"}`}>
                     {a.summary}
                   </div>
                   <div className="text-[11.5px] mt-0.5 line-clamp-1 text-ink-secondary">
@@ -185,17 +185,17 @@ export default function AlertsPage() {
 
               {/* Direct Evidence Audio & Chain-of-Custody Links */}
               {selected.recording_id && (
-                <div className="p-4 bg-[#FAF6E6] border border-[#E2DCC5] rounded-sm space-y-2.5">
+                <div className="p-4 bg-[#F5F5F3] border border-[#E5E5E0] rounded-sm space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#36462E]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]">
                       Attached Audio Evidence
                     </span>
                     <div className="flex items-center gap-2 text-[11.5px] font-medium">
-                      <Link href={`/recordings?id=${selected.recording_id}`} className="text-[#4A5D3F] hover:underline">
+                      <Link href={`/recordings?id=${selected.recording_id}`} className="text-[#0A0A0A] hover:underline">
                         Full Recording &amp; SHA-256 →
                       </Link>
                       <span className="text-canvas-border">|</span>
-                      <Link href="/incidents" className="text-[#4A5D3F] hover:underline">
+                      <Link href="/incidents" className="text-[#0A0A0A] hover:underline">
                         Case Record →
                       </Link>
                     </div>
