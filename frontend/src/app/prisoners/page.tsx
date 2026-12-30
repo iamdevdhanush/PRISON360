@@ -5,13 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  ArrowRightLeft,
   Building2,
   CheckCircle2,
   DoorClosed,
-  Plus,
   Search,
-  Trash2,
   UserPlus,
   Users,
   X,
@@ -66,34 +63,21 @@ interface PrisonerItem {
   approved_contact_count: number;
 }
 
-interface StaffUser {
-  id: string;
-  full_name: string;
-  role?: { code: string; name: string };
-}
-
 function todayIso(): string {
   const now = new Date();
   const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
   return ist.toISOString().slice(0, 10);
 }
 
-function nowLocalInput(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 export default function PrisonersPage() {
   const router = useRouter();
-  const { user, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
   const canManage = hasPermission("prisoners:manage");
   const isGlobalAdmin = hasPermission("*");
 
   const [prisons, setPrisons] = useState<PrisonItem[]>([]);
   const [cells, setCells] = useState<CellItem[]>([]);
   const [prisoners, setPrisoners] = useState<PrisonerItem[]>([]);
-  const [officers, setOfficers] = useState<StaffUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
@@ -132,15 +116,6 @@ export default function PrisonersPage() {
   const [pName, setPName] = useState("");
   const [pLocation, setPLocation] = useState("");
 
-  // Transfer Cell modal
-  const [transferTarget, setTransferTarget] = useState<PrisonerItem | null>(null);
-  const [tCellId, setTCellId] = useState("");
-  const [tMovedAt, setTMovedAt] = useState(nowLocalInput);
-  const [tReason, setTReason] = useState("");
-  const [tApproverId, setTApproverId] = useState("");
-  const [tError, setTError] = useState("");
-  const [tBusy, setTBusy] = useState(false);
-
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -172,16 +147,6 @@ export default function PrisonersPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
-
-  useEffect(() => {
-    if (!canManage) return;
-    apiFetch<StaffUser[]>("/admin/users")
-      .then((list) => {
-        setOfficers(Array.isArray(list) ? list : []);
-        if (!tApproverId && user?.id) setTApproverId(user.id);
-      })
-      .catch(() => setOfficers([]));
-  }, [canManage, user?.id, tApproverId]);
 
   async function handleCreatePrison(e: React.FormEvent) {
     e.preventDefault();
@@ -294,67 +259,9 @@ export default function PrisonersPage() {
     }
   }
 
-  async function handleTransferSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!transferTarget) return;
-    setTError("");
-    if (!tCellId) {
-      setTError("Select a destination cell.");
-      return;
-    }
-    if (!tReason.trim() || tReason.trim().length < 3) {
-      setTError("Enter a transfer reason (min 3 characters).");
-      return;
-    }
-    const targetCell = cells.find((c) => c.id === tCellId);
-    if (targetCell && targetCell.is_full) {
-      setTError(
-        `Cannot assign: ${targetCell.block_ward} · ${targetCell.cell_number} is full (${targetCell.current_occupancy}/${targetCell.capacity}).`
-      );
-      return;
-    }
-
-    setTBusy(true);
-    try {
-      await apiFetch(`/prisoners/${transferTarget.id}/transfer`, {
-        method: "POST",
-        body: JSON.stringify({
-          to_cell_id: tCellId,
-          moved_at: tMovedAt ? new Date(tMovedAt).toISOString() : undefined,
-          reason: tReason.trim(),
-          approving_officer_id: tApproverId || undefined,
-          approving_officer_name: user?.full_name || undefined,
-        }),
-      });
-      const movedName = transferTarget.full_name;
-      setTransferTarget(null);
-      setTReason("");
-      setTCellId("");
-      setFeedback({ type: "ok", msg: `Cell transfer recorded for ${movedName}. Previous cell preserved in movement history.` });
-      await loadData();
-    } catch (err) {
-      setTError(err instanceof Error ? err.message : "Transfer failed.");
-    } finally {
-      setTBusy(false);
-    }
-  }
-
-  async function handleDeletePrisoner(p: PrisonerItem) {
-    if (!window.confirm(`Remove prisoner record ${p.prisoner_code} (${p.full_name}) from database?`)) return;
-    setFeedback(null);
-    try {
-      await apiFetch(`/prisoners/${p.id}`, { method: "DELETE" });
-      setFeedback({ type: "ok", msg: `Removed prisoner record ${p.prisoner_code}.` });
-      await loadData();
-    } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Could not delete prisoner." });
-    }
-  }
-
   const totalCapacity = cells.reduce((sum, c) => sum + c.capacity, 0);
   const totalOccupancy = cells.reduce((sum, c) => sum + c.current_occupancy, 0);
   const admissionCells = cells.filter((c) => c.prison_id === (admPrisonId || prisons[0]?.id));
-  const transferCells = transferTarget ? cells.filter((c) => c.prison_id === transferTarget.prison_id) : [];
 
   return (
     <div className="space-y-6">
@@ -580,40 +487,10 @@ export default function PrisonersPage() {
                   <td className="px-4 py-3 tabular-nums text-[#64748B]">
                     {p.approved_contact_count} / {p.contact_count}
                   </td>
-                  <td className="px-5 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <div className="inline-flex items-center gap-2">
-                      {canManage && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTransferTarget(p);
-                            setTCellId("");
-                            setTReason("");
-                            setTError("");
-                            setTMovedAt(nowLocalInput());
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[11.5px] font-semibold text-[#0F172A] cursor-pointer"
-                        >
-                          <ArrowRightLeft className="w-3 h-3 text-[#1D4ED8]" /> Transfer
-                        </button>
-                      )}
-                      <Link
-                        href={`/prisoners/${p.id}/360`}
-                        className="px-2.5 py-1 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] text-[11.5px] font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE]"
-                      >
-                        360°
-                      </Link>
-                      {canManage && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePrisoner(p)}
-                          title="Delete record (only if unlinked)"
-                          className="p-1.5 rounded-md text-[#64748B] hover:text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
+                  <td className="px-5 py-3 text-right whitespace-nowrap">
+                    <span className="text-[12px] font-semibold text-[#1D4ED8] hover:underline">
+                      Open 360° →
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -764,103 +641,6 @@ export default function PrisonersPage() {
                 className="px-4 py-2 bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 text-white text-[13px] font-semibold rounded-lg cursor-pointer"
               >
                 {admBusy ? "Saving Admission…" : "Save & Open Profile"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* TRANSFER CELL MODAL */}
-      {transferTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
-          <form onSubmit={handleTransferSubmit} className="w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-              <div>
-                <h2 className="text-[16px] font-bold text-[#0F172A]">Transfer Cell — {transferTarget.full_name}</h2>
-                <p className="text-[12px] text-[#64748B]">
-                  Current: {transferTarget.block_ward || "Unassigned"} · {transferTarget.cell_number || "—"} (previous assignment is preserved in history)
-                </p>
-              </div>
-              <button type="button" onClick={() => setTransferTarget(null)} className="text-[#64748B] hover:text-[#0F172A]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {tError && (
-              <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[12.5px] text-[#DC2626] flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{tError}</span>
-              </div>
-            )}
-
-            <div className="space-y-3 text-[13px]">
-              <div>
-                <label className="block text-[11.5px] font-semibold text-[#475569] mb-1">Destination Cell *</label>
-                <select
-                  value={tCellId}
-                  onChange={(e) => setTCellId(e.target.value)}
-                  className="w-full h-9 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg"
-                >
-                  <option value="">-- Choose Destination Cell --</option>
-                  {transferCells.map((c) => {
-                    const isSame = c.id === transferTarget.cell_id;
-                    return (
-                      <option key={c.id} value={c.id} disabled={c.is_full || isSame}>
-                        {c.block_ward} · {c.cell_number} — {c.current_occupancy}/{c.capacity} {isSame ? "(CURRENT)" : c.is_full ? "(FULL)" : `(${c.available_beds} free)`}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11.5px] font-semibold text-[#475569] mb-1">Transfer Time *</label>
-                  <input
-                    type="datetime-local"
-                    value={tMovedAt}
-                    onChange={(e) => setTMovedAt(e.target.value)}
-                    className="w-full h-9 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11.5px] font-semibold text-[#475569] mb-1">Approving Officer *</label>
-                  <select
-                    value={tApproverId}
-                    onChange={(e) => setTApproverId(e.target.value)}
-                    className="w-full h-9 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg"
-                  >
-                    {officers.length === 0 ? (
-                      <option value={user?.id || ""}>{user?.full_name || "Current Officer"}</option>
-                    ) : (
-                      officers.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.full_name}{u.role ? ` (${u.role.code})` : ""}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11.5px] font-semibold text-[#475569] mb-1">Reason for Transfer *</label>
-                <textarea
-                  rows={2}
-                  value={tReason}
-                  onChange={(e) => setTReason(e.target.value)}
-                  placeholder="e.g. Block segregation review, medical observation, security wing move"
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
-              <button type="button" onClick={() => setTransferTarget(null)} className="px-4 py-2 text-[13px] border border-[#CBD5E1] rounded-lg cursor-pointer">
-                Cancel
-              </button>
-              <button type="submit" disabled={tBusy} className="px-4 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white text-[13px] font-semibold rounded-lg cursor-pointer">
-                {tBusy ? "Recording…" : "Confirm Cell Transfer"}
               </button>
             </div>
           </form>

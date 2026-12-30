@@ -368,3 +368,16 @@ def test_complete_admission_capacity_transfer_and_360_flow(records_env):
     r_filt = client.get(f"/api/v1/prisoners?cell_id={cell_dest.id}&status=ACTIVE", headers=admin_hdr)
     assert r_filt.status_code == 200
     assert any(p["id"] == pid for p in r_filt.json())
+
+    # 9. Super Admin PostgreSQL Tables viewer works and redacts sensitive fields; non-admins get 403
+    r_db_admin = client.get("/api/v1/admin/db-tables?table=users", headers=admin_hdr)
+    assert r_db_admin.status_code == 200
+    db_payload = r_db_admin.json()
+    assert db_payload["selected"]["name"] == "users"
+    assert db_payload["selected"]["row_count"] >= 4
+    col_names = [c["name"] for c in db_payload["selected"]["columns"]]
+    assert "password_hash" not in col_names
+    assert "email" in col_names
+
+    r_db_denied = client.get("/api/v1/admin/db-tables?table=prisoners", headers=rec_hdr)
+    assert r_db_denied.status_code == 403
