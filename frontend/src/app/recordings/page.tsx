@@ -1026,6 +1026,13 @@ export default function RecordingsPage() {
                           setPlaying(false);
                         }
                       }}
+                      onError={() => {
+                        setPlaying(false);
+                        setNotice({
+                          kind: "error",
+                          text: "Could not load audio stream. Verify your session and try refreshing.",
+                        });
+                      }}
                       onEnded={() => setPlaying(false)}
                       preload="metadata"
                     />
@@ -1044,8 +1051,19 @@ export default function RecordingsPage() {
                           setPlaying(false);
                         } else {
                           audioRef.current.playbackRate = playbackRate;
-                          audioRef.current.play().catch(() => {});
-                          setPlaying(true);
+                          audioRef.current
+                            .play()
+                            .then(() => setPlaying(true))
+                            .catch((err) => {
+                              setPlaying(false);
+                              setNotice({
+                                kind: "error",
+                                text:
+                                  err instanceof Error
+                                    ? `Audio playback failed: ${err.message}`
+                                    : "Audio playback failed. Refresh the page and try again.",
+                              });
+                            });
                         }
                       }}
                       aria-label={playing ? "Pause audio" : "Play audio"}
