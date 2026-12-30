@@ -1,8 +1,11 @@
-function isPrivateLanHost(host: string): boolean {
+function isDirectBackendHost(host: string): boolean {
+  // Match RFC1918 LAN IPs plus any raw IPv4 address (e.g., 172.40.x.x hotspot/campus Wi-Fi)
+  // so phone/tablet browsers hitting :3000 connect HTTP & WebSockets directly to :8000.
   return (
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
     /^192\.168\.\d+\.\d+$/.test(host) ||
     /^10\.\d+\.\d+\.\d+$/.test(host) ||
-    /^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(host)
+    /^172\.\d+\.\d+\.\d+$/.test(host)
   );
 }
 
@@ -15,7 +18,7 @@ function resolveApiBase(): string {
       // Use 127.0.0.1 directly to avoid Windows IPv6 ::1 fallback stalls (~2s) when uvicorn binds IPv4.
       return "http://127.0.0.1:8000/api/v1";
     }
-    if (isPrivateLanHost(host)) {
+    if (isDirectBackendHost(host) && window.location.port === "3000") {
       return `${window.location.protocol}//${host}:8000/api/v1`;
     }
     // Public HTTPS host (e.g., Cloudflare Tunnel / reverse proxy): use same-origin path
@@ -33,7 +36,7 @@ function resolveWsBase(): string {
     if (host === "localhost" || host === "127.0.0.1") {
       return "ws://127.0.0.1:8000/api/v1";
     }
-    if (isPrivateLanHost(host)) {
+    if (isDirectBackendHost(host) && window.location.port === "3000") {
       return `${wsProto}//${host}:8000/api/v1`;
     }
     // Public HTTPS host (e.g., Cloudflare Tunnel / reverse proxy): use same-origin WSS
