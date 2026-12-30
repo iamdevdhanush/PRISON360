@@ -58,6 +58,7 @@ interface OverviewResponse {
   };
   available_categories?: Array<{ code: string; name: string }>;
   category_distribution?: Array<{ category_code?: string; category: string; count: number }>;
+  incident_category_distribution?: Array<{ category_code?: string; category: string; count: number }>;
   priority_distribution?: Array<{ priority: string; count: number }>;
   daily_trends?: Array<{ date: string; total: number; high_critical: number }>;
   weekly_trends?: Array<{ week: string; count: number }>;
@@ -244,6 +245,10 @@ export default function OperationsDashboardPage() {
     () => [...(overview?.category_distribution ?? [])].sort((a, b) => b.count - a.count),
     [overview]
   );
+  const incidentCategoryDist = useMemo(
+    () => [...(overview?.incident_category_distribution ?? [])].sort((a, b) => b.count - a.count),
+    [overview]
+  );
   const maxCatCount = categoryDist.reduce((m, c) => Math.max(m, c.count), 1);
 
   const allAlerts = overview?.pending_review_items ?? overview?.recent_alerts ?? [];
@@ -252,6 +257,8 @@ export default function OperationsDashboardPage() {
     return allAlerts.filter((a) => (a.priority || "").toUpperCase() === alertFilter);
   }, [allAlerts, alertFilter]);
 
+  const activeLiveCalls = overview?.active_live_calls ?? [];
+  const flaggedConversations = overview?.recent_flagged_conversations ?? [];
   const recentRecordings = overview?.recent_recordings ?? [];
   const recentAuditLogs = overview?.recent_audit_logs ?? [];
   const dailyData = overview?.daily_trends ?? [];
@@ -649,7 +656,7 @@ export default function OperationsDashboardPage() {
           </div>
         </section>
 
-        {/* Category Breakdown */}
+        {/* Category-Wise Incident & Detection Reports */}
         <section className="lg:col-span-4 p360-card p-5 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-[16px] font-bold text-[#0F172A]">By Category</h2>
@@ -665,13 +672,14 @@ export default function OperationsDashboardPage() {
             <div className="space-y-3.5 flex-1">
               {categoryDist.slice(0, 6).map((cat) => {
                 const pct = Math.max(6, Math.round((cat.count / maxCatCount) * 100));
+                const incMatch = incidentCategoryDist.find((ic) => ic.category_code === cat.category_code || ic.category === cat.category);
                 const isSevere = /threat|escape|violence|weapon/i.test(cat.category);
                 return (
                   <div key={cat.category} className="space-y-1.5">
                     <div className="flex items-center justify-between text-[12.5px] gap-2">
                       <span className="font-medium text-[#1E293B] truncate">{cat.category}</span>
                       <span className="font-mono text-[11.5px] font-semibold text-[#0F172A] tabular-nums shrink-0">
-                        {cat.count}
+                        {cat.count}{incMatch ? ` (${incMatch.count} cases)` : ""}
                       </span>
                     </div>
                     <div className="h-1.5 w-full bg-[#F1F5F9] rounded-full overflow-hidden">
@@ -859,6 +867,40 @@ export default function OperationsDashboardPage() {
                   <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#DC2626] transition" />
                 </div>
               </Link>
+            </div>
+          </section>
+
+          {/* Live Calls & Flagged Conversations Snapshot */}
+          <section className="p360-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#ECECE7] flex items-center justify-between">
+              <h2 className="text-[12.5px] font-semibold text-[#141619]">Live Calls &amp; Flagged Conversations</h2>
+              <Link href="/live" className="text-[11.5px] font-medium text-[#575B62] hover:text-[#141619]">
+                Live monitor
+              </Link>
+            </div>
+            <div className="divide-y divide-[#F1F1EC] text-[12px]">
+              {activeLiveCalls.length > 0 ? (
+                activeLiveCalls.slice(0, 3).map((lc) => (
+                  <Link key={lc.id} href="/live" className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-[#FAFAF8]">
+                    <span className="font-mono font-semibold text-[#067647] truncate">{lc.session_code}</span>
+                    <span className="text-[11px] text-[#575B62]">{lc.status} · {lc.chunks_received} chunks</span>
+                  </Link>
+                ))
+              ) : (
+                <div className="px-4 py-2.5 text-[#7C8088]">0 live calls currently active.</div>
+              )}
+              {flaggedConversations.slice(0, 3).map((fc) => (
+                <Link
+                  key={fc.id}
+                  href={`/recordings?id=${fc.id}`}
+                  className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-[#FAFAF8]"
+                >
+                  <span className="font-medium text-[#141619] truncate">{fc.title || fc.reference_code}</span>
+                  <span className="text-[11px] font-mono font-semibold text-[#B42318] shrink-0">
+                    {fc.detection_count} flag{fc.detection_count !== 1 ? "s" : ""}
+                  </span>
+                </Link>
+              ))}
             </div>
           </section>
 

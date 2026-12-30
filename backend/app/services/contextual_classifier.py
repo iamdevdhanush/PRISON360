@@ -37,7 +37,9 @@ REPORTED_SPEECH_MARKERS = [
     "അവൻ പറഞ്ഞു", "അവൾ പറഞ്ഞു", "അവർ പറഞ്ഞു", "വാർത്തയിൽ", "പത്രത്തിൽ", "ടിവിയിൽ",
     "அவன் சொன்னான்", "அவர்கள் சொன்னார்கள்", "செய்தியில்",
     "उसने कहा", "उन्होंने बताया", "किसी ने कहा", "बोल रहा था", "समाचार में", "खबर में", "अखबार में",
-    "avanu helida", "avaru helidru", "atanu cheppadu", "avan paranju", "usne kaha", "unhone bataya",
+    "avanu helida", "avaru helidru", "avanu heliddu", "avalu helidlu", "kelidde",
+    "atanu cheppadu", "avan paranju",
+    "news nalli", "paper nalli", "suddhiyalli", "usne kaha", "unhone bataya",
 ]
 
 # Context markers indicating hypothetical, fictional, or negated/denied statements
@@ -54,7 +56,11 @@ HYPOTHETICAL_MARKERS = [
     "സിനിമയിൽ", "തമാശ", "ജോക്ക്", "വെറുതെ പറഞ്ഞു", "ഭീഷണിപ്പെടുത്തിയില്ല", "കൊല്ലില്ല",
     "படத்தில்", "சினிமாவில்", "தமாஷ்", "ஜோக்",
     "फिल्म में", "मज़ाक", "मजाक", "अगर कोई", "कहानी में",
-    "movie nalli", "joke maadte", "cinemalo", "mazak tha", "film mein",
+    "movie nalli", "film nalli", "cinemadalli", "cinemalo", "joke maadte", "joke madte",
+    "thamashe", "tamase", "sumne helide", "summane helide",
+    "bedarike hakilla", "bedrike hakilla", "helilla", "maadilla", "madilla",
+    "maadalla", "madalla", "kollalla", "hodedilla", "sullu", "nija alla",
+    "mazak tha", "film mein", "nahi dhamkaya", "maine nahi kaha",
 ]
 
 # Directness/actionability amplifiers
@@ -69,7 +75,9 @@ DIRECT_ACTION_MARKERS = [
     "ഇന്ന് രാത്രി", "നാളെ", "ഇപ്പോൾ", "റെഡിയായിരിക്കൂ", "ആരോടും പറയരുത്", "തയ്യാറായിരിക്ക്",
     "நாளைக்கு", "நாளை", "இப்பவே", "ரெடியா இரு", "ready-ஆ", "யாரிடமும் சொல்லாதே",
     "आज रात", "कल", "मैं करूँगा", "किसी को मत बताना", "अभी", "तैयार रहो",
-    "naale", "yaarigu helbeda", "evariki cheppaku", "aarodum parayaruthu", "aaj raat", "kisi ko mat batana",
+    "naale", "indu ratri", "igale", "yaarigu helbeda", "yarigu helbeda",
+    "evariki cheppaku", "aarodum parayaruthu",
+    "ready iru", "kalsu", "kalisu", "aaj raat", "kisi ko mat batana",
 ]
 
 PRIORITY_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
@@ -105,11 +113,96 @@ class BaseContextualClassifier(ABC):
         raise NotImplementedError
 
 
+def _normalize_kanglish(text: str) -> str:
+    """Fold common Romanized Kannada/Hindi spelling & aspiration variants."""
+    s = (text or "").lower()
+    for src, dst in (
+        ("th", "t"),
+        ("dh", "d"),
+        ("kh", "k"),
+        ("bh", "b"),
+        ("ph", "p"),
+        ("gh", "g"),
+        ("aa", "a"),
+        ("ee", "i"),
+        ("oo", "u"),
+        ("uu", "u"),
+        ("ii", "i"),
+        ("ll", "l"),
+        ("tt", "t"),
+        ("dd", "d"),
+        ("kk", "k"),
+        ("pp", "p"),
+    ):
+        s = s.replace(src, dst)
+    return s
+
+
+# Romanized Kannada / Kanglish phrases grouped by category (handles spelling/pronunciation variants)
+KANGLISH_PHRASE_RULES: List[tuple[str, float, List[str]]] = [
+    (
+        "THREAT",
+        0.78,
+        [
+            "kolluthene", "koltini", "kollthini", "kollutini", "mugistini", "mugisthini",
+            "nodkotini", "nodkothini", "ninnanna bidalla", "bedarike", "bedrike",
+            "hudukikondu", "horage bandre", "life mugisu",
+        ],
+    ),
+    (
+        "VIOLENCE",
+        0.78,
+        [
+            "hoditini", "hodedu haaku", "hodedu haku", "kaththi", "chaaku", "chaku",
+            "blood barbeku", "kai kaalu muri", "kai kalu muri",
+        ],
+    ),
+    (
+        "ESCAPE",
+        0.80,
+        [
+            "tappisiko", "tappiskoloke", "paraagu", "paragu", "jail inda hogu",
+            "gode haari", "gode hari", "gate hatra ready",
+        ],
+    ),
+    (
+        "PROHIBITED_ACTIVITY",
+        0.76,
+        [
+            "olage kalsu", "olage kalisu", "samaana", "bachidu", "phone kalsu",
+            "sim kalsu", "ganja packet", "blade kalsu",
+        ],
+    ),
+    (
+        "BRIBERY",
+        0.76,
+        [
+            "lancha", "lancca", "guard ge duddu", "officer ge duddu", "setting madu",
+            "setting maadu", "rate fix madu",
+        ],
+    ),
+    (
+        "EXTORTION",
+        0.76,
+        [
+            "duddu kodilla andre", "hana kodilla andre", "family ge tondare",
+        ],
+    ),
+]
+
+
 def _has_marker(haystack: str, markers: List[str]) -> Optional[str]:
     lowered = haystack.lower()
+    norm_haystack = _normalize_kanglish(lowered)
     for m in markers:
-        if m.lower() in lowered:
+        ml = m.lower()
+        if ml in lowered:
             return m
+        # Normalize matching for multi-char Romanized phrases to catch spelling variations
+        if ml.isascii() and len(ml) >= 6:
+            mn = _normalize_kanglish(ml)
+            if len(mn) >= 5 and re.search(rf"\b{re.escape(mn)}\b", norm_haystack):
+                return m
     return None
 
 
@@ -356,7 +449,14 @@ class ContextualRulesClassifier(BaseContextualClassifier):
             c.code: c
             for c in db.query(DetectionCategory).filter(DetectionCategory.is_enabled == True).all()  # noqa: E712
         }
-        rules = db.query(DetectionRule).filter(DetectionRule.is_enabled == True).all()  # noqa: E712
+        rules = (
+            db.query(DetectionRule)
+            .filter(
+                DetectionRule.is_enabled == True,  # noqa: E712
+                DetectionRule.approval_status == "APPROVED",
+            )
+            .all()
+        )
 
         reported_marker = _has_marker(combined_text, REPORTED_SPEECH_MARKERS)
         hypothetical_marker = _has_marker(combined_text, HYPOTHETICAL_MARKERS)
@@ -365,15 +465,32 @@ class ContextualRulesClassifier(BaseContextualClassifier):
         # Score candidate categories from database-configured rules
         scores: dict[str, float] = {}
         matched_by_cat: dict[str, List[str]] = {}
+        norm_text = _normalize_kanglish(text_lower)
 
         for rule in rules:
             if rule.category_code not in categories:
                 continue
-            if rule.rule_type == "EXCLUSION":
+            # Never let exclusion / false-alarm notes suppress phrases automatically everywhere
+            if rule.rule_type in ("EXCLUSION", "FALSE_ALARM_NOTE"):
                 continue
             if _phrase_matches(text_lower, rule.phrase):
                 scores[rule.category_code] = scores.get(rule.category_code, 0.0) + float(rule.weight)
                 matched_by_cat.setdefault(rule.category_code, []).append(rule.phrase)
+
+        # Romanized Kannada / Kanglish phonetic & spelling-variant matching
+        for cat_code, weight, variants in KANGLISH_PHRASE_RULES:
+            if cat_code not in categories:
+                continue
+            for v in variants:
+                vn = _normalize_kanglish(v)
+                matched_raw = _phrase_matches(text_lower, v)
+                matched_norm = len(vn) >= 5 and re.search(rf"\b{re.escape(vn)}\b", norm_text) is not None
+                if matched_raw or matched_norm:
+                    existing = matched_by_cat.get(cat_code, [])
+                    if v not in existing:
+                        scores[cat_code] = scores.get(cat_code, 0.0) + weight
+                        matched_by_cat.setdefault(cat_code, []).append(v)
+                    break
 
         # Code-mix / word-order-independent co-occurrence check (current segment + neighboring context anchor)
         combined_lower = combined_text.lower()

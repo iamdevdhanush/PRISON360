@@ -106,11 +106,13 @@ def test_smart_suggest_gate_pass_and_sla(client: TestClient):
             "prisoner_id": d["p1"]["id"], "visitor_id": d["vf"]["id"],
             "constable_id": d["c1"]["id"], "room_id": d["r1"]["id"],
             "start_time": d["t0"].isoformat(), "duration_minutes": 30,
+            "visit_purpose": "Family medical welfare update",
             "idempotency_key": uuid.uuid4().hex,
         },
     )
     assert b1.status_code == 201, b1.text
     asn = b1.json()
+    assert asn["visit_purpose"] == "Family medical welfare update"
 
     # Smart auto-allotment (visits_router.py) should rank c2 ahead of c1 (0 escorts today vs 1)
     sug = client.get(

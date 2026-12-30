@@ -1,9 +1,56 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Edit3, ShieldCheck, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { Check, Edit3, Play, ShieldCheck, Sparkles, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { formatDuration } from "@/lib/format";
 import { ContextBadge, PriorityBadge } from "@/components/Badges";
+
+interface PatternVisitCtx {
+  source_type: string;
+  source_id: string;
+  reference_code: string;
+  title: string;
+  prisoner_code?: string | null;
+  prisoner_name?: string | null;
+  visitor_name?: string | null;
+  category_code: string;
+  priority: string;
+  context_classification: string;
+  timestamp_sec: number;
+  excerpt: string;
+  surrounding_context: string;
+  replay_url?: string | null;
+}
+
+interface CrossVisitPatterns {
+  shared_visitors: Array<{
+    visitor_name: string;
+    visitor_code: string;
+    visit_count: number;
+    distinct_prisoners: number;
+    prisoners: string[];
+  }>;
+  repeat_prisoner_patterns: Array<{
+    prisoner_id: string;
+    prisoner_code: string;
+    prisoner_name: string;
+    category_code: string;
+    category_name: string;
+    count: number;
+    highest_priority: string;
+    matching_visits: PatternVisitCtx[];
+  }>;
+  repeated_phrase_patterns: Array<{
+    phrase: string;
+    occurrence_count: number;
+    distinct_conversations: number;
+    categories: string[];
+    matching_visits: PatternVisitCtx[];
+  }>;
+  interpretation_note?: string;
+}
 
 interface StandardizedResult {
   conversation_id: string;
@@ -95,6 +142,7 @@ export default function IntelligencePage() {
   const [loading, setLoading] = useState(false);
 
   const [detections, setDetections] = useState<RawDetection[]>([]);
+  const [patterns, setPatterns] = useState<CrossVisitPatterns | null>(null);
   const [reviewMsg, setReviewMsg] = useState("");
   const [correctTarget, setCorrectTarget] = useState<RawDetection | null>(null);
   const [corrCat, setCorrCat] = useState("Security-sensitive communication");
@@ -112,6 +160,7 @@ export default function IntelligencePage() {
 
   useEffect(() => {
     apiFetch<typeof status>("/intelligence/status").then(setStatus).catch(() => {});
+    apiFetch<CrossVisitPatterns>("/intelligence/patterns").then(setPatterns).catch(() => null);
     loadDetections();
   }, [loadDetections]);
 
@@ -484,6 +533,102 @@ export default function IntelligencePage() {
           </div>
         </div>
       )}
+
+      {/* Cross-Visit Patterns (with Context & Replay) */}
+      <section className="bg-white border border-canvas-border rounded-sm p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-canvas-border pb-3">
+          <div>
+            <h2 className="text-[14.5px] font-semibold text-ink">Cross-Visit Pattern Review</h2>
+            <p className="text-[12px] text-ink-secondary mt-0.5">
+              {patterns?.interpretation_note ||
+                "A repeated phrase or shared visit pattern is a reason to review surrounding context — never standalone proof of wrongdoing."}
+            </p>
+          </div>
+        </div>
+
+        {!patterns ||
+        (patterns.repeated_phrase_patterns.length === 0 &&
+          patterns.repeat_prisoner_patterns.length === 0 &&
+          patterns.shared_visitors.length === 0) ? (
+          <p className="text-[12.5px] text-ink-secondary">No repeated phrases or shared visit patterns recorded yet.</p>
+        ) : (
+          <div className="space-y-4">
+            {patterns.repeated_phrase_patterns.map((rp) => (
+              <div key={rp.phrase} className="border border-canvas-border rounded-sm p-3.5 bg-canvas/40 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-[12px] font-semibold px-2 py-0.5 bg-white border border-canvas-border rounded-sm">
+                      “{rp.phrase}”
+                    </span>
+                    <span className="text-[12px] font-medium text-ink">
+                      {rp.occurrence_count} matches across {rp.distinct_conversations} conversation(s)
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono text-ink-secondary">{rp.categories.join(", ")}</span>
+                </div>
+                <div className="grid gap-2">
+                  {rp.matching_visits.map((mv, idx) => (
+                    <div key={`${mv.source_id}-${idx}`} className="bg-white border border-canvas-border rounded-sm p-2.5 text-[12px] space-y-1">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-semibold text-ink">{mv.reference_code}</span>
+                          {mv.prisoner_code && <span className="text-ink-secondary">{mv.prisoner_name} ({mv.prisoner_code})</span>}
+                          {mv.visitor_name && <span className="text-ink-secondary">· Visitor: {mv.visitor_name}</span>}
+                          <ContextBadge context={mv.context_classification} />
+                        </div>
+                        {mv.replay_url && (
+                          <Link
+                            href={mv.replay_url}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-obsidian text-white rounded-sm text-[11px] font-medium"
+                          >
+                            <Play className="w-2.5 h-2.5 fill-current" /> Replay ({formatDuration(mv.timestamp_sec)})
+                          </Link>
+                        )}
+                      </div>
+                      <p className="text-ink">“{mv.excerpt}”</p>
+                      {mv.surrounding_context && (
+                        <p className="text-[11px] text-ink-secondary italic">Context: {mv.surrounding_context}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            {patterns.repeat_prisoner_patterns.map((rpp) => (
+              <div key={`${rpp.prisoner_id}-${rpp.category_code}`} className="border border-canvas-border rounded-sm p-3.5 bg-canvas/40 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <PriorityBadge priority={rpp.highest_priority} />
+                    <span className="font-semibold text-[13px] text-ink">
+                      {rpp.prisoner_name} ({rpp.prisoner_code}) — {rpp.category_name}
+                    </span>
+                  </div>
+                  <span className="text-[12px] font-mono text-ink-secondary">{rpp.count} occurrences</span>
+                </div>
+                <div className="grid gap-1.5">
+                  {rpp.matching_visits.slice(0, 4).map((mv, idx) => (
+                    <div key={`${mv.source_id}-${idx}`} className="bg-white border border-canvas-border rounded-sm px-3 py-2 text-[12px] flex items-center justify-between gap-2 flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <span className="font-mono text-[11px] mr-2 text-ink-secondary">{mv.reference_code}</span>
+                        <span className="text-ink">“{mv.excerpt}”</span>
+                        {mv.surrounding_context && (
+                          <span className="ml-2 text-[11px] text-ink-secondary italic">({mv.surrounding_context.slice(0, 120)})</span>
+                        )}
+                      </div>
+                      {mv.replay_url && (
+                        <Link href={mv.replay_url} className="text-[11px] font-semibold text-obsidian hover:underline shrink-0">
+                          Replay {formatDuration(mv.timestamp_sec)}
+                        </Link>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Ethical Guardrails & ML Training Readiness */}
       <div className="bg-[#F1F5F9] text-[#1D2418] p-5 rounded-lg border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">

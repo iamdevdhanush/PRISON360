@@ -135,9 +135,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setToast(incoming);
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       try {
-        navigator.vibrate([200, 100, 200]);
+        navigator.vibrate([250, 100, 250]);
       } catch {
         // ignore
+      }
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.36);
+        }
+      } catch {
+        // ignore autoplay restrictions before user gesture
       }
     }
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
@@ -155,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     setTimeout(() => {
       setToast((curr) => (curr?.id === incoming.id ? null : curr));
-    }, 7000);
+    }, 10000);
   }, []);
 
   useEffect(() => {
@@ -199,7 +220,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, [token, triggerPopup]);
 
-  const isPublicCall = pathname.startsWith("/call/");
+  const isPublicCall = pathname.startsWith("/call/") || pathname.startsWith("/booth/");
 
   useEffect(() => {
     if (isPublicCall) return;
@@ -240,6 +261,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             });
             lastMetricsAtRef.current = 0;
             triggerPopup(incoming);
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new CustomEvent("p360:notification", { detail: incoming }));
+            }
           }
         } catch {
           // ignore malformed messages
@@ -255,14 +279,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     connect();
+    const keepalive = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({ type: "ping" }));
+        } catch {
+          // ignore
+        }
+      }
+    }, 25000);
     const pollTimer = setInterval(() => {
       if (!wsOpen && !document.hidden) {
         loadNotifications();
       }
-    }, 15000);
+    }, 8000);
+    const onSync = () => loadNotifications();
+    const onVisibility = () => {
+      if (!document.hidden) loadNotifications();
+    };
+    window.addEventListener("p360:notifications-updated", onSync);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       closedByCleanup = true;
+      clearInterval(keepalive);
       clearInterval(pollTimer);
+      window.removeEventListener("p360:notifications-updated", onSync);
+      document.removeEventListener("visibilitychange", onVisibility);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (ws) ws.close();
     };
@@ -652,7 +694,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Live Notification Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#0F172A] text-white border border-white/10 rounded-xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.4)] p-4 animate-p360-enter">
+        <div className="fixed left-4 right-4 sm:left-auto sm:right-5 bottom-5 z-50 sm:w-96 bg-[#0F172A] text-white border border-white/10 rounded-xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.4)] p-4 animate-p360-enter">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 text-[12.5px] font-semibold text-white">
               <span className="w-2 h-2 rounded-full bg-[#60A5FA]" />

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import sys
+from pathlib import Path
 
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.db_seed import seed_database
-from app.models.entities import Role, User
+from app.models.entities import Prison, Prisoner, Role, Room, User, Visitor
 
 
 def create_super_admin(email: str, password: str, full_name: str, facility: str) -> int:
@@ -193,6 +195,139 @@ def seed_visit_demo() -> int:
         db.close()
 
 
+def export_records_json(out_path: str) -> int:
+    """Export prisons, prisoners (criminal details), rooms, and visitors to a portable JSON file."""
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        data = {
+            "prisons": [
+                {"code": p.code, "name": p.name, "location": p.location, "is_active": p.is_active}
+                for p in db.query(Prison).all()
+            ],
+            "prisoners": [
+                {
+                    "prisoner_code": p.prisoner_code,
+                    "official_ref": p.official_ref,
+                    "full_name": p.full_name,
+                    "prison_code": p.prison.code if p.prison else "KPR-DEFAULT",
+                    "block_ward": p.block_ward,
+                    "cell_number": p.cell_number,
+                    "age": p.age,
+                    "gender": p.gender,
+                    "admission_date": p.admission_date,
+                    "crime_category": p.crime_category,
+                    "ipc_sections": p.ipc_sections,
+                    "case_number": p.case_number,
+                    "custody_type": p.custody_type,
+                    "risk_level": p.risk_level,
+                    "record_status": p.record_status,
+                    "is_active": p.is_active,
+                    "calling_allowed": p.calling_allowed,
+                    "admin_notes": p.admin_notes,
+                }
+                for p in db.query(Prisoner).all()
+            ],
+            "rooms": [
+                {"room_number": r.room_number, "location": r.location, "is_active": r.is_active}
+                for r in db.query(Room).all()
+            ],
+            "visitors": [
+                {
+                    "visitor_code": v.visitor_code,
+                    "full_name": v.full_name,
+                    "phone": v.phone,
+                    "relationship_type": v.relationship_type,
+                    "id_proof_type": v.id_proof_type,
+                    "id_proof_number": v.id_proof_number,
+                    "is_active": v.is_active,
+                }
+                for v in db.query(Visitor).all()
+            ],
+        }
+        Path(out_path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(
+            f"Exported {len(data['prisons'])} prisons, {len(data['prisoners'])} prisoners, "
+            f"{len(data['rooms'])} rooms, {len(data['visitors'])} visitors to {out_path}"
+        )
+        return 0
+    finally:
+        db.close()
+
+
+def import_records_json(in_path: str) -> int:
+    """Import prisons, prisoners (criminal details), rooms, and visitors idempotently from JSON."""
+    p_file = Path(in_path)
+    if not p_file.is_file():
+        print(f"Error: File not found: {in_path}", file=sys.stderr)
+        return 1
+    data = json.loads(p_file.read_text(encoding="utf-8"))
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_database(db)
+        prison_by_code = {}
+        for pr in data.get("prisons", []):
+            existing = db.query(Prison).filter(Prison.code == pr["code"]).first()
+            if not existing:
+                existing = Prison(**pr)
+                db.add(existing)
+                db.flush()
+            prison_by_code[existing.code] = existing
+        default_prison = db.query(Prison).first()
+        if not default_prison:
+            default_prison = Prison(code="KPR-DEFAULT", name="Central Prison", location="Karnataka", is_active=True)
+            db.add(default_prison)
+            db.flush()
+
+        added_p = 0
+        for row in data.get("prisoners", []):
+            if db.query(Prisoner).filter(Prisoner.prisoner_code == row["prisoner_code"]).first():
+                continue
+            pr_obj = prison_by_code.get(row.get("prison_code") or "") or default_prison
+            db.add(
+                Prisoner(
+                    prisoner_code=row["prisoner_code"],
+                    official_ref=row.get("official_ref") or row["prisoner_code"],
+                    full_name=row["full_name"],
+                    prison_id=pr_obj.id,
+                    block_ward=row.get("block_ward") or "",
+                    cell_number=row.get("cell_number") or "",
+                    age=row.get("age"),
+                    gender=row.get("gender"),
+                    admission_date=row.get("admission_date"),
+                    crime_category=row.get("crime_category") or "",
+                    ipc_sections=row.get("ipc_sections") or "",
+                    case_number=row.get("case_number") or row.get("official_ref") or row["prisoner_code"],
+                    custody_type=row.get("custody_type") or "Under-trial",
+                    risk_level=row.get("risk_level") or "STANDARD",
+                    record_status=row.get("record_status") or "ACTIVE",
+                    is_active=bool(row.get("is_active", True)),
+                    calling_allowed=bool(row.get("calling_allowed", True)),
+                    admin_notes=row.get("admin_notes") or "",
+                )
+            )
+            added_p += 1
+
+        added_r = 0
+        for rm in data.get("rooms", []):
+            if not db.query(Room).filter(Room.room_number == rm["room_number"]).first():
+                db.add(Room(**rm))
+                added_r += 1
+
+        added_v = 0
+        for vis in data.get("visitors", []):
+            if not db.query(Visitor).filter(Visitor.visitor_code == vis["visitor_code"]).first():
+                db.add(Visitor(**vis))
+                added_v += 1
+
+        db.commit()
+        print(f"Imported {added_p} prisoners, {added_r} rooms, {added_v} visitors from {in_path}")
+        return 0
+    finally:
+        db.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PRISON360 Admin CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -201,6 +336,11 @@ def main() -> int:
     sub.add_parser("seed-visit-demo", help="Idempotently seed Super Admin, 10 constables, rooms, prisoners, visitors & shifts")
     sub.add_parser("seed-visitor-history-demo", help="Idempotently seed 1 demo prisoner, 3 visitors, 5 dated visits & 5 synthetic WAV recordings")
     sub.add_parser("seed-prisoners-showcase", help="Idempotently push 10 prisoner records ONLY (no static visitors)")
+
+    exp = sub.add_parser("export-records", help="Export prisons, prisoners, rooms, and visitors to a portable JSON file")
+    exp.add_argument("--out", default="records_export.json", help="Output JSON file path")
+    imp = sub.add_parser("import-records", help="Import prisons, prisoners, rooms, and visitors from JSON into this DB")
+    imp.add_argument("--file", default="records_export.json", help="Input JSON file path")
 
     sa = sub.add_parser("create-super-admin", help="Create the initial SUPER_ADMIN account")
     sa.add_argument("--email", required=True, help="Login email / ID for Super Admin")
@@ -235,6 +375,10 @@ def main() -> int:
             return 0
         finally:
             db.close()
+    if args.command == "export-records":
+        return export_records_json(args.out)
+    if args.command == "import-records":
+        return import_records_json(args.file)
     if args.command == "create-super-admin":
         password = args.password
         if not password:

@@ -68,6 +68,11 @@ def ensure_additive_columns() -> None:
             ("photo_url", "VARCHAR(500)"),
             ("age", "INTEGER"),
             ("gender", "VARCHAR(20)"),
+            ("crime_category", "VARCHAR(80) DEFAULT ''"),
+            ("ipc_sections", "VARCHAR(160) DEFAULT ''"),
+            ("case_number", "VARCHAR(100) DEFAULT ''"),
+            ("custody_type", "VARCHAR(40) DEFAULT 'Under-trial'"),
+            ("risk_level", "VARCHAR(20) DEFAULT 'STANDARD'"),
             ("is_active", "BOOLEAN DEFAULT TRUE"),
         ],
         "recordings": [
@@ -81,8 +86,23 @@ def ensure_additive_columns() -> None:
             ("assignment_id", "VARCHAR(36)"),
         ],
         "assignments": [
+            ("visit_purpose", "TEXT DEFAULT ''"),
             ("gate_pass_token", "VARCHAR(120)"),
             ("visitor_checked_in_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
+        ],
+        "detection_rules": [
+            ("approval_status", "VARCHAR(20) DEFAULT 'APPROVED'"),
+            ("proposed_by_id", "VARCHAR(36)"),
+            ("reviewed_by_id", "VARCHAR(36)"),
+            ("proposal_note", "TEXT DEFAULT ''"),
+        ],
+        "incidents": [
+            ("escalated_by_id", "VARCHAR(36)"),
+            ("escalated_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
+            ("escalation_note", "TEXT DEFAULT ''"),
+            ("closure_approved_by_id", "VARCHAR(36)"),
+            ("closure_approved_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
+            ("closure_note", "TEXT DEFAULT ''"),
         ],
     }
     inspector = inspect(engine)

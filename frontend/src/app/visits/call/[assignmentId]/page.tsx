@@ -82,8 +82,12 @@ interface CallStateRes {
     visitor_relationship?: string;
     constable_name?: string;
     constable_badge?: string;
+    reassignment_notice?: string | null;
     status: string;
   };
+  is_legal_visit?: boolean;
+  monitoring_allowed?: boolean;
+  saved_recording_id?: string | null;
   session_code?: string;
   session_status: string;
   started_at?: string | null;
@@ -107,6 +111,8 @@ interface CallStateRes {
 interface JoinLinksRes {
   prisoner_path: string;
   visitor_path: string;
+  kiosk_prisoner_path?: string | null;
+  kiosk_visitor_path?: string | null;
   live_session_id: string;
   session_code: string;
 }
@@ -145,6 +151,8 @@ export default function JuryCallMonitorPage() {
   const [endedAt, setEndedAt] = useState<string | null>(null);
   const [callDurationSec, setCallDurationSec] = useState(0);
   const [error, setError] = useState("");
+  const [helpAlert, setHelpAlert] = useState("");
+  const [savedRecordingId, setSavedRecordingId] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
 
   // Optional manual test input (for verifying contextual suppression/flagging offline)
@@ -187,6 +195,7 @@ export default function JuryCallMonitorPage() {
       setItems(st.items || []);
       setPresence(st.presence);
       setJoinLinks(links);
+      if (st.saved_recording_id) setSavedRecordingId(st.saved_recording_id);
       if (st.ended_at) setEndedAt(st.ended_at);
       if (st.duration_seconds) setCallDurationSec(st.duration_seconds);
       setError("");
@@ -244,7 +253,12 @@ export default function JuryCallMonitorPage() {
             setPresence((p) => ({ ...p, call_status: "STOPPED" }));
             if (data.ended_at) setEndedAt(data.ended_at);
             if (typeof data.duration_seconds === "number") setCallDurationSec(data.duration_seconds);
+            if (data.saved_recording_id) setSavedRecordingId(data.saved_recording_id);
             setStatusNote("Call session ended.");
+          } else if (data.type === "call.help" && data.message) {
+            setHelpAlert(String(data.message));
+          } else if (data.type === "call.reassigned") {
+            void loadState();
           }
         } catch {
           // ignore
@@ -328,6 +342,17 @@ export default function JuryCallMonitorPage() {
     }
   }
 
+  const isLocalhostOrigin =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+  const roomCodeForKiosk = state?.assignment.room_number || "MR-01";
+  const kioskPrisonerUrl = origin
+    ? `${origin}${joinLinks?.kiosk_prisoner_path || `/booth/${encodeURIComponent(roomCodeForKiosk)}/prisoner`}`
+    : "";
+  const kioskVisitorUrl = origin
+    ? `${origin}${joinLinks?.kiosk_visitor_path || `/booth/${encodeURIComponent(roomCodeForKiosk)}/visitor`}`
+    : "";
+
   const flaggedAlerts = items.filter((x) => x.alert !== null);
   const asrProvider = state?.asr_engine?.provider || "sarvam";
   const asrModel = state?.asr_engine?.model_size || "saaras:v4";
@@ -386,14 +411,55 @@ export default function JuryCallMonitorPage() {
         <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[13px] text-red-700">{error}</div>
       )}
 
-      {/* End-Call Status Banner */}
-      {endedAt && (
-        <div className="p-3 rounded bg-[#F3F2EC] border border-[#DCD8C8] text-[12.5px] text-[#24372B] flex items-center justify-between gap-2">
+      {state?.is_legal_visit && state?.monitoring_allowed === false && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[13px] text-emerald-900 font-medium flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0 text-emerald-700" />
           <span>
-            <strong>Call Ended:</strong>{" "}
-            {new Date(endedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+            <strong>Privileged Legal Advocate Visit:</strong> Recording and AI screening are disabled by policy.
           </span>
-          <span className="font-mono font-semibold">Total Duration: {fmtMMSS(callDurationSec)}</span>
+        </div>
+      )}
+
+      {state?.assignment.reassignment_notice && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-900 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700" />
+          <span>
+            <strong>Visit Updated:</strong> {state.assignment.reassignment_notice}
+          </span>
+        </div>
+      )}
+
+      {helpAlert && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-[13px] text-red-900 font-semibold flex items-center justify-between gap-2">
+          <span>{helpAlert}</span>
+          <button type="button" onClick={() => setHelpAlert("")} className="text-[11px] underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* End-Call Status Banner + Replay Link */}
+      {(endedAt || savedRecordingId) && (
+        <div className="p-3 rounded bg-[#F3F2EC] border border-[#DCD8C8] text-[12.5px] text-[#24372B] flex flex-wrap items-center justify-between gap-2">
+          <span>
+            {endedAt ? (
+              <>
+                <strong>Call Ended:</strong>{" "}
+                {new Date(endedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST ·{" "}
+                <span className="font-mono font-semibold">{fmtMMSS(callDurationSec)}</span>
+              </>
+            ) : (
+              <strong>Call recording ready for review</strong>
+            )}
+          </span>
+          {savedRecordingId && (
+            <Link
+              href={`/recordings?id=${encodeURIComponent(savedRecordingId)}`}
+              className="px-3 py-1 bg-[#141619] text-white rounded text-[12px] font-semibold hover:bg-[#252930]"
+            >
+              Replay Saved Recording →
+            </Link>
+          )}
         </div>
       )}
 
@@ -436,6 +502,52 @@ export default function JuryCallMonitorPage() {
                   ? "Waiting for Peer"
                   : "Waiting"}
           </div>
+        </div>
+      </div>
+
+      {/* Fixed Booth Kiosk Mode (Setup Once — Zero Link Sharing Per Visit) */}
+      <div className="bg-[#EAF3ED] border border-[#B6D6C1] rounded-lg p-3.5 space-y-2.5 text-[12.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong className="text-[#153523]">Fixed Booth Kiosk (Setup Once per Room — Recommended)</strong>
+            <span className="text-[#36462E] ml-2">
+              Keep these permanent URLs open on Room {roomCodeForKiosk} booth phones; every booked visit auto-loads with zero manual link copying.
+            </span>
+          </div>
+          {isLocalhostOrigin && (
+            <span className="px-2 py-0.5 rounded bg-[#FEF2DA] border border-[#EBD2A0] text-[#8A4D09] text-[11px] font-semibold">
+              Open dashboard via HTTPS tunnel so phone URLs are reachable
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {[
+            { key: "kiosk-p" as const, label: `Room ${roomCodeForKiosk} · Prisoner Kiosk`, url: kioskPrisonerUrl },
+            { key: "kiosk-v" as const, label: `Room ${roomCodeForKiosk} · Visitor Kiosk`, url: kioskVisitorUrl },
+          ].map((k) => (
+            <div key={k.key} className="bg-white border border-[#B6D6C1] rounded-md p-2.5 flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold text-[#254C33]">{k.label}</div>
+                <div className="font-mono text-[11px] text-slate-600 truncate">{k.url}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyUrl(k.key === "kiosk-p" ? "prisoner" : "visitor", k.url)}
+                className="px-2.5 py-1 bg-[#153523] text-white text-[11.5px] font-semibold rounded shrink-0"
+              >
+                Copy Kiosk URL
+              </button>
+              <a
+                href={k.url || "#"}
+                target="_blank"
+                rel="noreferrer"
+                className="p-1.5 border border-slate-200 rounded text-slate-700 hover:bg-slate-50"
+                title="Open fixed booth kiosk"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          ))}
         </div>
       </div>
 

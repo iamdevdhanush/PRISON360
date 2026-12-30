@@ -12,7 +12,6 @@ import {
   Play,
   Search,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -137,8 +136,16 @@ interface HistoryResponse {
     prisoner_code: string;
     official_ref: string;
     full_name: string;
+    age?: number | null;
+    gender?: string | null;
     block_ward: string;
     cell_number: string;
+    crime_category?: string;
+    ipc_sections?: string;
+    case_number?: string;
+    custody_type?: string;
+    risk_level?: string;
+    admin_notes?: string;
     record_status: string;
   };
   filter: {
@@ -157,6 +164,16 @@ interface HistoryResponse {
   visitors_summary: VisitorSummaryItem[];
   visits: VisitHistoryItem[];
   transcript_matches: TranscriptMatchItem[];
+  access_history?: Array<{
+    id: string;
+    actor_email: string;
+    actor_name: string;
+    actor_role: string;
+    action: string;
+    access_reason: string;
+    transcript_query?: string | null;
+    timestamp: string;
+  }>;
 }
 
 function reviewBadge(status?: string) {
@@ -168,18 +185,18 @@ function reviewBadge(status?: string) {
 }
 
 export default function VisitorHistoryPage() {
-  const { hasPermission } = useAuth();
-  const isAdmin = hasPermission("*");
+  useAuth();
 
-  // Prisoner search & selection
+  // Prisoner ID / search lookup (starts clean — no static card dump)
   const [prisonerSearch, setPrisonerSearch] = useState("");
   const [prisoners, setPrisoners] = useState<PrisonerOption[]>([]);
-  const [loadingPrisoners, setLoadingPrisoners] = useState(true);
+  const [loadingPrisoners, setLoadingPrisoners] = useState(false);
   const [selectedPrisonerId, setSelectedPrisonerId] = useState("");
 
   // Date & transcript filters
   const [rangePreset, setRangePreset] = useState<"6m" | "1y" | "custom" | "all">("1y");
   const [selectedVisitorId, setSelectedVisitorId] = useState("");
+  const [accessReason, setAccessReason] = useState("Alert verification & case review");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [transcriptInput, setTranscriptInput] = useState("");
@@ -189,8 +206,6 @@ export default function VisitorHistoryPage() {
   const [history, setHistory] = useState<HistoryResponse | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [error, setError] = useState("");
-  const [seedingDemo, setSeedingDemo] = useState(false);
-  const [demoNotice, setDemoNotice] = useState("");
 
   // Selected visit + Audio player
   const [selectedVisitId, setSelectedVisitId] = useState("");
@@ -201,50 +216,65 @@ export default function VisitorHistoryPage() {
   const stopAtRef = useRef<number | null>(null);
   const pendingSeekRef = useRef<{ visitId: string; sec: number; endSec?: number } | null>(null);
 
-  const urlAppliedRef = useRef(false);
-
-  const loadPrisoners = useCallback(async (queryText: string) => {
+  const loadPrisoners = useCallback(async (queryText: string, autoPickExact = false) => {
+    const trimmed = queryText.trim();
+    if (!trimmed) {
+      setPrisoners([]);
+      return;
+    }
     setLoadingPrisoners(true);
+    setError("");
     try {
-      const q = queryText.trim() ? `?search=${encodeURIComponent(queryText.trim())}` : "";
-      const list = await apiFetch<PrisonerOption[]>(`/visitor-history/prisoners${q}`);
-      setPrisoners(Array.isArray(list) ? list : []);
-      if (list.length > 0) {
-        setSelectedPrisonerId((prev) => {
-          if (typeof window !== "undefined" && !urlAppliedRef.current) {
-            urlAppliedRef.current = true;
-            const sp = new URLSearchParams(window.location.search);
-            const paramPid = sp.get("prisoner_id");
-            const paramVid = sp.get("visitor_id");
-            if (paramVid) setSelectedVisitorId(paramVid);
-            if (paramPid) {
-              const matched = list.find((p) => p.id === paramPid || p.prisoner_code === paramPid);
-              if (matched) return matched.id;
-              return paramPid;
-            }
-          }
-          if (prev && list.some((p) => p.id === prev)) return prev;
-          // Prefer a prisoner who actually has visits when auto-selecting initially
-          const withVisits = list.find((p) => p.visit_count > 0);
-          return (withVisits || list[0]).id;
-        });
-      } else {
-        setSelectedPrisonerId("");
-        setHistory(null);
+      const list = await apiFetch<PrisonerOption[]>(
+        `/visitor-history/prisoners?search=${encodeURIComponent(trimmed)}`
+      );
+      const items = Array.isArray(list) ? list : [];
+      setPrisoners(items);
+      if (autoPickExact) {
+        const exact = items.find(
+          (p) =>
+            p.prisoner_code.toLowerCase() === trimmed.toLowerCase() ||
+            (p.official_ref || "").toLowerCase() === trimmed.toLowerCase()
+        );
+        if (exact) {
+          setSelectedPrisonerId(exact.id);
+          setSelectedVisitorId("");
+          setSelectedVisitId("");
+          setPrisoners([]);
+        } else if (items.length === 1) {
+          setSelectedPrisonerId(items[0].id);
+          setSelectedVisitorId("");
+          setSelectedVisitId("");
+          setPrisoners([]);
+        } else if (items.length === 0) {
+          setSelectedPrisonerId("");
+          setHistory(null);
+          setError(`No prisoner found matching "${trimmed}".`);
+        }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load prisoners.");
+      setError(err instanceof Error ? err.message : "Failed to search prisoners.");
     } finally {
       setLoadingPrisoners(false);
     }
   }, []);
 
+  // Only auto-load if ?prisoner_id=... is explicitly provided in the URL
   useEffect(() => {
-    const t = setTimeout(() => {
-      loadPrisoners(prisonerSearch);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [prisonerSearch, loadPrisoners]);
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const paramPid = sp.get("prisoner_id");
+    const paramVid = sp.get("visitor_id");
+    if (paramVid) setSelectedVisitorId(paramVid);
+    if (paramPid) {
+      setSelectedPrisonerId(paramPid);
+    }
+  }, []);
+
+  function handleLookupSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void loadPrisoners(prisonerSearch, true);
+  }
 
   const loadHistory = useCallback(async () => {
     if (!selectedPrisonerId) return;
@@ -255,6 +285,7 @@ export default function VisitorHistoryPage() {
       const params = new URLSearchParams({
         prisoner_id: selectedPrisonerId,
         range_preset: rangePreset,
+        access_reason: accessReason.trim() || "Authorised monitoring & case review",
       });
       if (selectedVisitorId) {
         params.set("visitor_id", selectedVisitorId);
@@ -278,7 +309,7 @@ export default function VisitorHistoryPage() {
     } finally {
       setLoadingHistory(false);
     }
-  }, [selectedPrisonerId, selectedVisitorId, rangePreset, customStart, customEnd, activeTranscriptQuery]);
+  }, [selectedPrisonerId, selectedVisitorId, rangePreset, customStart, customEnd, activeTranscriptQuery, accessReason]);
 
   useEffect(() => {
     loadHistory();
@@ -313,71 +344,29 @@ export default function VisitorHistoryPage() {
     setSelectedVisitId(match.visit_id);
   }
 
-  async function handleSeedDemo() {
-    setSeedingDemo(true);
-    setError("");
-    setDemoNotice("");
-    try {
-      const res = await apiFetch<{ prisoner_id: string; prisoner_code: string; message: string }>(
-        "/visitor-history/seed-demo",
-        { method: "POST" }
-      );
-      setDemoNotice(res.message);
-      setPrisonerSearch(res.prisoner_code);
-      await loadPrisoners(res.prisoner_code);
-      setSelectedPrisonerId(res.prisoner_id);
-      setRangePreset("1y");
-      setActiveTranscriptQuery("");
-      setTranscriptInput("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load demo records.");
-    } finally {
-      setSeedingDemo(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-canvas-border pb-4">
         <div>
           <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
-            Recorded Audio Analysis · Authorised Retrieval
+            Criminal Record · Previous Visitors &amp; Audio
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink mt-1 flex items-center gap-2">
             <History className="w-6 h-6 text-[#4A5D3F]" /> Visitor History
           </h1>
           <p className="text-[13.5px] text-ink-secondary mt-0.5">
-            Retrieve past visits, unique visitor counts, authorised conversation recordings, and timestamped transcripts for a selected prisoner.
+            Enter a Criminal / Prisoner ID to fetch structured case details, previous visitors, and available conversation recordings.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {isAdmin && (
-            <button
-              type="button"
-              disabled={seedingDemo}
-              onClick={handleSeedDemo}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF6E6] border border-[#3B82F6] hover:bg-[#F3EBD0] text-[#36462E] text-[12px] font-semibold rounded-lg disabled:opacity-50"
-            >
-              {seedingDemo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[#B88C28]" />}
-              {seedingDemo ? "Loading 5-Visit Demo…" : "Load 5-Visit Jury Demo"}
-            </button>
-          )}
-          <Link
-            href="/recordings"
-            className="px-3 py-1.5 bg-white border border-canvas-border hover:border-obsidian rounded-lg text-[12.5px] font-medium text-ink"
-          >
-            Recorded Audio Analysis
-          </Link>
-        </div>
+        <Link
+          href="/recordings"
+          className="px-3 py-1.5 bg-white border border-canvas-border hover:border-obsidian rounded-lg text-[12.5px] font-medium text-ink self-start sm:self-auto"
+        >
+          Recorded Audio Analysis
+        </Link>
       </div>
-
-      {demoNotice && (
-        <div className="p-3 bg-[#EAF3ED] border border-[#B6D6C1] text-[12.5px] text-[#254C33] rounded-lg">
-          {demoNotice}
-        </div>
-      )}
 
       {error && (
         <div className="p-3 bg-critical-soft border border-critical/30 text-[12.5px] text-critical-dark rounded-lg flex items-center gap-2">
@@ -386,70 +375,131 @@ export default function VisitorHistoryPage() {
         </div>
       )}
 
-      {/* 1. Prisoner Search & Selection */}
+      {/* 1. Dynamic Criminal ID Lookup (No static grid dump) */}
       <section className="bg-white border border-canvas-border rounded-lg p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="text-[12px] font-semibold uppercase tracking-wider text-ink-secondary">
-            1. Select Prisoner (Search by Name or Prisoner ID)
-          </div>
-          <div className="relative w-full sm:w-80">
+        <form onSubmit={handleLookupSubmit} className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <label className="text-[12px] font-semibold uppercase tracking-wider text-ink-secondary shrink-0">
+            Criminal / Prisoner ID:
+          </label>
+          <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-ink-tertiary" />
             <input
               value={prisonerSearch}
-              onChange={(e) => setPrisonerSearch(e.target.value)}
-              placeholder="Search name or ID (e.g. KPR-DEMO-501)…"
-              className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-canvas-border rounded-lg text-[13px] focus:outline-none focus:border-obsidian"
+              onChange={(e) => {
+                const v = e.target.value;
+                setPrisonerSearch(v);
+                if (!v.trim()) setPrisoners([]);
+              }}
+              placeholder="Enter Criminal ID or Name (e.g. KPR-204, KPR-207)…"
+              className="w-full pl-8 pr-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] font-mono focus:outline-none focus:border-obsidian"
             />
           </div>
-        </div>
+          <button
+            type="submit"
+            disabled={loadingPrisoners || !prisonerSearch.trim()}
+            className="px-4 py-2 bg-[#141619] hover:bg-[#252930] disabled:opacity-50 text-white text-[12.5px] font-semibold rounded-lg shrink-0"
+          >
+            {loadingPrisoners ? "Looking up…" : "Look Up History"}
+          </button>
+        </form>
 
-        {loadingPrisoners ? (
-          <div className="text-[12.5px] text-ink-secondary py-2 flex items-center gap-2">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Searching prisoner records…
-          </div>
-        ) : prisoners.length === 0 ? (
-          <div className="p-4 bg-canvas border border-canvas-border rounded-lg text-[12.5px] text-ink-secondary">
-            No matching prisoners found. {isAdmin ? "Click 'Load 5-Visit Jury Demo' above or register prisoners first." : ""}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 max-h-40 overflow-y-auto">
-            {prisoners.map((p) => {
-              const active = p.id === selectedPrisonerId;
-              return (
+        {prisoners.length > 1 && (
+          <div className="space-y-1.5 pt-2 border-t border-canvas-border">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+              Multiple matches found — choose exact Prisoner ID:
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {prisoners.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => {
                     setSelectedPrisonerId(p.id);
+                    setPrisonerSearch(p.prisoner_code);
+                    setPrisoners([]);
                     setSelectedVisitorId("");
                     setSelectedVisitId("");
                     setPlaying(false);
                   }}
-                  className={`text-left p-3 rounded-lg border transition-colors ${
-                    active
-                      ? "bg-[#FAF6E6] border-[#4A5D3F] ring-1 ring-[#4A5D3F]"
-                      : "bg-canvas border-canvas-border hover:border-obsidian/40"
-                  }`}
+                  className="text-left p-2.5 rounded-lg border bg-canvas border-canvas-border hover:border-obsidian transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11.5px] font-semibold text-[#36462E]">{p.prisoner_code}</span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-lg bg-white border border-canvas-border text-ink-secondary">
-                      {p.visit_count} visit{p.visit_count !== 1 ? "s" : ""}
-                    </span>
+                    <span className="text-[11px] font-mono text-ink-secondary">{p.visit_count} visit{p.visit_count !== 1 ? "s" : ""}</span>
                   </div>
-                  <div className="text-[13px] font-semibold text-ink mt-1 truncate">{p.full_name}</div>
+                  <div className="text-[13px] font-semibold text-ink mt-0.5 truncate">{p.full_name}</div>
                   <div className="text-[11px] text-ink-tertiary truncate">
                     {p.block_ward || "—"}{p.cell_number ? ` · ${p.cell_number}` : ""}
                   </div>
                 </button>
-              );
-            })}
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!history && !loadingHistory && !error && (
+          <p className="text-[12.5px] text-ink-secondary">
+            Enter a unique Criminal ID above and press <strong>Look Up History</strong> to inspect criminal case details, previous visitors, and authorised conversation recordings.
+          </p>
+        )}
+
+        {loadingHistory && (
+          <div className="text-[12.5px] text-ink-secondary flex items-center gap-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Fetching criminal details &amp; previous visitor history…
           </div>
         )}
       </section>
 
       {history && (
         <>
+          {/* Structured Criminal / Prisoner Information Banner */}
+          <section className="bg-white border border-canvas-border rounded-sm p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-canvas-border pb-2.5">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-[12px] font-bold px-2 py-0.5 rounded bg-[#FAF6E6] border border-[#E2DCC5] text-[#36462E]">
+                    {history.prisoner.prisoner_code}
+                  </span>
+                  <h2 className="text-[16px] font-bold text-ink">{history.prisoner.full_name}</h2>
+                  {(history.prisoner.age || history.prisoner.gender) && (
+                    <span className="text-[12px] text-ink-secondary">
+                      · {[history.prisoner.age ? `${history.prisoner.age} yrs` : null, history.prisoner.gender].filter(Boolean).join(", ")}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Link
+                href={`/prisoners/${history.prisoner.id}/360`}
+                className="text-[12px] font-semibold text-[#153523] hover:underline"
+              >
+                Open Prisoner 360° Dossier →
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[12px]">
+              <div className="bg-canvas border border-canvas-border rounded-sm px-2.5 py-1.5">
+                <div className="text-[10.5px] uppercase text-ink-tertiary">Block / Cell</div>
+                <div className="font-medium text-ink">{history.prisoner.block_ward || "—"} / {history.prisoner.cell_number || "—"}</div>
+              </div>
+              <div className="bg-canvas border border-canvas-border rounded-sm px-2.5 py-1.5">
+                <div className="text-[10.5px] uppercase text-ink-tertiary">Custody / Risk</div>
+                <div className="font-medium text-ink">{history.prisoner.custody_type || "Under-trial"} · {history.prisoner.risk_level || "STANDARD"}</div>
+              </div>
+              <div className="bg-canvas border border-canvas-border rounded-sm px-2.5 py-1.5">
+                <div className="text-[10.5px] uppercase text-ink-tertiary">IPC / Act</div>
+                <div className="font-mono font-medium text-ink">{history.prisoner.ipc_sections || "—"}</div>
+              </div>
+              <div className="bg-canvas border border-canvas-border rounded-sm px-2.5 py-1.5">
+                <div className="text-[10.5px] uppercase text-ink-tertiary">Case Ref / Category</div>
+                <div className="font-medium text-ink truncate">{history.prisoner.crime_category || history.prisoner.case_number || history.prisoner.official_ref || "—"}</div>
+              </div>
+            </div>
+            {history.prisoner.admin_notes && (
+              <div className="text-[12px] text-ink-secondary">
+                <strong>Case Notes:</strong> {history.prisoner.admin_notes}
+              </div>
+            )}
+          </section>
+
           {/* 2. Date Range & Transcript Search Filters */}
           <section className="bg-white border border-canvas-border rounded-lg p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -567,6 +617,18 @@ export default function VisitorHistoryPage() {
                 ))}
               </div>
             )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-canvas-border text-[12px]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                Reason Opened (Logged):
+              </span>
+              <input
+                value={accessReason}
+                onChange={(e) => setAccessReason(e.target.value)}
+                placeholder="Reason for opening prisoner history…"
+                className="flex-1 min-w-[220px] px-2.5 py-1 bg-canvas border border-canvas-border rounded-sm text-[12px]"
+              />
+            </div>
           </section>
 
           {/* 3. Dynamic Summary Metrics */}
