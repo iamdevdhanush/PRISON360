@@ -21,11 +21,11 @@ export function PageHeader({
   return (
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E2E8F0]">
       <div className="space-y-1 min-w-0">
-        <h1 className="m-0 font-display text-[26px] font-bold tracking-[-0.03em] text-[#0F172A]">
+        <h1 className="m-0 font-display text-[30px] font-extrabold tracking-[-0.035em] text-[#0F172A]">
           {title}
         </h1>
         {description && (
-          <p className="text-[13.5px] text-[#64748B] m-0 leading-relaxed max-w-2xl">
+          <p className="text-[14.5px] font-medium text-[#64748B] m-0 leading-relaxed max-w-2xl">
             {description}
           </p>
         )}

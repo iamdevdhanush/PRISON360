@@ -601,39 +601,39 @@ export default function LiveMonitoringPage() {
         </div>
       )}
 
-      {/* Fast Horizontal Call Setup Strip — Zero Wasted Column */}
+      {/* Clean Horizontal Call Setup Strip — Prisoner & Visitor Only */}
       <section className="bg-white border border-[#E2E8F0] rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-          <div className="lg:col-span-4 space-y-1">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+          <div className={`${sources.length > 0 ? "md:col-span-5" : "md:col-span-7"} space-y-1`}>
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1">
-                <User className="w-3 h-3" /> Prisoner Profile
+              <label className="text-[11.5px] font-bold uppercase tracking-wider text-[#475569] flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5" /> Prisoner Profile
               </label>
               {selectedPrisoner && (
                 <Link
                   href={`/prisoners/${selectedPrisoner.id}/360`}
-                  className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
+                  className="text-[11.5px] font-bold text-[#1D4ED8] hover:underline"
                 >
                   Open 360° ↗
                 </Link>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="relative w-32 shrink-0 hidden sm:block">
-                <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+            <div className="flex items-center gap-2">
+              <div className="relative w-36 shrink-0 hidden sm:block">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
                 <input
                   value={prisonerSearch}
                   onChange={(e) => setPrisonerSearch(e.target.value)}
                   disabled={isRunning}
                   placeholder="ID / name"
-                  className="w-full h-9 pl-7 pr-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[12px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+                  className="w-full h-10 pl-8 pr-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[13px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
                 />
               </div>
               <select
                 value={selectedPrisonerId}
                 onChange={(e) => setSelectedPrisonerId(e.target.value)}
                 disabled={isRunning}
-                className="flex-1 min-w-0 h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+                className="flex-1 min-w-0 h-10 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[13px] font-medium text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
               >
                 <option value="">Unlinked (Emergency)</option>
                 {filteredPrisoners.map((p) => (
@@ -645,15 +645,15 @@ export default function LiveMonitoringPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-3 space-y-1">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <div className={`${sources.length > 0 ? "md:col-span-4" : "md:col-span-5"} space-y-1`}>
+            <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#475569]">
               Visitor (Optional)
             </label>
             <select
               value={selectedVisitorId}
               onChange={(e) => setSelectedVisitorId(e.target.value)}
               disabled={isRunning}
-              className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+              className="w-full h-10 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[13px] font-medium text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
             >
               <option value="">Optional visitor</option>
               {visitors.map((v) => (
@@ -664,32 +664,16 @@ export default function LiveMonitoringPage() {
             </select>
           </div>
 
-          <div className="lg:col-span-2 space-y-1">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-              Chunk Interval
-            </label>
-            <select
-              value={chunkSeconds}
-              onChange={(e) => setChunkSeconds(Number(e.target.value))}
-              disabled={isRunning}
-              className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
-            >
-              <option value={15}>15s (Fastest)</option>
-              <option value={30}>30s (Context)</option>
-              <option value={60}>60s (Long)</option>
-            </select>
-          </div>
-
-          <div className="lg:col-span-3 space-y-1">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-              Audio Source / Session
-            </label>
-            {sources.length > 0 ? (
+          {sources.length > 0 && (
+            <div className="md:col-span-3 space-y-1">
+              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#475569]">
+                Audio Source
+              </label>
               <select
                 value={selectedSourceId}
                 onChange={(e) => setSelectedSourceId(e.target.value)}
                 disabled={isRunning}
-                className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[13px] font-medium text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
               >
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -697,12 +681,8 @@ export default function LiveMonitoringPage() {
                   </option>
                 ))}
               </select>
-            ) : (
-              <div className="h-9 px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg flex items-center text-[12px] text-[#64748B] truncate">
-                {session ? `${session.session_code} · ${chunksProcessed} chunks` : "Default browser microphone"}
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
         {(selectedPrisoner || session) && (
           <div className="mt-2.5 pt-2.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2 text-[11.5px]">

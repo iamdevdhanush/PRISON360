@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  CheckCircle2,
   ChevronRight,
   Clock,
   FileAudio,
   History,
+  Lock,
   Search,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -39,6 +42,9 @@ export default function RecordingsIndexPage() {
   // Upload modal state
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState<"idle" | "uploading" | "transcribing" | "done">("idle");
+  const [uploadFileMeta, setUploadFileMeta] = useState<{ name: string; sizeLabel: string } | null>(null);
+  const [uploadElapsed, setUploadElapsed] = useState(0);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
@@ -99,6 +105,16 @@ export default function RecordingsIndexPage() {
       .catch(() => setVisitorOpts([]));
   }, [uploadOpen]);
 
+  useEffect(() => {
+    if (!uploading || uploadStage === "done") return;
+    const t0 = Date.now();
+    setUploadElapsed(0);
+    const id = setInterval(() => {
+      setUploadElapsed((Date.now() - t0) / 1000);
+    }, 100);
+    return () => clearInterval(id);
+  }, [uploading, uploadStage]);
+
   const flaggedCount = useMemo(
     () => recordings.filter((r) => r.detection_count > 0).length,
     [recordings]
@@ -111,8 +127,14 @@ export default function RecordingsIndexPage() {
       setUploadError(`Unsupported format. Use: ${ALLOWED_EXTS.join(", ")}`);
       return;
     }
+    const sizeLabel =
+      file.size >= 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+    setUploadFileMeta({ name: file.name, sizeLabel });
     setUploading(true);
-    setUploadProgress(0);
+    setUploadStage("uploading");
+    setUploadProgress(6);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -133,7 +155,17 @@ export default function RecordingsIndexPage() {
           xhr.setRequestHeader(k, v);
         }
         xhr.upload.onprogress = (ev) => {
-          if (ev.lengthComputable) setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.min(96, Math.max(8, Math.round((ev.loaded / ev.total) * 100)));
+            setUploadProgress(pct);
+            if (ev.loaded >= ev.total) {
+              setUploadStage("transcribing");
+            }
+          }
+        };
+        xhr.upload.onload = () => {
+          setUploadProgress(100);
+          setUploadStage("transcribing");
         };
         xhr.onload = () => {
           try {
@@ -148,12 +180,18 @@ export default function RecordingsIndexPage() {
         xhr.send(form);
       });
 
+      setUploadProgress(100);
+      setUploadStage("done");
+      await new Promise((r) => setTimeout(r, 750));
       setUploadOpen(false);
+      setUploadStage("idle");
+      setUploadFileMeta(null);
       setTitle("");
       setManualTranscript("");
       router.push(`/recordings/${created.id}`);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Upload failed.");
+      setUploadStage("idle");
     } finally {
       setUploading(false);
     }
@@ -372,13 +410,115 @@ export default function RecordingsIndexPage() {
               </div>
               <button
                 type="button"
+                disabled={uploading}
                 onClick={() => setUploadOpen(false)}
-                className="p-1.5 text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-lg cursor-pointer"
+                className="p-1.5 text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-lg disabled:opacity-40 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
+            {uploading || uploadStage === "done" ? (
+              <div className="p-7 space-y-6 animate-p360-enter">
+                <div className="flex flex-col items-center text-center space-y-3">
+                  {uploadStage === "done" ? (
+                    <div className="w-16 h-16 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center shadow-sm animate-p360-check">
+                      <CheckCircle2 className="w-9 h-9 text-[#059669]" />
+                    </div>
+                  ) : (
+                    <div className="relative w-16 h-16 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-end justify-center gap-[4px] pb-4 px-3 shadow-sm">
+                      <span className="absolute -inset-1 rounded-2xl border-2 border-[#1D4ED8]/25 animate-ping" style={{ animationDuration: "1.8s" }} />
+                      <span className="w-[4px] h-5 bg-[#1D4ED8] rounded-full animate-p360-bar" style={{ animationDelay: "0ms" }} />
+                      <span className="w-[4px] h-7 bg-[#2563EB] rounded-full animate-p360-bar" style={{ animationDelay: "120ms" }} />
+                      <span className="w-[4px] h-6 bg-[#1D4ED8] rounded-full animate-p360-bar" style={{ animationDelay: "240ms" }} />
+                      <span className="w-[4px] h-8 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "160ms" }} />
+                      <span className="w-[4px] h-4 bg-[#1D4ED8] rounded-full animate-p360-bar" style={{ animationDelay: "300ms" }} />
+                    </div>
+                  )}
+
+                  <div>
+                    <h3 className="font-display text-[18px] font-bold text-[#0F172A]">
+                      {uploadStage === "uploading"
+                        ? "Uploading audio to vault…"
+                        : uploadStage === "transcribing"
+                          ? runAsr
+                            ? "Transcribing & screening speech…"
+                            : "Sealing audio & running checks…"
+                          : "Verified & sealed"}
+                    </h3>
+                    {uploadFileMeta && (
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[12px] font-medium text-[#334155]">
+                        <FileAudio className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                        <span className="max-w-[230px] truncate">{uploadFileMeta.name}</span>
+                        <span className="text-[#64748B] font-mono text-[11px]">{uploadFileMeta.sizeLabel}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Animated Progress Track */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[12.5px] font-semibold">
+                    <span className={uploadStage === "done" ? "text-[#059669]" : "text-[#1D4ED8]"}>
+                      {uploadStage === "uploading"
+                        ? "Transferring encrypted stream"
+                        : uploadStage === "transcribing"
+                          ? "Sarvam AI (saaras:v4) + SHA-256"
+                          : "Opening recording workspace…"}
+                    </span>
+                    <span className="font-mono text-[#0F172A] tabular-nums">
+                      {uploadStage === "done"
+                        ? "100%"
+                        : uploadStage === "transcribing"
+                          ? `${uploadElapsed.toFixed(1)}s`
+                          : `${uploadProgress}%`}
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full bg-[#E2E8F0] rounded-full overflow-hidden relative">
+                    <div
+                      style={{ width: uploadStage === "uploading" ? `${Math.max(8, uploadProgress)}%` : "100%" }}
+                      className={`h-full rounded-full transition-[width] duration-300 ease-out relative overflow-hidden ${
+                        uploadStage === "done" ? "bg-[#059669]" : "bg-[#1D4ED8]"
+                      }`}
+                    >
+                      {uploadStage !== "done" && (
+                        <span className="absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/55 to-transparent animate-p360-shimmer" />
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3-Step Visual Pipeline */}
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  {[
+                    { key: "uploading", label: "Upload", icon: Upload, done: uploadStage === "transcribing" || uploadStage === "done", active: uploadStage === "uploading" },
+                    { key: "transcribing", label: "AI Transcribe", icon: Sparkles, done: uploadStage === "done", active: uploadStage === "transcribing" },
+                    { key: "done", label: "AES-256 Seal", icon: Lock, done: uploadStage === "done", active: false },
+                  ].map((st) => {
+                    const StIcon = st.icon;
+                    return (
+                      <div
+                        key={st.key}
+                        className={`rounded-xl border px-2.5 py-2.5 flex flex-col items-center gap-1 transition-all ${
+                          st.done
+                            ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]"
+                            : st.active
+                              ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8] shadow-sm"
+                              : "bg-[#F8FAFC] border-[#E2E8F0] text-[#94A3B8]"
+                        }`}
+                      >
+                        {st.done ? (
+                          <CheckCircle2 className="w-4 h-4 text-[#059669]" />
+                        ) : (
+                          <StIcon className={`w-4 h-4 ${st.active ? "animate-pulse" : ""}`} />
+                        )}
+                        <span className="text-[11px] font-bold">{st.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
             <div className="p-6 space-y-4">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
@@ -491,12 +631,13 @@ export default function RecordingsIndexPage() {
                 className="w-full py-6 border-2 border-dashed border-[#CBD5E1] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/40 bg-[#F8FAFC] rounded-xl text-[13px] font-medium text-[#334155] transition disabled:opacity-50 flex flex-col items-center gap-1.5 cursor-pointer"
               >
                 <Upload className="w-5 h-5 text-[#1D4ED8]" />
-                <span>{uploading ? "Processing audio…" : "Choose or drop an audio file"}</span>
+                <span>Choose or drop an audio file</span>
                 <span className="text-[11px] font-normal text-[#64748B]">
                   WAV · MP3 · M4A · FLAC · OGG · WebM (max 100 MB)
                 </span>
               </button>
             </div>
+            )}
           </div>
         </div>
       )}

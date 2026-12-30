@@ -140,8 +140,8 @@ export function TranscriptLine({
         <div className="flex-1 min-w-0">
           {/* Quiet Metadata Row */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 text-[12px] min-w-0">
-              <span className="font-semibold text-[#0F172A]">{sp.display}</span>
+            <div className="flex items-center gap-2 text-[13px] min-w-0">
+              <span className="font-bold text-[#0F172A]">{sp.display}</span>
               {onSeek ? (
                 <button
                   type="button"
@@ -176,7 +176,7 @@ export function TranscriptLine({
           </div>
 
           {/* Primary Spoken Text — Front & Center */}
-          <p className="mt-1 text-[14.5px] leading-[1.55] text-[#0F172A] font-normal break-words">
+          <p className="mt-1.5 text-[16px] leading-[1.6] text-[#0F172A] font-medium break-words">
             {isFlagged ? highlightSignals(text, matchedSignals) : text}
           </p>
 

@@ -5,6 +5,9 @@ const enableLocalProxy =
 
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts"],
+  },
   async rewrites() {
     if (!enableLocalProxy) return [];
     return [

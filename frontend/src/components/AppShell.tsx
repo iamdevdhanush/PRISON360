@@ -97,6 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [pendingAlerts, setPendingAlerts] = useState<number>(0);
+  const lastMetricsAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -237,6 +238,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               if (prev.some((n) => n.id === incoming.id)) return prev;
               return [incoming, ...prev];
             });
+            lastMetricsAtRef.current = 0;
             triggerPopup(incoming);
           }
         } catch {
@@ -269,6 +271,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isPublicCall || !token || !user) return;
     if (!hasPermission("alerts:view")) return;
+    const now = Date.now();
+    // Throttle sidebar badge refresh so switching screens never triggers redundant API waterfalls
+    if (now - lastMetricsAtRef.current < 15000) return;
+    lastMetricsAtRef.current = now;
     let active = true;
     apiFetch<{ pending_officer_reviews?: number }>("/dashboard/metrics")
       .then((m) => {
@@ -367,7 +373,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={gIdx > 0 ? "mt-4 pt-4 border-t border-[#F1F5F9]" : ""}
             >
               {!isCompact && (
-                <div className="px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
+                <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.09em] text-[#64748B]">
                   {group}
                 </div>
               )}
@@ -388,11 +394,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <div key={item.href} className="ml-[20px] pl-3 border-l border-[#E2E8F0]">
                         <Link
                           href={item.href}
+                          prefetch={true}
                           onClick={() => setMobileOpen(false)}
-                          className={`flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[12.5px] transition-all duration-150 ${
+                          className={`flex items-center gap-2.5 min-h-[34px] px-2.5 py-1.5 rounded-lg text-[13.5px] transition-colors duration-75 ${
                             isActive
-                              ? "bg-[#EFF6FF] text-[#1D4ED8] font-semibold"
-                              : "text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A] font-medium"
+                              ? "bg-[#EFF6FF] text-[#1D4ED8] font-bold"
+                              : "text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] font-medium"
                           }`}
                         >
                           <Icon
@@ -411,12 +418,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
+                      prefetch={true}
                       onClick={() => setMobileOpen(false)}
                       title={isCompact ? item.label : undefined}
-                      className={`relative flex items-center ${isCompact ? "justify-center h-10 w-10 mx-auto px-0" : "justify-between gap-2.5 h-10 px-3"} rounded-lg text-[13.5px] transition-all duration-150 ${
+                      className={`relative flex items-center ${isCompact ? "justify-center h-10 w-10 mx-auto px-0" : "justify-between gap-2.5 h-10 px-3"} rounded-lg text-[14.5px] transition-colors duration-75 ${
                         isActive
-                          ? "bg-[#EFF6FF] text-[#1D4ED8] font-semibold"
-                          : "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] font-medium"
+                          ? "bg-[#EFF6FF] text-[#1D4ED8] font-bold"
+                          : "text-[#334155] hover:bg-[#F1F5F9] hover:text-[#0F172A] font-medium"
                       }`}
                     >
                       {isActive && (
@@ -618,7 +626,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {userInitials(user.full_name)}
               </div>
               <div className="hidden sm:block leading-tight">
-                <div className="text-[13px] font-semibold text-[#0F172A]">{user.full_name}</div>
+                <div className="text-[13.5px] font-bold text-[#0F172A]">{user.full_name}</div>
                 <div className="text-[11px] font-medium text-[#64748B]">{formatRoleLabel(roleCode)}</div>
               </div>
               <button
