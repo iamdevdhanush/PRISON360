@@ -37,6 +37,36 @@ import type { Detection, Recording, RecordingDetail } from "@/types";
 const ALLOWED_EXTS = [".wav", ".mp3", ".m4a", ".ogg", ".webm", ".flac"];
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
 
+type InvestigationFinding = {
+  segment_index: number;
+  is_suspicious: boolean;
+  category_code: string;
+  priority: string;
+  context_classification: string;
+  confidence: number;
+  reason: string;
+};
+
+type InvestigationReport = {
+  status: string;
+  model_name: string;
+  is_suspicious: boolean;
+  overall_category: string;
+  overall_priority: string;
+  context_classification: string;
+  confidence: number;
+  executive_summary: string;
+  cross_turn_links: string[];
+  coded_or_disguised_phrases: string[];
+  mitigating_context: string;
+  recommended_actions: string[];
+  segment_findings: InvestigationFinding[];
+  note: string;
+  investigated_at: string;
+  newly_flagged_count?: number;
+  new_alerts_created?: number;
+};
+
 function formatShortDate(iso?: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -141,6 +171,8 @@ export default function RecordingsPage() {
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [reprocessing, setReprocessing] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [investigating, setInvestigating] = useState(false);
+  const [investigation, setInvestigation] = useState<InvestigationReport | null>(null);
   const [asrLang, setAsrLang] = useState("auto");
   const [showAddSeg, setShowAddSeg] = useState(false);
   const [segText, setSegText] = useState("");
@@ -176,6 +208,12 @@ export default function RecordingsPage() {
     setShowAddSeg(false);
     setExpandedSegIds({});
     setTranscriptFlaggedOnly(false);
+    setInvestigation(null);
+    apiFetch<InvestigationReport | null>(`/recordings/${id}/investigation`)
+      .then((rep) => {
+        if (rep && typeof rep === "object" && rep.status) setInvestigation(rep);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -302,6 +340,37 @@ export default function RecordingsPage() {
       setNotice({ kind: "error", text: err instanceof Error ? err.message : "Verification request failed." });
     } finally {
       setVerifying(false);
+    }
+  }
+
+  async function handleInvestigate() {
+    if (!selected) return;
+    setInvestigating(true);
+    setNotice(null);
+    try {
+      const rep = await apiFetch<InvestigationReport>(`/recordings/${selected.id}/investigate`, {
+        method: "POST",
+      });
+      setInvestigation(rep);
+      if (rep.status === "COMPLETED") {
+        const extra =
+          (rep.new_alerts_created || 0) > 0
+            ? ` Flagged ${rep.newly_flagged_count || 0} additional turn(s) and created ${rep.new_alerts_created} alert(s).`
+            : "";
+        setNotice({
+          kind: "ok",
+          text: `Full-context Sarvam AI investigation completed.${extra}`,
+        });
+        await loadDetail(selected.id);
+        setInvestigation(rep);
+        await loadList();
+      } else {
+        setNotice({ kind: "error", text: rep.executive_summary || "Investigation unavailable." });
+      }
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Investigation failed." });
+    } finally {
+      setInvestigating(false);
     }
   }
 
@@ -867,6 +936,16 @@ export default function RecordingsPage() {
                     )}
 
                     <button
+                      onClick={handleInvestigate}
+                      disabled={investigating || !selected.segments?.length}
+                      title="Investigate full conversation context using Sarvam 105B"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#0D213A] hover:bg-[#163358] rounded-md text-[11.5px] font-medium text-white transition disabled:opacity-45 cursor-pointer"
+                    >
+                      <Sparkles className={`w-3.5 h-3.5 text-[#E5B84B] ${investigating ? "animate-pulse" : ""}`} />
+                      <span className="hidden xl:inline">{investigating ? "Investigating…" : "Investigate"}</span>
+                    </button>
+
+                    <button
                       onClick={handleVerify}
                       disabled={verifying}
                       title="Verify SHA-256 Evidence Integrity"
@@ -1078,6 +1157,122 @@ export default function RecordingsPage() {
                   )}
                 </div>
               </div>
+
+              {/* Full-Context AI Investigation Report (Sarvam 105B) */}
+              {investigation && investigation.status === "COMPLETED" && (
+                <div className="p360-card overflow-hidden border-[#C5CED9]">
+                  <div className="px-5 sm:px-6 py-3 bg-[#0D213A] text-white flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-[#E5B84B]" />
+                      <h3 className="text-[13.5px] font-semibold tracking-tight text-white">
+                        Full-Context AI Investigation
+                      </h3>
+                      <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-white/15 text-[#E2EBF5] font-mono">
+                        {investigation.model_name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10.5px] font-semibold uppercase tracking-wide ${
+                          investigation.is_suspicious
+                            ? "bg-[#D92D20] text-white"
+                            : "bg-[#067647] text-white"
+                        }`}
+                      >
+                        {investigation.is_suspicious
+                          ? `${formatCategoryLabel(investigation.overall_category)} · ${investigation.overall_priority}`
+                          : "Routine Context"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-5 sm:p-6 space-y-3.5 text-[12.5px] text-[#334155]">
+                    <p className="text-[13.5px] leading-relaxed text-[#0F172A] font-medium">
+                      {investigation.executive_summary}
+                    </p>
+
+                    {investigation.cross_turn_links?.length > 0 && (
+                      <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1.5">
+                          Cross-Turn Context Links
+                        </div>
+                        <ul className="space-y-1 list-disc list-inside text-[#334155]">
+                          {investigation.cross_turn_links.map((lk, i) => (
+                            <li key={i}>{lk}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {investigation.coded_or_disguised_phrases?.length > 0 && (
+                        <div className="rounded-lg bg-[#FFFDF7] border border-[#F2E5C0] p-3">
+                          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#8A6114] mb-1.5">
+                            Coded / Disguised Cues
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {investigation.coded_or_disguised_phrases.map((ph, i) => (
+                              <span
+                                key={i}
+                                className="px-2 py-0.5 rounded bg-white border border-[#EED9A4] text-[11.5px] text-[#6A4A0B]"
+                              >
+                                {ph}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {investigation.mitigating_context && (
+                        <div className="rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] p-3">
+                          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#166534] mb-1">
+                            Mitigating / Benign Context
+                          </div>
+                          <p className="text-[#14532D] leading-snug">{investigation.mitigating_context}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {investigation.segment_findings?.some((f) => f.is_suspicious) && (
+                      <div className="pt-1 flex flex-wrap gap-1.5 items-center">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mr-1">
+                          Flagged Turns:
+                        </span>
+                        {investigation.segment_findings
+                          .filter((f) => f.is_suspicious)
+                          .map((f) => {
+                            const seg = selected.segments[f.segment_index];
+                            if (!seg) return null;
+                            return (
+                              <button
+                                key={f.segment_index}
+                                type="button"
+                                onClick={() => seekTo(seg.start_time_sec, seg.end_time_sec)}
+                                title={f.reason}
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FEF3F2] border border-[#FECDCA] text-[11px] font-medium text-[#B42318] hover:bg-[#FEE4E2] transition cursor-pointer"
+                              >
+                                <Play className="w-2.5 h-2.5 fill-current" />
+                                <span className="font-mono">{formatDuration(seg.start_time_sec)}</span>
+                                <span>· {formatCategoryLabel(f.category_code)}</span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    )}
+
+                    {investigation.recommended_actions?.length > 0 && (
+                      <div className="border-t border-[#E2E8F0] pt-2.5 text-[11.5px] text-[#475569]">
+                        <span className="font-semibold text-[#0F172A]">Officer Next Steps: </span>
+                        {investigation.recommended_actions.join(" · ")}
+                      </div>
+                    )}
+
+                    <div className="text-[10.5px] text-[#64748B] flex items-center gap-1.5">
+                      <Info className="w-3 h-3 shrink-0 text-[#B38728]" />
+                      <span>{investigation.note}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Clean Transcript Card */}
               <div className="p360-card overflow-hidden">

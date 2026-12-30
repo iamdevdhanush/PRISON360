@@ -242,6 +242,23 @@ def _process_recording_background(recording_id: str, language: Optional[str], is
             rec.analyzed_at = datetime.now(timezone.utc)
             db.commit()
 
+            # Full-context Sarvam 105B investigation (catches cross-turn conspiracy & novel disguised speech)
+            try:
+                from app.services.sarvam_investigator import investigate_and_apply_recording
+
+                inv_report = investigate_and_apply_recording(db, rec, actor_user=None)
+                if inv_report.new_alerts_created > 0:
+                    extra_alerts = (
+                        db.query(Alert)
+                        .filter(Alert.recording_id == rec.id)
+                        .order_by(Alert.created_at.desc())
+                        .limit(inv_report.new_alerts_created)
+                        .all()
+                    )
+                    created_alerts.extend(extra_alerts)
+            except Exception:
+                pass
+
             names = _user_name_map(db)
             created_alert_payloads = [_serialize_alert(a, names).model_dump(mode="json") for a in created_alerts]
         else:
@@ -1638,6 +1655,48 @@ async def add_and_analyze_segment(
         "alert": _serialize_alert(alert, names).model_dump(mode="json") if alert else None,
         "incident": _serialize_incident(inc, names).model_dump(mode="json") if inc else None,
     }
+
+
+@api_router.post("/recordings/{recording_id}/investigate", tags=["Recordings"])
+async def investigate_recording_full_context(
+    recording_id: str,
+    current_user: User = Depends(require_permissions("alerts:view")),
+    db: Session = Depends(get_db),
+):
+    """Run Sarvam 105B full-context multi-turn investigation across the entire recording."""
+    from app.services.sarvam_investigator import investigate_and_apply_recording
+
+    rec = db.query(Recording).filter(Recording.id == recording_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+    report = await run_in_threadpool(investigate_and_apply_recording, db, rec, current_user)
+    if report.new_alerts_created > 0:
+        names = _user_name_map(db)
+        new_als = (
+            db.query(Alert)
+            .filter(Alert.recording_id == rec.id)
+            .order_by(Alert.created_at.desc())
+            .limit(report.new_alerts_created)
+            .all()
+        )
+        for al in new_als:
+            await alert_hub.broadcast("alert.created", _serialize_alert(al, names).model_dump(mode="json"))
+    return report.model_dump(mode="json")
+
+
+@api_router.get("/recordings/{recording_id}/investigation", tags=["Recordings"])
+def get_recording_investigation(
+    recording_id: str,
+    current_user: User = Depends(require_permissions("recordings:view")),
+    db: Session = Depends(get_db),
+):
+    """Return the latest saved full-context Sarvam AI investigation report for a recording."""
+    from app.services.sarvam_investigator import get_latest_recording_investigation
+
+    rec = db.query(Recording).filter(Recording.id == recording_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+    return get_latest_recording_investigation(db, rec.id)
 
 
 @api_router.post("/recordings/{recording_id}/notes", response_model=EvidenceNoteOut, tags=["Evidence"])

@@ -303,17 +303,12 @@ export default function OperationsDashboardPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 text-[11.5px] font-medium text-[#7C8088]">
             <LiveIstClock />
-            <span className="text-[#D0D0C8]">·</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  wsLive ? "bg-[#067647]" : "bg-[#B54708]"
-                }`}
-              />
-              <span className={wsLive ? "text-[#067647]" : "text-[#7C8088]"}>
-                {wsLive ? "Live sync" : "Polling"}
-              </span>
-            </span>
+            {!wsLive && (
+              <>
+                <span className="text-[#D0D0C8]">·</span>
+                <span className="text-[#B54708] font-medium">Reconnecting…</span>
+              </>
+            )}
           </div>
           <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#141619] leading-tight">
             Operations Overview
@@ -321,16 +316,6 @@ export default function OperationsDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`px-2.5 py-1.5 rounded-md border text-[11.5px] font-medium inline-flex items-center gap-1.5 ${
-              wsLive
-                ? "bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]"
-                : "bg-white border-[#E2E2DB] text-[#575B62]"
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            {wsLive ? "Live Alerts Connected" : "Disconnected — Reconnecting…"}
-          </span>
           <select
             value={days}
             onChange={(e) => setDays(e.target.value)}
@@ -737,56 +722,82 @@ export default function OperationsDashboardPage() {
 
         {/* Right Column: Clean Dispatch + Recent Audio + Patterns + Activity */}
         <div className="lg:col-span-4 space-y-5">
-          {/* Tactile Dispatch List (replaces clunky wireframe buttons) */}
+          {/* Clean Officer Quick Actions */}
           <section className="p360-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#ECECE7]">
-              <h2 className="text-[12.5px] font-semibold text-[#141619]">Quick Dispatch</h2>
+            <div className="px-4 py-3 border-b border-[#DCE2EA] flex items-center justify-between">
+              <h2 className="text-[13px] font-semibold text-[#0D213A]">Quick Actions</h2>
+              <span className="text-[10.5px] font-medium text-[#64748B]">Shortcuts</span>
             </div>
-            <div className="divide-y divide-[#F1F1EC]">
+            <div className="p-2.5 space-y-1.5">
               <Link
                 href="/live"
-                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition group"
+                className="px-3 py-2.5 rounded-lg bg-[#0D213A] hover:bg-[#163358] text-white flex items-center justify-between gap-3 transition group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-md bg-[#141619] text-white flex items-center justify-center shrink-0">
-                    <Radio className="w-4 h-4 text-[#D4A843]" />
+                  <span className="w-8 h-8 rounded-md bg-white/[0.12] flex items-center justify-center shrink-0">
+                    <Radio className="w-4 h-4 text-[#E5B84B]" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#141619]">Live Monitoring</div>
-                    <div className="text-[11px] text-[#7C8088]">Real-time Sarvam transcription</div>
+                    <div className="text-[12.5px] font-semibold leading-snug">Live Call Monitor</div>
+                    <div className="text-[11px] text-[#B8CAE0] leading-snug">Monitor active booth calls</div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#B0B3B8] group-hover:text-[#141619] transition" />
+                <ChevronRight className="w-4 h-4 text-[#93ACC9] group-hover:translate-x-0.5 group-hover:text-white transition shrink-0" />
               </Link>
-              <Link
-                href="/visits"
-                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition group"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-md bg-[#F4F4F0] border border-[#E2E2DB] text-[#141619] flex items-center justify-center shrink-0">
-                    <UserCheck className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#141619]">Visits &amp; Booth Calls</div>
-                    <div className="text-[11px] text-[#7C8088]">Manage allotments &amp; duty</div>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#B0B3B8] group-hover:text-[#141619] transition" />
-              </Link>
+
               <Link
                 href="/recordings"
-                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition group"
+                className="px-3 py-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC] flex items-center justify-between gap-3 transition group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-md bg-[#F4F4F0] border border-[#E2E2DB] text-[#141619] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-md bg-[#F1F5F9] text-[#0D213A] flex items-center justify-center shrink-0">
                     <Upload className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#141619]">Upload Audio Evidence</div>
-                    <div className="text-[11px] text-[#7C8088]">AES-256-GCM vault ingestion</div>
+                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Upload Recording</div>
+                    <div className="text-[11px] text-[#64748B] leading-snug">Transcribe &amp; screen audio</div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#B0B3B8] group-hover:text-[#141619] transition" />
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#0D213A] transition shrink-0" />
+              </Link>
+
+              <Link
+                href="/visits"
+                className="px-3 py-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC] flex items-center justify-between gap-3 transition group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-[#F1F5F9] text-[#0D213A] flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Visits &amp; Duty</div>
+                    <div className="text-[11px] text-[#64748B] leading-snug">Allot rooms &amp; constables</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#0D213A] transition shrink-0" />
+              </Link>
+
+              <Link
+                href="/alerts"
+                className="px-3 py-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#FECDCA] hover:bg-[#FEF3F2]/50 flex items-center justify-between gap-3 transition group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-[#FEF3F2] text-[#B42318] flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Review Alerts</div>
+                    <div className="text-[11px] text-[#64748B] leading-snug">Check flagged conversations</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pendingAlerts > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#B42318] text-white text-[10.5px] font-semibold tabular-nums">
+                      {pendingAlerts}
+                    </span>
+                  )}
+                  <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#B42318] transition" />
+                </div>
               </Link>
             </div>
           </section>
