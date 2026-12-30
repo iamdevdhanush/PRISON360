@@ -359,8 +359,8 @@ export default function AdminPage() {
                 <input
                   value={dbSearch}
                   onChange={(e) => setDbSearch(e.target.value)}
-                  placeholder="Filter rows in table…"
-                  className="h-9 pl-8 pr-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px]"
+                  placeholder="Enter ID / code (e.g. KPR-204)…"
+                  className="h-9 pl-8 pr-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] font-mono"
                 />
               </div>
               <button
@@ -451,9 +451,23 @@ export default function AdminPage() {
 
               <div className="overflow-x-auto max-h-[500px]">
                 {dbLoading && !dbData ? (
-                  <div className="p-10 text-center text-sm text-[#64748B]">Reading PostgreSQL table…</div>
+                  <div className="p-10 text-center text-sm text-[#64748B]">Reading PostgreSQL metadata…</div>
+                ) : !dbSearch.trim() ? (
+                  <div className="p-10 text-center space-y-2">
+                    <Search className="w-6 h-6 text-[#1D4ED8] mx-auto" />
+                    <div className="text-[13.5px] font-semibold text-[#0F172A]">
+                      Search by ID or code to inspect live PostgreSQL rows
+                    </div>
+                    <p className="text-[12px] text-[#64748B] max-w-md mx-auto">
+                      Table <span className="font-mono text-[#0F172A]">{dbData?.selected.name || dbTable}</span> holds{" "}
+                      <strong>{dbData?.selected.row_count ?? 0}</strong> record(s) in PostgreSQL. Enter an ID (e.g.{" "}
+                      <span className="font-mono">KPR-204</span>) above to view matching information without exposing all records openly.
+                    </p>
+                  </div>
                 ) : !dbData || dbData.selected.rows.length === 0 ? (
-                  <div className="p-10 text-center text-sm text-[#64748B]">No rows stored in this table yet.</div>
+                  <div className="p-10 text-center text-sm text-[#64748B]">
+                    No matching rows found in <span className="font-mono">{dbTable}</span> for “{dbSearch.trim()}”.
+                  </div>
                 ) : (
                   <table className="w-full text-left text-[12px] border-collapse">
                     <thead className="bg-[#F8FAFC] sticky top-0 border-b border-[#E2E8F0] font-mono text-[11px] text-[#475569]">

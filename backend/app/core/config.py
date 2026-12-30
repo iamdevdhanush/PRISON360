@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     integration_api_key: str = Field(default="dev-integration-key-change-me")
 
     # WebRTC ICE / TURN (add TURN credentials for strict 4G/5G carrier NAT)
-    stun_urls: str = "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302"
+    stun_urls: str = "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302,stun:stun2.l.google.com:19302"
     turn_urls: str = ""
     turn_username: str = ""
     turn_credential: str = ""

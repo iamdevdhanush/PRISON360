@@ -3410,9 +3410,11 @@ def inspect_database_tables(
     sel_label, sel_model = model_map[target_name]
     visible_cols = [c for c in sel_model.__table__.columns if c.name not in _REDACTED_DB_FIELDS]
 
-    q = db.query(sel_model)
-    if search and search.strip():
-        like = f"%{search.strip()}%"
+    search_term = (search or "").strip()
+    rows_out = []
+    if search_term:
+        q = db.query(sel_model)
+        like = f"%{search_term}%"
         str_clauses = [
             col.ilike(like)
             for col in visible_cols
@@ -3421,26 +3423,24 @@ def inspect_database_tables(
         if str_clauses:
             q = q.filter(or_(*str_clauses))
 
-    if hasattr(sel_model, "updated_at"):
-        q = q.order_by(sel_model.updated_at.desc())
-    elif hasattr(sel_model, "moved_at"):
-        q = q.order_by(sel_model.moved_at.desc())
-    elif hasattr(sel_model, "created_at"):
-        q = q.order_by(sel_model.created_at.desc())
+        if hasattr(sel_model, "updated_at"):
+            q = q.order_by(sel_model.updated_at.desc())
+        elif hasattr(sel_model, "moved_at"):
+            q = q.order_by(sel_model.moved_at.desc())
+        elif hasattr(sel_model, "created_at"):
+            q = q.order_by(sel_model.created_at.desc())
 
-    raw_rows = q.limit(limit).all()
-    rows_out = []
-    for obj in raw_rows:
-        row_dict = {}
-        for col in visible_cols:
-            val = getattr(obj, col.name, None)
-            if isinstance(val, datetime):
-                row_dict[col.name] = val.isoformat()
-            elif isinstance(val, (dict, list)):
-                row_dict[col.name] = val
-            else:
-                row_dict[col.name] = val
-        rows_out.append(row_dict)
+        for obj in q.limit(limit).all():
+            row_dict = {}
+            for col in visible_cols:
+                val = getattr(obj, col.name, None)
+                if isinstance(val, datetime):
+                    row_dict[col.name] = val.isoformat()
+                elif isinstance(val, (dict, list)):
+                    row_dict[col.name] = val
+                else:
+                    row_dict[col.name] = val
+            rows_out.append(row_dict)
 
     selected_summary = next((s for s in summaries if s["name"] == target_name), None)
     return {

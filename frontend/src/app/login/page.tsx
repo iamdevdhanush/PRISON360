@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail, Shield } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail, Shield, User } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 function landingPathForRole(roleCode?: string): string {
@@ -16,8 +17,10 @@ export default function LoginPage() {
   const router = useRouter();
   const { user, login } = useAuth();
   const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("Super Admin");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -27,11 +30,29 @@ export default function LoginPage() {
     }
   }, [user, router]);
 
+  useEffect(() => {
+    apiFetch<{ setup_required: boolean }>("/auth/setup-status")
+      .then((res) => setSetupRequired(Boolean(res?.setup_required)))
+      .catch(() => setSetupRequired(false));
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setSubmitting(true);
     try {
+      if (setupRequired) {
+        await apiFetch("/auth/setup", {
+          method: "POST",
+          body: JSON.stringify({
+            email: email.trim(),
+            full_name: fullName.trim() || "System Administrator",
+            facility: "Central Prison HQ",
+            role_code: "ADMIN",
+            password,
+          }),
+        });
+      }
       const loggedIn = await login(email.trim(), password);
       router.replace(landingPathForRole(loggedIn.role?.code));
     } catch (err) {
@@ -60,11 +81,15 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Sign-In Form */}
+        {/* Sign-In / First-Time Admin Setup Form */}
         <div className="p-7">
-          <h2 className="text-[17px] font-bold tracking-tight text-[#0F172A]">Sign in</h2>
+          <h2 className="text-[17px] font-bold tracking-tight text-[#0F172A]">
+            {setupRequired ? "Initial Super Admin Setup" : "Sign in"}
+          </h2>
           <p className="text-[12.5px] text-[#475569] mt-0.5">
-            Enter your Login ID and password to continue.
+            {setupRequired
+              ? "No accounts exist in this PostgreSQL database yet. Create your first Administrator account."
+              : "Enter your Login ID and password to continue."}
           </p>
 
           {error && (
@@ -78,6 +103,28 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {setupRequired && (
+              <div>
+                <label
+                  htmlFor="setup-name"
+                  className="block text-[12px] font-semibold text-[#0F172A] mb-1.5"
+                >
+                  Administrator Name
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="setup-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Super Admin"
+                    className="w-full h-11 pl-10 pr-3.5 bg-[#F8FAFC] border border-[#D4D4CC] rounded-md text-[13.5px] text-[#0F172A] focus:outline-none focus:bg-white focus:border-[#0F172A]"
+                  />
+                </div>
+              </div>
+            )}
             <div>
               <label
                 htmlFor="login-email"
@@ -135,7 +182,15 @@ export default function LoginPage() {
               disabled={submitting}
               className="w-full h-11 mt-1 px-4 bg-[#0F172A] hover:bg-[#252930] active:scale-[0.995] disabled:opacity-60 text-white font-semibold text-[13.5px] rounded-md inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
-              <span>{submitting ? "Signing in…" : "Sign In"}</span>
+              <span>
+                {submitting
+                  ? setupRequired
+                    ? "Creating Account…"
+                    : "Signing in…"
+                  : setupRequired
+                  ? "Create Admin & Sign In"
+                  : "Sign In"}
+              </span>
               {!submitting && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>

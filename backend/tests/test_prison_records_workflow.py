@@ -369,12 +369,17 @@ def test_complete_admission_capacity_transfer_and_360_flow(records_env):
     assert r_filt.status_code == 200
     assert any(p["id"] == pid for p in r_filt.json())
 
-    # 9. Super Admin PostgreSQL Tables viewer works and redacts sensitive fields; non-admins get 403
-    r_db_admin = client.get("/api/v1/admin/db-tables?table=users", headers=admin_hdr)
+    # 9. Super Admin PostgreSQL Tables viewer requires search (no open dump), returns redacted rows on search
+    r_db_empty = client.get("/api/v1/admin/db-tables?table=users", headers=admin_hdr)
+    assert r_db_empty.status_code == 200
+    assert r_db_empty.json()["selected"]["row_count"] >= 4
+    assert r_db_empty.json()["selected"]["rows"] == []
+
+    r_db_admin = client.get("/api/v1/admin/db-tables?table=users&search=admin.test", headers=admin_hdr)
     assert r_db_admin.status_code == 200
     db_payload = r_db_admin.json()
     assert db_payload["selected"]["name"] == "users"
-    assert db_payload["selected"]["row_count"] >= 4
+    assert len(db_payload["selected"]["rows"]) == 1
     col_names = [c["name"] for c in db_payload["selected"]["columns"]]
     assert "password_hash" not in col_names
     assert "email" in col_names

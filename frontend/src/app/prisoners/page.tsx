@@ -130,6 +130,12 @@ export default function PrisonersPage() {
         setCPrisonId(prList[0].id);
       }
 
+      const hasQuery = Boolean(search.trim() || prisonFilter || cellFilter || statusFilter);
+      if (!hasQuery) {
+        setPrisoners([]);
+        return;
+      }
+
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
       if (prisonFilter) params.set("prison_id", prisonFilter);
@@ -426,10 +432,20 @@ export default function PrisonersPage() {
         </section>
       )}
 
-      {/* Prisoner Records Table */}
+      {/* Prisoner Records Table (Lookup-First — Zero Open Data Dump) */}
       <div className="p360-card overflow-x-auto">
         {loading ? (
-          <div className="p-10 text-center text-sm text-[#64748B]">Loading prison records…</div>
+          <div className="p-10 text-center text-sm text-[#64748B]">Querying PostgreSQL…</div>
+        ) : !(search.trim() || prisonFilter || cellFilter || statusFilter) ? (
+          <div className="p-10 text-center space-y-2">
+            <Search className="w-6 h-6 text-[#1D4ED8] mx-auto" />
+            <div className="text-[14px] font-semibold text-[#0F172A]">
+              Enter a Prison ID to retrieve a record
+            </div>
+            <p className="text-[12.5px] text-[#64748B] max-w-md mx-auto">
+              Type a Prison ID (e.g. <span className="font-mono text-[#0F172A]">KPR-204</span>), name, or pick a Cell / Admission Status filter above to fetch matching records from PostgreSQL.
+            </p>
+          </div>
         ) : prisoners.length === 0 ? (
           <EmptyState
             icon={Users}

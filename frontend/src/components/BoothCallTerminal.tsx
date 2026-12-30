@@ -181,6 +181,14 @@ export function BoothCallTerminal({
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const recordingActiveRef = useRef(false);
+  const activeCallRef = useRef(false);
+  const makingOfferRef = useRef(false);
+  const ignoreOfferRef = useRef(false);
+  const hasSentInitialOfferRef = useRef(false);
+  const peerConnectedRef = useRef(false);
+  const lastIceRestartMsRef = useRef(0);
+  const wsPingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const wsRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chunkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const callStartMsRef = useRef<number>(0);
@@ -238,7 +246,22 @@ export function BoothCallTerminal({
   }, [assignmentId, token, roleParam]);
 
   const cleanup = useCallback(() => {
+    activeCallRef.current = false;
     recordingActiveRef.current = false;
+    makingOfferRef.current = false;
+    ignoreOfferRef.current = false;
+    hasSentInitialOfferRef.current = false;
+    peerConnectedRef.current = false;
+    pendingIceRef.current = [];
+
+    if (wsPingTimerRef.current) {
+      clearInterval(wsPingTimerRef.current);
+      wsPingTimerRef.current = null;
+    }
+    if (wsRetryTimerRef.current) {
+      clearTimeout(wsRetryTimerRef.current);
+      wsRetryTimerRef.current = null;
+    }
     if (chunkTimerRef.current) {
       clearTimeout(chunkTimerRef.current);
       chunkTimerRef.current = null;
@@ -252,16 +275,26 @@ export function BoothCallTerminal({
     }
     recorderRef.current = null;
     if (pcRef.current) {
+      const pc = pcRef.current;
+      pc.onicecandidate = null;
+      pc.ontrack = null;
+      pc.onconnectionstatechange = null;
+      pc.oniceconnectionstatechange = null;
       try {
-        pcRef.current.close();
+        pc.close();
       } catch {
         // ignore
       }
       pcRef.current = null;
     }
     if (wsRef.current) {
+      const ws = wsRef.current;
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
       try {
-        wsRef.current.close();
+        ws.close();
       } catch {
         // ignore
       }
@@ -362,8 +395,17 @@ export function BoothCallTerminal({
 
   async function joinCall() {
     if (!assignmentId || !token) return;
+    cleanup();
     setError("");
+    setPeerDisconnectedMsg("");
+    setCallSeconds(0);
+    setMuted(false);
     setCallState("connecting");
+
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = false;
+      remoteAudioRef.current.volume = 1;
+    }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCallState("idle");
@@ -391,15 +433,22 @@ export function BoothCallTerminal({
 
     localStreamRef.current = stream;
     callStartMsRef.current = Date.now();
+    activeCallRef.current = true;
+    const isPolite = roleParam === "visitor";
 
-    const pc = new RTCPeerConnection({ iceServers });
+    const pc = new RTCPeerConnection({
+      iceServers,
+      iceCandidatePoolSize: 4,
+    });
     pcRef.current = pc;
-    stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    stream.getAudioTracks().forEach((track) => pc.addTrack(track, stream));
 
     pc.ontrack = (event) => {
-      const remoteStream = event.streams[0];
-      if (remoteAudioRef.current && remoteStream) {
+      const remoteStream = (event.streams && event.streams[0]) || new MediaStream([event.track]);
+      if (remoteAudioRef.current) {
         remoteAudioRef.current.srcObject = remoteStream;
+        remoteAudioRef.current.muted = false;
+        remoteAudioRef.current.volume = 1;
         remoteAudioRef.current
           .play()
           .then(() => setRemoteNeedsTap(false))
@@ -407,28 +456,10 @@ export function BoothCallTerminal({
       }
     };
 
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") setCallState("connected");
-      else if (pc.connectionState === "failed") {
-        setCallState("waiting");
-        try {
-          pc.restartIce();
-        } catch {
-          // ignore
-        }
-      } else if (pc.connectionState === "disconnected") {
-        setCallState("waiting");
-      }
-    };
-
-    const ws = new WebSocket(
-      `${WS_BASE}/ws/call/${encodeURIComponent(assignmentId)}?role=${roleParam}&token=${encodeURIComponent(token)}`
-    );
-    wsRef.current = ws;
-
     const sendSignal = (payload: Record<string, unknown>) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(payload));
+      const activeWs = wsRef.current;
+      if (activeWs && activeWs.readyState === WebSocket.OPEN) {
+        activeWs.send(JSON.stringify(payload));
       }
     };
 
@@ -439,96 +470,218 @@ export function BoothCallTerminal({
     };
 
     const flushPendingIce = async () => {
-      while (pendingIceRef.current.length > 0) {
+      while (pendingIceRef.current.length > 0 && pc.remoteDescription) {
         const cand = pendingIceRef.current.shift();
         if (cand) {
           try {
             await pc.addIceCandidate(new RTCIceCandidate(cand));
           } catch {
-            // ignore
+            // ignore stale candidate
           }
         }
       }
     };
 
-    const createAndSendOffer = async () => {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      sendSignal({ type: "webrtc.offer", sdp: offer });
-    };
-
-    ws.onopen = () => {
-      setCallState("waiting");
-      if (monitoringAllowedRef.current) {
-        startChunkCycle(stream);
-      }
-    };
-
-    ws.onmessage = async (event) => {
+    const sendOffer = async (iceRestart = false) => {
+      if (!activeCallRef.current || pc.signalingState === "closed") return;
+      if (makingOfferRef.current || pc.signalingState !== "stable") return;
+      makingOfferRef.current = true;
       try {
-        const data = JSON.parse(event.data);
-        if (data.type === "call.state") {
-          const otherOn = roleParam === "prisoner" ? Boolean(data.visitor_connected) : Boolean(data.prisoner_connected);
-          setPeerConnected(otherOn);
-          if (otherOn && roleParam === "prisoner" && pc.signalingState === "stable" && !pc.remoteDescription) {
-            await createAndSendOffer();
-          }
-        } else if (data.type === "peer.joined") {
-          setPeerConnected(true);
-          setPeerDisconnectedMsg("");
-          if (roleParam === "prisoner") {
-            await createAndSendOffer();
-          }
-        } else if (data.type === "peer.left") {
-          setPeerConnected(false);
-          setPeerDisconnectedMsg("Other participant disconnected — waiting for them to rejoin…");
-          setCallState("waiting");
-        } else if (data.type === "webrtc.offer" && data.sdp) {
-          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-          await flushPendingIce();
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          sendSignal({ type: "webrtc.answer", sdp: answer });
-        } else if (data.type === "webrtc.answer" && data.sdp) {
-          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-          await flushPendingIce();
-        } else if (data.type === "webrtc.ice" && data.candidate) {
-          if (pc.remoteDescription) {
-            try {
-              await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-            } catch {
-              // ignore
-            }
-          } else {
-            pendingIceRef.current.push(data.candidate);
-          }
-        } else if (data.type === "call.ended") {
-          cleanup();
-          setCallState("ended");
-          if (onCallEnded) {
-            setTimeout(() => onCallEnded(), 3500);
-          }
-        } else if (data.type === "call.reassigned") {
-          if (data.message) setReassignNotice(String(data.message));
-          setAssignment((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  room_number: data.room_number || prev.room_number,
-                  room_location: data.room_location || prev.room_location,
-                  constable_name: data.constable_name || prev.constable_name,
-                }
-              : prev
-          );
-        }
-      } catch (err) {
-        setAsrNote(err instanceof Error ? err.message : "Signaling error");
+        const offer = await pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
+        if (!activeCallRef.current || pc.signalingState !== "stable") return;
+        await pc.setLocalDescription(offer);
+        sendSignal({
+          type: "webrtc.offer",
+          sdp: pc.localDescription ? pc.localDescription.toJSON() : offer,
+        });
+      } finally {
+        makingOfferRef.current = false;
       }
     };
 
-    ws.onerror = () => {
-      setError("Could not connect to call signaling server. Check backend and tunnel status.");
+    const triggerIceRestart = () => {
+      if (!activeCallRef.current || roleParam !== "prisoner" || !peerConnectedRef.current) return;
+      const now = Date.now();
+      if (now - lastIceRestartMsRef.current < 3500) return;
+      lastIceRestartMsRef.current = now;
+      void sendOffer(true).catch(() => {});
     };
+
+    const syncConnectionUi = () => {
+      if (!activeCallRef.current) return;
+      const conn = pc.connectionState;
+      const ice = pc.iceConnectionState;
+      if (conn === "connected" || ice === "connected" || ice === "completed") {
+        setCallState("connected");
+        setPeerDisconnectedMsg("");
+        setError("");
+        if (remoteAudioRef.current && remoteAudioRef.current.paused && remoteAudioRef.current.srcObject) {
+          remoteAudioRef.current.play().catch(() => setRemoteNeedsTap(true));
+        }
+      } else if (conn === "failed" || ice === "failed") {
+        setCallState("waiting");
+        triggerIceRestart();
+      } else if (conn === "disconnected" || ice === "disconnected") {
+        setCallState("waiting");
+      }
+    };
+
+    pc.onconnectionstatechange = syncConnectionUi;
+    pc.oniceconnectionstatechange = syncConnectionUi;
+
+    const connectSignaling = () => {
+      if (!activeCallRef.current) return;
+      const ws = new WebSocket(
+        `${WS_BASE}/ws/call/${encodeURIComponent(assignmentId)}?role=${roleParam}&token=${encodeURIComponent(token)}`
+      );
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (!activeCallRef.current) {
+          ws.close();
+          return;
+        }
+        setError("");
+        if (pc.connectionState !== "connected" && pc.iceConnectionState !== "connected") {
+          setCallState("waiting");
+        }
+        if (wsPingTimerRef.current) clearInterval(wsPingTimerRef.current);
+        wsPingTimerRef.current = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "ping" }));
+          }
+        }, 20000);
+        if (monitoringAllowedRef.current && !recordingActiveRef.current) {
+          startChunkCycle(stream);
+        }
+      };
+
+      ws.onmessage = async (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (!data || !data.type || data.type === "pong") return;
+
+          if (data.type === "call.state") {
+            const otherOn =
+              roleParam === "prisoner" ? Boolean(data.visitor_connected) : Boolean(data.prisoner_connected);
+            peerConnectedRef.current = otherOn;
+            setPeerConnected(otherOn);
+            if (
+              otherOn &&
+              roleParam === "prisoner" &&
+              !hasSentInitialOfferRef.current &&
+              pc.signalingState === "stable"
+            ) {
+              hasSentInitialOfferRef.current = true;
+              await sendOffer(Boolean(pc.remoteDescription));
+            }
+          } else if (data.type === "peer.joined") {
+            peerConnectedRef.current = true;
+            setPeerConnected(true);
+            setPeerDisconnectedMsg("");
+            if (
+              roleParam === "prisoner" &&
+              !hasSentInitialOfferRef.current &&
+              pc.signalingState === "stable"
+            ) {
+              hasSentInitialOfferRef.current = true;
+              await sendOffer(Boolean(pc.remoteDescription));
+            }
+          } else if (data.type === "peer.left") {
+            peerConnectedRef.current = false;
+            setPeerConnected(false);
+            hasSentInitialOfferRef.current = false;
+            pendingIceRef.current = [];
+            setPeerDisconnectedMsg("Other participant disconnected — waiting for them to rejoin…");
+            setCallState("waiting");
+          } else if (data.type === "webrtc.offer" && data.sdp) {
+            const offerCollision = makingOfferRef.current || pc.signalingState !== "stable";
+            ignoreOfferRef.current = !isPolite && offerCollision;
+            if (ignoreOfferRef.current) return;
+            if (offerCollision && isPolite) {
+              await pc.setLocalDescription({ type: "rollback" });
+            }
+            await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+            await flushPendingIce();
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendSignal({
+              type: "webrtc.answer",
+              sdp: pc.localDescription ? pc.localDescription.toJSON() : answer,
+            });
+          } else if (data.type === "webrtc.answer" && data.sdp) {
+            if (pc.signalingState === "have-local-offer") {
+              await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+              await flushPendingIce();
+            }
+          } else if (data.type === "webrtc.ice" && data.candidate) {
+            if (ignoreOfferRef.current) return;
+            if (pc.remoteDescription) {
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+              } catch {
+                // ignore stale candidate
+              }
+            } else {
+              pendingIceRef.current.push(data.candidate);
+            }
+          } else if (data.type === "call.ended") {
+            cleanup();
+            setCallState("ended");
+            if (onCallEnded) {
+              setTimeout(() => onCallEnded(), 3500);
+            }
+          } else if (data.type === "call.reassigned") {
+            if (data.message) setReassignNotice(String(data.message));
+            setAssignment((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    room_number: data.room_number || prev.room_number,
+                    room_location: data.room_location || prev.room_location,
+                    constable_name: data.constable_name || prev.constable_name,
+                  }
+                : prev
+            );
+          }
+        } catch (err) {
+          setAsrNote(err instanceof Error ? err.message : "Signaling hiccup");
+        }
+      };
+
+      ws.onerror = () => {
+        if (activeCallRef.current) {
+          setError("Signaling connection hiccup — retrying…");
+        }
+      };
+
+      ws.onclose = (ev) => {
+        if (wsPingTimerRef.current) {
+          clearInterval(wsPingTimerRef.current);
+          wsPingTimerRef.current = null;
+        }
+        if (ev.code === 4009) {
+          cleanup();
+          setCallState("idle");
+          setError("This booth was opened in another tab or window.");
+          return;
+        }
+        if (ev.code === 4401 || ev.code === 4403) {
+          cleanup();
+          setCallState("idle");
+          setError("Call link expired or unauthorized. Refresh the page or ask Super Admin for a new link.");
+          return;
+        }
+        if (activeCallRef.current) {
+          hasSentInitialOfferRef.current = false;
+          wsRetryTimerRef.current = setTimeout(() => {
+            if (activeCallRef.current) connectSignaling();
+          }, 2000);
+        }
+      };
+    };
+
+    connectSignaling();
   }
 
   function toggleMute() {
@@ -586,7 +739,7 @@ export function BoothCallTerminal({
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#05070B] via-[#0B1222] to-[#111111] text-white flex flex-col justify-between p-5">
-      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+      <audio ref={remoteAudioRef} autoPlay playsInline className="w-0 h-0 opacity-0 pointer-events-none absolute" />
 
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">

@@ -79,12 +79,12 @@ class CallSignalingHub:
             )
         return state
 
-    async def leave(self, assignment_id: str, role: str, ws: WebSocket) -> None:
+    async def leave(self, assignment_id: str, role: str, ws: WebSocket) -> bool:
         removed = False
         async with self._lock:
             room = self._rooms.get(assignment_id)
             if not room:
-                return
+                return False
             if role == "prisoner" and room.prisoner_ws is ws:
                 room.prisoner_ws = None
                 removed = True
@@ -106,6 +106,7 @@ class CallSignalingHub:
                     sender_role=role,
                     payload={"type": "peer.left", "role": role},
                 )
+        return removed
 
     async def relay_to_peer(self, assignment_id: str, sender_role: str, payload: Dict[str, Any]) -> None:
         async with self._lock:

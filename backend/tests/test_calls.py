@@ -600,5 +600,52 @@ def test_fixed_booth_kiosk_auto_load_ws_and_reset(client: TestClient):
     assert reset_state["active"] is False
 
 
+def test_ws_keepalive_malformed_frames_and_reconnect_resilience(client: TestClient):
+    admin_tok = _login(client, "super@example.gov.in", "SuperSecret@2026!")
+    admin_hdr = {"Authorization": f"Bearer {admin_tok}"}
+    asn = _setup_assignment(client, admin_hdr)
+    links = client.post(f"/api/v1/calls/{asn['id']}/join-links", headers=admin_hdr).json()
+    p_tok = links["prisoner_token"]
+    v_tok = links["visitor_token"]
+
+    # Kiosk WS tolerates invalid JSON and answers ping -> pong
+    with client.websocket_connect("/api/v1/ws/booth/MR-C1") as booth_ws:
+        booth_ws.send_text("{bad-json")
+        booth_ws.send_json({"type": "ping"})
+        assert booth_ws.receive_json() == {"type": "pong"}
+
+    # Call WS tolerates malformed frames and keeps SDP relay working
+    with client.websocket_connect(f"/api/v1/ws/call/{asn['id']}?role=prisoner&token={p_tok}") as ws_p1:
+        assert ws_p1.receive_json()["type"] == "call.state"
+        ws_p1.send_text("not-valid-json")
+        ws_p1.send_json({"type": "ping"})
+        assert ws_p1.receive_json() == {"type": "pong"}
+
+        with client.websocket_connect(f"/api/v1/ws/call/{asn['id']}?role=visitor&token={v_tok}") as ws_v:
+            assert ws_v.receive_json()["call_status"] == "CALL_ACTIVE"
+
+            # Prisoner reconnects cleanly with a replacement WS (code 4009 closes old socket)
+            with client.websocket_connect(f"/api/v1/ws/call/{asn['id']}?role=prisoner&token={p_tok}") as ws_p2:
+                # Drain state/joined messages on ws_p2 and ensure ping works on the active replacement socket
+                ws_p2.send_json({"type": "ping"})
+                got_pong = False
+                for _ in range(5):
+                    msg = ws_p2.receive_json()
+                    if msg.get("type") == "pong":
+                        got_pong = True
+                        break
+                assert got_pong
+
+                # Replacement socket relays SDP offer cleanly to visitor
+                ws_p2.send_json({"type": "webrtc.offer", "sdp": {"type": "offer", "sdp": "v=0-rejoin"}})
+                got_rejoin_offer = False
+                for _ in range(5):
+                    msg = ws_v.receive_json()
+                    if msg.get("type") == "webrtc.offer" and msg["sdp"]["sdp"] == "v=0-rejoin":
+                        got_rejoin_offer = True
+                        break
+                assert got_rejoin_offer
+
+
 
 

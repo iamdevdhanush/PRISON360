@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Clock, MonitorSmartphone, Radio, RefreshCw, Shield } from "lucide-react";
-import { API_BASE, WS_BASE } from "@/lib/api";
+import { API_BASE, tunnelHeaders, WS_BASE } from "@/lib/api";
 import { BoothCallTerminal, type CallAssignment } from "@/components/BoothCallTerminal";
 
 interface BoothActiveRes {
@@ -51,7 +51,7 @@ export default function FixedBoothKioskPage() {
     try {
       const res = await fetch(
         `${API_BASE}/calls/booth/${encodeURIComponent(roomCode)}/active?role=${role}`,
-        { cache: "no-store" }
+        { cache: "no-store", headers: tunnelHeaders() }
       );
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -76,6 +76,7 @@ export default function FixedBoothKioskPage() {
   useEffect(() => {
     let ws: WebSocket | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
     let closed = false;
 
     const connect = () => {
@@ -84,6 +85,12 @@ export default function FixedBoothKioskPage() {
       ws.onopen = () => {
         setWsLive(true);
         void fetchActive();
+        if (pingTimer) clearInterval(pingTimer);
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "ping" }));
+          }
+        }, 20000);
       };
       ws.onmessage = (ev) => {
         try {
@@ -97,6 +104,10 @@ export default function FixedBoothKioskPage() {
       };
       ws.onclose = () => {
         setWsLive(false);
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
         if (!closed) {
           retryTimer = setTimeout(connect, 2500);
         }
@@ -106,6 +117,7 @@ export default function FixedBoothKioskPage() {
     connect();
     return () => {
       closed = true;
+      if (pingTimer) clearInterval(pingTimer);
       if (retryTimer) clearTimeout(retryTimer);
       if (ws) ws.close();
     };
