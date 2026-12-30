@@ -209,12 +209,27 @@ def _build_recording_payload(
     return rec_payload, matches
 
 
+def _assert_visitor_history_role(user: User) -> None:
+    allowed_roles = {
+        "SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR",
+        "CASE_OFFICER", "MONITORING_OFFICER", "OFFICER", "AUDITOR",
+    }
+    role_code = user.role.code if user.role else ""
+    perms = set(user.role.permissions or []) if user.role else set()
+    if "*" not in perms and role_code not in allowed_roles:
+        raise HTTPException(
+            status_code=403,
+            detail="Your staff role is not authorised to access Visitor & Conversation History.",
+        )
+
+
 @visitor_history_router.get("/prisoners")
 def search_prisoners_for_history(
     search: Optional[str] = Query(default=None),
-    current_user: User = Depends(require_permissions("recordings:view", "prisoners:view")),
+    current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
 ):
+    _assert_visitor_history_role(current_user)
     q = db.query(Prisoner)
     if not _is_global_admin(current_user) and current_user.prison_id:
         q = q.filter(Prisoner.prison_id == current_user.prison_id)
@@ -276,9 +291,12 @@ def get_visitor_and_conversation_history(
     start_date: Optional[str] = Query(default=None),
     end_date: Optional[str] = Query(default=None),
     transcript_query: Optional[str] = Query(default=None),
-    current_user: User = Depends(require_permissions("recordings:view", "prisoners:view")),
+    access_reason: str = Query(default="Authorised monitoring & case review", max_length=300),
+    current_user: User = Depends(require_permissions("recordings:view")),
     db: Session = Depends(get_db),
 ):
+    _assert_visitor_history_role(current_user)
+    clean_reason = (access_reason or "").strip() or "Authorised monitoring & case review"
     prisoner = (
         db.query(Prisoner)
         .filter(or_(Prisoner.id == prisoner_id.strip(), Prisoner.prisoner_code == prisoner_id.strip()))
@@ -473,6 +491,8 @@ def get_visitor_and_conversation_history(
             "visitor_id": filter_visitor_id,
             "range_preset": normalized_preset,
             "transcript_query": needle or None,
+            "access_reason": clean_reason,
+            "actor_name": current_user.full_name,
             "total_visits": len(visit_items),
             "unique_visitors": len(unique_visitor_ids),
             "available_recordings": available_recordings,
@@ -480,6 +500,33 @@ def get_visitor_and_conversation_history(
         ip_address=request.client.host if request.client else None,
     )
     db.commit()
+
+    from app.models.entities import AuditLog
+
+    recent_access_logs = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.resource_type == "PRISONER",
+            AuditLog.resource_id == prisoner.id,
+            AuditLog.action.in_(["VISITOR_HISTORY_ACCESSED", "VISITOR_HISTORY_TRANSCRIPT_SEARCHED"]),
+        )
+        .order_by(AuditLog.created_at.desc())
+        .limit(25)
+        .all()
+    )
+    access_history = [
+        {
+            "id": lg.id,
+            "actor_email": lg.actor_email,
+            "actor_name": (lg.details or {}).get("actor_name") or lg.actor_email,
+            "actor_role": lg.actor_role,
+            "action": lg.action,
+            "access_reason": (lg.details or {}).get("access_reason") or "Authorised monitoring review",
+            "transcript_query": (lg.details or {}).get("transcript_query"),
+            "timestamp": as_utc(lg.created_at).isoformat(),
+        }
+        for lg in recent_access_logs
+    ]
 
     return {
         "prisoner": {
@@ -497,6 +544,7 @@ def get_visitor_and_conversation_history(
             "start_utc": start_utc.isoformat() if start_utc else None,
             "end_utc": end_utc.isoformat() if end_utc else None,
             "transcript_query": needle,
+            "access_reason": clean_reason,
         },
         "summary": {
             "total_visits": len(visit_items),
@@ -507,6 +555,7 @@ def get_visitor_and_conversation_history(
         "visitors_summary": visitors_summary,
         "visits": visit_items,
         "transcript_matches": transcript_matches,
+        "access_history": access_history,
     }
 
 

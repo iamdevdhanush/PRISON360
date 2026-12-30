@@ -106,7 +106,7 @@ export default function RecordingsPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
 
-  const [transcriptFlaggedOnly, setTranscriptFlaggedOnly] = useState(false);
+  const [transcriptFilter, setTranscriptFilter] = useState<"all" | "flagged" | "suppressed">("all");
   const [expandedSegIds, setExpandedSegIds] = useState<Record<string, boolean>>({});
 
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -141,6 +141,26 @@ export default function RecordingsPage() {
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [reprocessing, setReprocessing] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [integrityDemo, setIntegrityDemo] = useState<{
+    original_sha256: string;
+    original_verified: boolean;
+    tampered_copy_sha256: string;
+    tampered_copy_verified: boolean;
+    original_untouched: boolean;
+    limits_explanation: string;
+  } | null>(null);
+  const [showRetention, setShowRetention] = useState(false);
+  const [retentionPolicy, setRetentionPolicy] = useState<{
+    retention_days_default: number;
+    auto_purge_enabled: boolean;
+    encryption_at_rest: boolean;
+    who_can_access_recordings: string[];
+    who_can_export_review_bundle: string[];
+    who_can_authorise_deletion: string[];
+    excluded_roles: string[];
+    privacy_notes: string[];
+  } | null>(null);
   const [asrLang, setAsrLang] = useState("auto");
   const [showAddSeg, setShowAddSeg] = useState(false);
   const [segText, setSegText] = useState("");
@@ -175,7 +195,7 @@ export default function RecordingsPage() {
     setMediaDuration(0);
     setShowAddSeg(false);
     setExpandedSegIds({});
-    setTranscriptFlaggedOnly(false);
+    setTranscriptFilter("all");
   }, []);
 
   useEffect(() => {
@@ -302,21 +322,51 @@ export default function RecordingsPage() {
     }
   }
 
-  async function handleCourtBundle() {
+  async function handleIntegrityDemo() {
+    if (!selected) return;
+    setDemoLoading(true);
+    setNotice(null);
+    try {
+      const res = await apiFetch<NonNullable<typeof integrityDemo>>(
+        `/recordings/${selected.id}/integrity-demo`,
+        { method: "POST" }
+      );
+      setIntegrityDemo(res);
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Could not run integrity demo." });
+    } finally {
+      setDemoLoading(false);
+    }
+  }
+
+  async function toggleRetentionPanel() {
+    const next = !showRetention;
+    setShowRetention(next);
+    if (next && !retentionPolicy) {
+      try {
+        const res = await apiFetch<NonNullable<typeof retentionPolicy>>("/recordings/retention-policy");
+        setRetentionPolicy(res);
+      } catch {
+        // fallback silently
+      }
+    }
+  }
+
+  async function handleReviewBundle() {
     if (!selected) return;
     try {
       const token = getStoredToken() || "";
-      const res = await fetch(`${API_BASE}/reports/court-bundle/${selected.id}`, {
+      const res = await fetch(`${API_BASE}/reports/review-bundle/${selected.id}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
-      if (!res.ok) throw new Error("Failed to generate court evidence bundle.");
+      if (!res.ok) throw new Error("Failed to generate Review & Handover Bundle.");
       const htmlText = await res.text();
       const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank", "noopener,noreferrer");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Could not open court bundle." });
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Could not open Review Bundle." });
     }
   }
 
@@ -369,18 +419,54 @@ export default function RecordingsPage() {
   const detectionsBySegment = useMemo(() => {
     const map = new Map<string, Detection>();
     for (const d of selected?.detections || []) {
-      if (d.segment_id && d.category_code !== "ROUTINE") {
-        map.set(d.segment_id, d);
+      if (d.segment_id) {
+        const isSuppressed =
+          d.evidence_strength === "SUPPRESSED_BY_CONTEXT" ||
+          d.context_classification === "HYPOTHETICAL" ||
+          d.context_classification === "REPORTED_SPEECH";
+        if (d.category_code !== "ROUTINE" || isSuppressed || (d.matched_signals && d.matched_signals.length > 0)) {
+          map.set(d.segment_id, d);
+        }
       }
     }
     return map;
   }, [selected]);
 
+  const suppressedCount = useMemo(() => {
+    let count = 0;
+    for (const d of detectionsBySegment.values()) {
+      if (
+        d.category_code === "ROUTINE" ||
+        d.evidence_strength === "SUPPRESSED_BY_CONTEXT" ||
+        d.context_classification === "HYPOTHETICAL" ||
+        d.context_classification === "REPORTED_SPEECH"
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [detectionsBySegment]);
+
   const visibleSegments = useMemo(() => {
     const segs = selected?.segments || [];
-    if (!transcriptFlaggedOnly) return segs;
-    return segs.filter((s) => s.is_flagged || detectionsBySegment.has(s.id));
-  }, [selected, transcriptFlaggedOnly, detectionsBySegment]);
+    if (transcriptFilter === "all") return segs;
+    if (transcriptFilter === "flagged") {
+      return segs.filter((s) => {
+        const d = detectionsBySegment.get(s.id);
+        return s.is_flagged || (d ? d.category_code !== "ROUTINE" : false);
+      });
+    }
+    return segs.filter((s) => {
+      const d = detectionsBySegment.get(s.id);
+      return Boolean(
+        d &&
+          (d.category_code === "ROUTINE" ||
+            d.evidence_strength === "SUPPRESSED_BY_CONTEXT" ||
+            d.context_classification === "HYPOTHETICAL" ||
+            d.context_classification === "REPORTED_SPEECH")
+      );
+    });
+  }, [selected, transcriptFilter, detectionsBySegment]);
 
   const effectiveDuration = selected
     ? selected.duration_seconds > 0
@@ -866,20 +952,39 @@ export default function RecordingsPage() {
                     <button
                       onClick={handleVerify}
                       disabled={verifying}
-                      title="Verify SHA-256 Evidence Integrity"
+                      title="Verify SHA-256 Vault Integrity"
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#ECFDF3] border border-[#ABEFC6] hover:bg-[#D1FADF] rounded-md text-[11.5px] font-medium text-[#067647] transition disabled:opacity-50 cursor-pointer"
                     >
                       <ShieldCheck className={`w-3.5 h-3.5 ${verifying ? "animate-pulse" : ""}`} />
                       <span className="hidden xl:inline">Verify</span>
                     </button>
 
+                    {selected.has_audio_file && (
+                      <button
+                        onClick={handleIntegrityDemo}
+                        disabled={demoLoading}
+                        title="Demonstrate tamper detection on a safe temporary copy without modifying the original recording"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FFFAEB] border border-[#FEDF89] hover:bg-[#FEF0C7] rounded-md text-[11.5px] font-medium text-[#B54708] transition disabled:opacity-50 cursor-pointer"
+                      >
+                        <span>{demoLoading ? "Testing…" : "Tamper Demo"}</span>
+                      </button>
+                    )}
+
                     <button
-                      onClick={handleCourtBundle}
-                      title="Printable Court Evidence Bundle"
+                      onClick={toggleRetentionPanel}
+                      title="Retention, Access & Deletion Policy"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#FAFAF8] border border-[#E2E2DB] hover:border-[#141619] rounded-md text-[11.5px] font-medium text-[#3C4047] transition cursor-pointer"
+                    >
+                      <span>Privacy ({selected.retention_days}d)</span>
+                    </button>
+
+                    <button
+                      onClick={handleReviewBundle}
+                      title="Printable Review & Handover Bundle"
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#141619] hover:bg-[#252930] rounded-md text-[11.5px] font-medium text-white transition cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" />
-                      <span className="hidden xl:inline">Court Bundle</span>
+                      <span className="hidden xl:inline">Review Bundle</span>
                     </button>
 
                     <button
@@ -911,6 +1016,68 @@ export default function RecordingsPage() {
                     <button type="button" onClick={() => setNotice(null)} className="opacity-60 hover:opacity-100">
                       <X className="w-3.5 h-3.5" />
                     </button>
+                  </div>
+                )}
+
+                {integrityDemo && (
+                  <div className="p-3.5 rounded-lg border border-[#FEDF89] bg-[#FFFAEB]/75 space-y-2 text-[12px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#B54708]">
+                        Integrity Demonstration (Safe In-Memory Copy — Original Untouched: {integrityDemo.original_untouched ? "YES" : "NO"})
+                      </span>
+                      <button type="button" onClick={() => setIntegrityDemo(null)} className="text-[#7C8088] hover:text-[#141619]">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <div className="bg-white border border-[#ABEFC6] rounded p-2.5">
+                        <div className="font-semibold text-[#067647]">
+                          Original Vault Recording · {integrityDemo.original_verified ? "VERIFIED" : "FAILED"}
+                        </div>
+                        <div className="font-mono text-[10.5px] text-[#575B62] break-all mt-1">
+                          SHA-256: {integrityDemo.original_sha256}
+                        </div>
+                      </div>
+                      <div className="bg-white border border-[#FECDCA] rounded p-2.5">
+                        <div className="font-semibold text-[#B42318]">
+                          Modified Demo Copy (1 byte flipped) · {integrityDemo.tampered_copy_verified ? "VERIFIED" : "FAILED (Detected)"}
+                        </div>
+                        <div className="font-mono text-[10.5px] text-[#575B62] break-all mt-1">
+                          SHA-256: {integrityDemo.tampered_copy_sha256}
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-[11.5px] text-[#575B62]">{integrityDemo.limits_explanation}</p>
+                  </div>
+                )}
+
+                {showRetention && retentionPolicy && (
+                  <div className="p-3.5 rounded-lg border border-[#E2E2DB] bg-[#FAFAF8] space-y-2 text-[12px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#141619]">
+                        Retention &amp; Privacy Governance ({retentionPolicy.retention_days_default} Days · Auto-Purge: {retentionPolicy.auto_purge_enabled ? "ON" : "OFF"} · Encryption: {retentionPolicy.encryption_at_rest ? "AES-256-GCM" : "Vault Key Unset"})
+                      </span>
+                      <button type="button" onClick={() => setShowRetention(false)} className="text-[#7C8088] hover:text-[#141619]">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid sm:grid-cols-3 gap-2 text-[11.5px]">
+                      <div className="bg-white border border-[#E2E2DB] rounded p-2">
+                        <div className="font-semibold text-[#141619]">Who Can Access</div>
+                        <div className="text-[#575B62] mt-0.5">{retentionPolicy.who_can_access_recordings.join(", ")}</div>
+                      </div>
+                      <div className="bg-white border border-[#E2E2DB] rounded p-2">
+                        <div className="font-semibold text-[#141619]">Who Can Export Bundles</div>
+                        <div className="text-[#575B62] mt-0.5">{retentionPolicy.who_can_export_review_bundle.join(", ")}</div>
+                      </div>
+                      <div className="bg-white border border-[#E2E2DB] rounded p-2">
+                        <div className="font-semibold text-[#141619]">Who Can Authorise Deletion</div>
+                        <div className="text-[#575B62] mt-0.5">{retentionPolicy.who_can_authorise_deletion.join("; ")}</div>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-[#575B62]">
+                      Excluded roles: {retentionPolicy.excluded_roles.join(", ")}. {retentionPolicy.privacy_notes[0]}
+                    </div>
                   </div>
                 )}
 
@@ -1086,20 +1253,33 @@ export default function RecordingsPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {flaggedDetections.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setTranscriptFlaggedOnly((v) => !v)}
-                        className={`px-2.5 py-1 rounded-md text-[11.5px] font-medium border transition cursor-pointer ${
-                          transcriptFlaggedOnly
-                            ? "bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]"
-                            : "bg-white border-[#E2E2DB] text-[#575B62] hover:bg-[#FAFAF8]"
-                        }`}
-                      >
-                        {transcriptFlaggedOnly ? "Flagged only" : "Filter flagged"}
-                      </button>
-                    )}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="inline-flex rounded-md border border-[#E2E2DB] bg-white p-0.5 text-[11.5px]">
+                      {(
+                        [
+                          { id: "all", label: "All" },
+                          { id: "flagged", label: `Flagged (${flaggedDetections.length})` },
+                          { id: "suppressed", label: `Ignored / Suppressed (${suppressedCount})` },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setTranscriptFilter(opt.id)}
+                          className={`px-2 py-0.5 rounded font-medium transition cursor-pointer ${
+                            transcriptFilter === opt.id
+                              ? opt.id === "flagged"
+                                ? "bg-[#FEF3F2] text-[#B42318]"
+                                : opt.id === "suppressed"
+                                ? "bg-[#FFFAEB] text-[#B54708]"
+                                : "bg-[#141619] text-white"
+                              : "text-[#575B62] hover:bg-[#FAFAF8]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                     <button
                       type="button"
                       onClick={() => setShowAddSeg((v) => !v)}
@@ -1163,7 +1343,15 @@ export default function RecordingsPage() {
                   ) : (
                     visibleSegments.map((seg) => {
                       const det = detectionsBySegment.get(seg.id);
-                      const isFlagged = Boolean(det);
+                      const isSuppressed = Boolean(
+                        det &&
+                          (det.category_code === "ROUTINE" ||
+                            det.evidence_strength === "SUPPRESSED_BY_CONTEXT" ||
+                            det.context_classification === "HYPOTHETICAL" ||
+                            det.context_classification === "REPORTED_SPEECH")
+                      );
+                      const isFlagged = Boolean(det && !isSuppressed);
+                      const isUncertain = typeof seg.asr_confidence === "number" && seg.asr_confidence < 0.72;
                       const isPlayingNow =
                         selected.has_audio_file &&
                         playing &&
@@ -1179,14 +1367,16 @@ export default function RecordingsPage() {
                               ? "bg-[#FFFAEB]/75"
                               : isFlagged
                               ? "bg-[#FEF3F2]/30 hover:bg-[#FEF3F2]/55"
+                              : isSuppressed
+                              ? "bg-[#FAFAF7] hover:bg-[#F5F5F0]"
                               : "hover:bg-[#FAFAF8]"
                           }`}
                         >
-                          {(isPlayingNow || isFlagged) && (
+                          {(isPlayingNow || isFlagged || isSuppressed) && (
                             <span
                               aria-hidden="true"
                               className={`absolute left-0 top-0 bottom-0 w-[2.5px] ${
-                                isPlayingNow ? "bg-[#B54708]" : "bg-[#B42318]"
+                                isPlayingNow ? "bg-[#B54708]" : isFlagged ? "bg-[#B42318]" : "bg-[#B54708]/55"
                               }`}
                             />
                           )}
@@ -1225,6 +1415,14 @@ export default function RecordingsPage() {
                                   <span className="px-1.5 py-0.5 rounded bg-[#F4F4F0] text-[10.5px] font-medium text-[#575B62]">
                                     {seg.language_label}
                                   </span>
+                                  {isUncertain && (
+                                    <span
+                                      title="Low speech-to-text confidence — verify against original audio"
+                                      className="text-[10px] font-semibold px-1.5 py-0.5 bg-[#FFFAEB] border border-[#FEDF89] rounded text-[#B54708]"
+                                    >
+                                      Uncertain ({Math.round((seg.asr_confidence || 0) * 100)}%)
+                                    </span>
+                                  )}
                                   {seg.text_mode === "ENGLISH_TRANSLATION" && (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-[#FFFAEB] border border-[#FEDF89] rounded text-[#B54708]">
                                       EN Translation
@@ -1250,14 +1448,20 @@ export default function RecordingsPage() {
                                 <div className="mt-2.5">
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <div className="flex items-center gap-1.5 flex-wrap text-[11.5px]">
-                                      <span className="font-medium text-[#B42318]">{det.category_name}</span>
+                                      <span className={`font-medium ${isFlagged ? "text-[#B42318]" : "text-[#B54708]"}`}>
+                                        {isFlagged ? `Flagged: ${det.category_name}` : `Ignored / Suppressed (${det.context_classification.replace(/_/g, " ")})`}
+                                      </span>
                                       {det.matched_signals?.length > 0 && (
                                         <>
                                           <span className="text-[#D4D4CC]">·</span>
                                           {det.matched_signals.map((sig, i) => (
                                             <span
                                               key={i}
-                                              className="px-1.5 py-0.5 rounded bg-white border border-[#FECDCA] text-[#B42318] font-mono text-[10.5px] font-medium"
+                                              className={`px-1.5 py-0.5 rounded bg-white border font-mono text-[10.5px] font-medium ${
+                                                isFlagged
+                                                  ? "border-[#FECDCA] text-[#B42318]"
+                                                  : "border-[#FEDF89] text-[#B54708]"
+                                              }`}
                                             >
                                               {sig}
                                             </span>
@@ -1273,25 +1477,39 @@ export default function RecordingsPage() {
                                     >
                                       {isExpanded ? (
                                         <>
-                                          Hide details <ChevronUp className="w-3.5 h-3.5" />
+                                          Hide comparison <ChevronUp className="w-3.5 h-3.5" />
                                         </>
                                       ) : (
                                         <>
-                                          Details <ChevronDown className="w-3.5 h-3.5" />
+                                          Why {isFlagged ? "flagged" : "ignored"} <ChevronDown className="w-3.5 h-3.5" />
                                         </>
                                       )}
                                     </button>
                                   </div>
 
                                   {isExpanded && (
-                                    <div className="mt-2.5 p-3 rounded-lg bg-white border border-[#E2E2DB] space-y-1.5 text-[12px] text-[#575B62] animate-p360-enter">
+                                    <div className="mt-2.5 p-3 rounded-lg bg-white border border-[#E2E2DB] space-y-2 text-[12px] text-[#575B62] animate-p360-enter">
+                                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                                        <span className={`font-semibold ${isFlagged ? "text-[#B42318]" : "text-[#B54708]"}`}>
+                                          {isFlagged ? "Flag reason" : "Suppression / ignore reason"}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => seekTo(seg.start_time_sec, seg.end_time_sec)}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#141619] text-white text-[11px] font-medium cursor-pointer"
+                                        >
+                                          <Play className="w-2.5 h-2.5 fill-current" /> Replay ({formatDuration(seg.start_time_sec)})
+                                        </button>
+                                      </div>
                                       <p className="leading-relaxed">{det.explanation}</p>
                                       {det.surrounding_context && (
-                                        <p className="text-[11.5px] text-[#7C8088] border-t border-[#F1F1EC] pt-1.5 italic">
-                                          Context window: “{det.surrounding_context.slice(0, 220)}”
+                                        <p className="text-[11.5px] text-[#575B62] bg-[#FAFAF8] border border-[#E2E2DB] rounded p-2">
+                                          <span className="font-semibold text-[#141619] not-italic">Nearby dialogue: </span>
+                                          “{det.surrounding_context.slice(0, 280)}”
                                         </p>
                                       )}
-                                      <div className="flex items-center gap-3 pt-1 text-[10.5px] font-mono text-[#8A8F98]">
+                                      <div className="flex items-center gap-3 pt-1 text-[10.5px] font-mono text-[#8A8F98] flex-wrap">
+                                        <span>Timestamp: {formatDuration(seg.start_time_sec)}</span>
                                         <span>Engine: {det.model_name}</span>
                                         <span>Status: {det.review_status}</span>
                                       </div>

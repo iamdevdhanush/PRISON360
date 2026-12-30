@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { EmptyState } from "@/components/EmptyState";
+import { VoiceMemoButton } from "@/components/VoiceMemoButton";
 import type { IncidentItem } from "@/types";
 
 function renderMetaSummary(meta: Record<string, unknown> | null | undefined) {
@@ -62,6 +63,7 @@ export default function IncidentsPage() {
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [selected, setSelected] = useState<IncidentItem | null>(null);
   const [remarks, setRemarks] = useState("");
+  const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export default function IncidentsPage() {
 
   async function updateStatus(status: string) {
     if (!selected) return;
+    setActionError("");
     setSaving(true);
     try {
       const updated = await apiFetch<IncidentItem>(`/incidents/${selected.id}`, {
@@ -84,6 +87,8 @@ export default function IncidentsPage() {
       });
       setSelected(updated);
       setIncidents((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not update case status.");
     } finally {
       setSaving(false);
     }
@@ -115,6 +120,7 @@ export default function IncidentsPage() {
                   onClick={() => {
                     setSelected(inc);
                     setRemarks(inc.officer_remarks || "");
+                    setActionError("");
                   }}
                   className={`w-full text-left px-4 py-3.5 transition-colors ${
                     active ? "bg-[#F5F5F3] border-l-2 border-l-[#0A0A0A]" : "hover:bg-[#F5F5F3]/40"
@@ -179,17 +185,74 @@ export default function IncidentsPage() {
 
               {renderMetaSummary(selected.detection_metadata)}
 
+              {/* End-to-End Case & Dual Sign-Off Trace */}
+              <div className="bg-canvas border border-canvas-border rounded-md p-3.5 space-y-2 text-[12px]">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] uppercase tracking-wider font-semibold text-ink-secondary">
+                    Case Trace &amp; Escalation Sign-Off
+                  </span>
+                  {selected.status === "ESCALATED" && (
+                    <span className="px-2 py-0.5 rounded bg-[#FFFAEB] border border-[#FEDF89] text-[#B54708] text-[11px] font-medium">
+                      Requires 2nd authorised officer to close
+                    </span>
+                  )}
+                </div>
+                <div className="grid sm:grid-cols-3 gap-2.5 text-[11.5px]">
+                  <div className="bg-white border border-canvas-border rounded p-2">
+                    <div className="text-ink-tertiary">1. Origin Source</div>
+                    <div className="font-medium text-ink mt-0.5">
+                      {selected.recording_id
+                        ? `Recording (${selected.recording_id.slice(0, 8)}…)`
+                        : selected.live_session_id
+                        ? `Live Call (${selected.live_session_id.slice(0, 8)}…)`
+                        : "Manual / Alert Link"}
+                    </div>
+                  </div>
+                  <div className="bg-white border border-canvas-border rounded p-2">
+                    <div className="text-ink-tertiary">2. Escalation Decision</div>
+                    <div className="font-medium text-ink mt-0.5">
+                      {selected.escalated_by_name
+                        ? `${selected.escalated_by_name} · ${formatDateTime(selected.escalated_at)}`
+                        : "Not escalated"}
+                    </div>
+                  </div>
+                  <div className="bg-white border border-canvas-border rounded p-2">
+                    <div className="text-ink-tertiary">3. Second-Officer Closure</div>
+                    <div className="font-medium text-ink mt-0.5">
+                      {selected.closure_approved_by_name
+                        ? `${selected.closure_approved_by_name} · ${formatDateTime(selected.closure_approved_at)}`
+                        : selected.status.startsWith("CLOSED") || selected.status === "FALSE_POSITIVE"
+                        ? "Closed without escalation"
+                        : "Pending"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div>
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-ink-secondary mb-1.5">
-                  Officer Remarks
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-[11px] uppercase tracking-wider font-semibold text-ink-secondary">
+                    Officer Remarks
+                  </label>
+                  <VoiceMemoButton
+                    onTranscript={(draft) => {
+                      setRemarks((prev) => (prev.trim() ? `${prev.trim()} ${draft}` : draft));
+                    }}
+                  />
+                </div>
                 <textarea
                   value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
+                  onChange={(e) => {
+                    setRemarks(e.target.value);
+                    if (actionError) setActionError("");
+                  }}
                   rows={3}
-                  placeholder="Add review notes or action taken…"
+                  placeholder="Type or dictate remarks in Kannada or English, then review before saving…"
                   className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-md text-sm focus:outline-none focus:border-obsidian"
                 />
+                {actionError && (
+                  <p className="mt-1.5 text-[12px] font-medium text-critical-dark">{actionError}</p>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">

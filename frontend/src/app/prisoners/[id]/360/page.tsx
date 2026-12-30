@@ -103,20 +103,20 @@ export default function Prisoner360Page() {
       .finally(() => setLoading(false));
   }, [params.id]);
 
-  async function openCourtBundle(recordingId: string) {
+  async function openReviewBundle(recordingId: string) {
     try {
       const token = getStoredToken() || "";
-      const res = await fetch(`${API_BASE}/reports/court-bundle/${recordingId}`, {
+      const res = await fetch(`${API_BASE}/reports/review-bundle/${recordingId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
-      if (!res.ok) throw new Error("Failed to load court evidence bundle.");
+      if (!res.ok) throw new Error("Failed to load Review & Handover Bundle.");
       const htmlText = await res.text();
       const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank", "noopener,noreferrer");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not open court bundle.");
+      setError(err instanceof Error ? err.message : "Could not open Review & Handover Bundle.");
     }
   }
 
@@ -359,10 +359,10 @@ export default function Prisoner360Page() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => openCourtBundle(r.id)}
+                    onClick={() => openReviewBundle(r.id)}
                     className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#153523] hover:underline pt-0.5"
                   >
-                    <FileText className="w-3 h-3" /> Open Court Evidence Bundle (PDF)
+                    <FileText className="w-3 h-3" /> Open Review &amp; Handover Bundle (PDF)
                   </button>
                 </div>
               ))

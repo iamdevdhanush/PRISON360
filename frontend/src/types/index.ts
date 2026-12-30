@@ -196,6 +196,14 @@ export interface IncidentItem {
   assigned_to_id?: string | null;
   assigned_to_name?: string | null;
   officer_remarks: string;
+  escalated_by_id?: string | null;
+  escalated_by_name?: string | null;
+  escalated_at?: string | null;
+  escalation_note?: string;
+  closure_approved_by_id?: string | null;
+  closure_approved_by_name?: string | null;
+  closure_approved_at?: string | null;
+  closure_note?: string;
   review_history: HistoryItem[];
   is_auto_generated: boolean;
   created_at: string;
@@ -222,6 +230,10 @@ export interface DetectionRule {
   weight: number;
   requires_context: boolean;
   is_enabled: boolean;
+  approval_status?: string;
+  proposed_by_id?: string | null;
+  reviewed_by_id?: string | null;
+  proposal_note?: string;
   version: number;
   updated_at: string;
 }

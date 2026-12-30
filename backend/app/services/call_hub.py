@@ -161,3 +161,49 @@ class CallSignalingHub:
 
 
 call_hub = CallSignalingHub()
+
+
+class BoothKioskHub:
+    """Broadcasts active-visit updates to permanent fixed booth terminals keyed by room code."""
+
+    def __init__(self) -> None:
+        self._rooms: Dict[str, Set[WebSocket]] = {}
+        self._lock = asyncio.Lock()
+
+    @staticmethod
+    def _norm(room_code: str) -> str:
+        return (room_code or "").strip().lower()
+
+    async def connect(self, room_code: str, ws: WebSocket) -> None:
+        await ws.accept()
+        key = self._norm(room_code)
+        async with self._lock:
+            self._rooms.setdefault(key, set()).add(ws)
+
+    async def disconnect(self, room_code: str, ws: WebSocket) -> None:
+        key = self._norm(room_code)
+        async with self._lock:
+            peers = self._rooms.get(key)
+            if peers and ws in peers:
+                peers.discard(ws)
+                if not peers:
+                    self._rooms.pop(key, None)
+
+    async def broadcast_refresh(self, room_code: str, reason: str = "assignment_updated") -> None:
+        key = self._norm(room_code)
+        if not key:
+            return
+        async with self._lock:
+            targets = list(self._rooms.get(key, set()))
+        dead: List[WebSocket] = []
+        payload = {"type": "booth.refresh", "room_code": room_code, "reason": reason}
+        for ws in targets:
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            await self.disconnect(room_code, ws)
+
+
+booth_hub = BoothKioskHub()

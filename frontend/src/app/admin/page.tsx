@@ -22,6 +22,8 @@ const TABS = [
 export default function AdminPage() {
   const { hasPermission } = useAuth();
   const isAdmin = hasPermission("*");
+  const canReviewRules = isAdmin || hasPermission("alerts:manage");
+  const canProposeRules = hasPermission("alerts:view");
   const [tab, setTab] = useState("users");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
@@ -165,6 +167,43 @@ export default function AdminPage() {
       refreshAll();
     } catch (err) {
       setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Could not add rule." });
+    }
+  }
+
+  async function handleProposeRule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newPhrase.trim()) return;
+    setFeedback(null);
+    try {
+      await apiFetch("/admin/rules/propose", {
+        method: "POST",
+        body: JSON.stringify({
+          category_code: newCat,
+          language_code: newLang,
+          phrase: newPhrase.trim(),
+          rule_type: "INDICATOR_PHRASE",
+          proposal_note: "Proposed via Administration workspace",
+        }),
+      });
+      setNewPhrase("");
+      setFeedback({ type: "ok", msg: "Phrase proposed for supervisor approval." });
+      refreshAll();
+    } catch (err) {
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Could not propose rule." });
+    }
+  }
+
+  async function reviewProposal(ruleId: string, decision: "APPROVED" | "REJECTED") {
+    setFeedback(null);
+    try {
+      await apiFetch(`/admin/rules/${ruleId}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision, review_note: `Reviewed in Admin console (${decision})` }),
+      });
+      setFeedback({ type: "ok", msg: `Rule proposal ${decision.toLowerCase()}.` });
+      refreshAll();
+    } catch (err) {
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Could not review proposal." });
     }
   }
 
@@ -374,8 +413,62 @@ export default function AdminPage() {
       {/* DETECTION RULES TAB */}
       {tab === "rules" && (
         <div className="space-y-4">
-          {isAdmin && (
-            <form onSubmit={addRule} className="bg-white border border-canvas-border rounded-sm p-4 flex flex-wrap items-center gap-3">
+          {rules.some((r) => r.approval_status === "PROPOSED") && (
+            <div className="bg-[#FFFAEB] border border-[#FEDF89] rounded-sm p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-[13.5px] font-semibold text-[#B54708]">
+                  Pending Code-Word &amp; False-Alarm Proposals ({rules.filter((r) => r.approval_status === "PROPOSED").length})
+                </h3>
+                <span className="text-[11px] text-[#B54708]">
+                  Inactive until approved · false-alarm feedback never globally suppresses keywords
+                </span>
+              </div>
+              <div className="space-y-2">
+                {rules
+                  .filter((r) => r.approval_status === "PROPOSED")
+                  .map((r) => (
+                    <div
+                      key={r.id}
+                      className="bg-white border border-[#FEDF89] rounded-sm p-3 flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-canvas border border-canvas-border">
+                            {r.rule_type === "FALSE_ALARM_NOTE" ? "False Alarm" : "Code-Word"}
+                          </span>
+                          <span className="font-semibold text-ink">“{r.phrase}”</span>
+                          <span className="font-mono text-[11px] text-ink-secondary">{r.category_code} · {r.language_code}</span>
+                        </div>
+                        {r.proposal_note && (
+                          <div className="text-[11.5px] text-ink-secondary mt-1">{r.proposal_note}</div>
+                        )}
+                      </div>
+                      {canReviewRules && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => reviewProposal(r.id, "APPROVED")}
+                            className="px-2.5 py-1 bg-success text-white text-[11.5px] font-medium rounded-sm"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => reviewProposal(r.id, "REJECTED")}
+                            className="px-2.5 py-1 bg-critical-soft border border-critical/30 text-critical-dark text-[11.5px] font-medium rounded-sm"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {(isAdmin || canProposeRules) && (
+            <form onSubmit={isAdmin ? addRule : handleProposeRule} className="bg-white border border-canvas-border rounded-sm p-4 flex flex-wrap items-center gap-3">
               <select value={newCat} onChange={(e) => setNewCat(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
                 {categories.filter((c) => c.code !== "ROUTINE").map((c) => (
                   <option key={c.code} value={c.code}>{c.name}</option>
@@ -392,11 +485,11 @@ export default function AdminPage() {
               <input
                 value={newPhrase}
                 onChange={(e) => setNewPhrase(e.target.value)}
-                placeholder="Add contextual indicator phrase…"
+                placeholder={isAdmin ? "Add contextual indicator phrase…" : "Propose phrase for supervisor review…"}
                 className="flex-1 min-w-[200px] px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]"
               />
               <button type="submit" className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">
-                <Plus className="w-4 h-4 text-amberx" /> Add Rule
+                <Plus className="w-4 h-4 text-amberx" /> {isAdmin ? "Add Rule" : "Propose Rule"}
               </button>
             </form>
           )}
@@ -407,6 +500,7 @@ export default function AdminPage() {
                   <th className="px-4 py-2.5">Category</th>
                   <th className="px-4 py-2.5">Lang</th>
                   <th className="px-4 py-2.5">Indicator Phrase</th>
+                  <th className="px-4 py-2.5">Approval</th>
                   <th className="px-4 py-2.5">Weight</th>
                   <th className="px-4 py-2.5 text-right">Status</th>
                 </tr>
@@ -417,6 +511,19 @@ export default function AdminPage() {
                     <td className="px-4 py-2.5 font-mono text-[12px] text-ink-secondary">{r.category_code}</td>
                     <td className="px-4 py-2.5 font-mono text-[12px] text-ink-secondary">{r.language_code}</td>
                     <td className="px-4 py-2.5 font-medium text-ink">{r.phrase}</td>
+                    <td className="px-4 py-2.5 font-mono text-[11px]">
+                      <span
+                        className={`px-1.5 py-0.5 rounded-sm border ${
+                          r.approval_status === "PROPOSED"
+                            ? "bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]"
+                            : r.approval_status === "REJECTED"
+                            ? "bg-critical-soft text-critical-dark border-critical/30"
+                            : "bg-success-soft text-success-dark border-success/30"
+                        }`}
+                      >
+                        {r.approval_status || "APPROVED"}
+                      </span>
+                    </td>
                     <td className="px-4 py-2.5 tabular-nums">{r.weight.toFixed(2)}</td>
                     <td className="px-4 py-2.5 text-right space-x-2 whitespace-nowrap">
                       <button

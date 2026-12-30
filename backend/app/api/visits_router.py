@@ -40,6 +40,7 @@ from app.schemas.visits import (
     VisitorOut,
     VisitorUpdate,
 )
+from app.services.call_hub import booth_hub, call_hub
 from app.services.visit_hub import visit_notification_hub
 from app.services.visit_service import VisitService, as_utc
 
@@ -324,6 +325,7 @@ async def create_assignment(
     assignment_out, notif = VisitService(db).create_assignment(payload, admin)
     if notif:
         await visit_notification_hub.send_to_user(notif.user_id, _push_notification_payload(notif))
+    await booth_hub.broadcast_refresh(assignment_out.room_number, reason="visit_booked")
     return assignment_out
 
 
@@ -371,6 +373,7 @@ async def cancel_assignment(
 ):
     assignment_out, notif = VisitService(db).cancel_assignment(assignment_id, payload.reason, admin)
     await visit_notification_hub.send_to_user(notif.user_id, _push_notification_payload(notif))
+    await booth_hub.broadcast_refresh(assignment_out.room_number, reason="visit_cancelled")
     return assignment_out
 
 
@@ -386,6 +389,19 @@ async def reassign_assignment(
     )
     for n in notifs:
         await visit_notification_hub.send_to_user(n.user_id, _push_notification_payload(n))
+    await call_hub.broadcast_all(
+        assignment_out.id,
+        {
+            "type": "call.reassigned",
+            "assignment_code": assignment_out.assignment_code,
+            "room_number": assignment_out.room_number,
+            "room_location": assignment_out.room_location,
+            "constable_name": assignment_out.constable_name,
+            "constable_badge": assignment_out.constable_badge,
+            "message": f"Updated: Room {assignment_out.room_number} ({assignment_out.room_location}), Constable {assignment_out.constable_name}. Reason: {payload.reason}",
+        },
+    )
+    await booth_hub.broadcast_refresh(assignment_out.room_number, reason="visit_reassigned")
     return assignment_out
 
 
@@ -407,30 +423,36 @@ def list_my_assignments(
 
 
 @visits_router.post("/constable/assignments/{assignment_id}/acknowledge", response_model=AssignmentOut)
-def acknowledge_assignment(
+async def acknowledge_assignment(
     assignment_id: str,
     current_user: User = Depends(require_roles(["CONSTABLE"])),
     db: Session = Depends(get_db),
 ):
-    return VisitService(db).transition_assignment(assignment_id, "ACKNOWLEDGED", current_user)
+    out = VisitService(db).transition_assignment(assignment_id, "ACKNOWLEDGED", current_user)
+    await booth_hub.broadcast_refresh(out.room_number, reason="constable_acknowledged")
+    return out
 
 
 @visits_router.post("/constable/assignments/{assignment_id}/arrive", response_model=AssignmentOut)
-def arrive_at_room(
+async def arrive_at_room(
     assignment_id: str,
     current_user: User = Depends(require_roles(["CONSTABLE"])),
     db: Session = Depends(get_db),
 ):
-    return VisitService(db).transition_assignment(assignment_id, "ARRIVED_AT_ROOM", current_user)
+    out = VisitService(db).transition_assignment(assignment_id, "ARRIVED_AT_ROOM", current_user)
+    await booth_hub.broadcast_refresh(out.room_number, reason="constable_arrived")
+    return out
 
 
 @visits_router.post("/constable/assignments/{assignment_id}/complete", response_model=AssignmentOut)
-def complete_assignment(
+async def complete_assignment(
     assignment_id: str,
     current_user: User = Depends(require_roles(["CONSTABLE"])),
     db: Session = Depends(get_db),
 ):
-    return VisitService(db).transition_assignment(assignment_id, "COMPLETED", current_user)
+    out = VisitService(db).transition_assignment(assignment_id, "COMPLETED", current_user)
+    await booth_hub.broadcast_refresh(out.room_number, reason="visit_completed")
+    return out
 
 
 @visits_router.post("/constable/emergency")

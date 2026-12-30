@@ -81,8 +81,23 @@ def ensure_additive_columns() -> None:
             ("assignment_id", "VARCHAR(36)"),
         ],
         "assignments": [
+            ("visit_purpose", "TEXT DEFAULT ''"),
             ("gate_pass_token", "VARCHAR(120)"),
             ("visitor_checked_in_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
+        ],
+        "detection_rules": [
+            ("approval_status", "VARCHAR(20) DEFAULT 'APPROVED'"),
+            ("proposed_by_id", "VARCHAR(36)"),
+            ("reviewed_by_id", "VARCHAR(36)"),
+            ("proposal_note", "TEXT DEFAULT ''"),
+        ],
+        "incidents": [
+            ("escalated_by_id", "VARCHAR(36)"),
+            ("escalated_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
+            ("escalation_note", "TEXT DEFAULT ''"),
+            ("closure_approved_by_id", "VARCHAR(36)"),
+            ("closure_approved_at", "TIMESTAMPTZ" if not settings.is_sqlite else "DATETIME"),
+            ("closure_note", "TEXT DEFAULT ''"),
         ],
     }
     inspector = inspect(engine)

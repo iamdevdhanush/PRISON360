@@ -5,7 +5,7 @@
 3. 5-Minute "No-Ack" SLA Escalation Timer
 4. Prisoner Visit Quota & Cooldown Rule Engine (legal advocate exempt)
 5. 1-Tap Kannada / English Voice-to-Incident Memo (via active ASR adapter)
-6. Daily Visit Register CSV & Court-Ready Evidence Bundle (printable HTML -> PDF)
+6. Daily Visit Register CSV & Review / Handover Bundle (printable HTML -> PDF)
 7. Unified Prisoner 360° Single-Pane Dossier
 """
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, StreamingResponse
 from sqlalchemy import func
@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions, require_roles
+from app.core.storage import get_storage_backend
 from app.models.entities import (
     Alert,
     ApprovedContact,
@@ -49,6 +50,7 @@ from app.models.entities import (
 from app.repositories.visit_repo import VisitRepository
 from app.services.asr_adapter import get_asr_adapter
 from app.services.audit import record_audit_event
+from app.services.call_hub import booth_hub
 from app.services.visit_hub import visit_notification_hub
 from app.services.visit_service import VisitService, as_utc, evaluate_visit_quota, format_ist
 
@@ -250,6 +252,7 @@ async def gate_pass_checkin(
         },
     }
     await visit_notification_hub.send_to_user(notif.user_id, payload)
+    await booth_hub.broadcast_refresh(a.room.room_number, reason="visitor_checked_in")
 
     return {
         "status": "CHECKED_IN",
@@ -296,7 +299,39 @@ def list_sla_overdue(
             "sla_threshold_minutes": minutes,
             "suggested_replacement": alt,
         })
-    return {"threshold_minutes": minutes, "count": len(items), "overdue": items}
+
+    # Also detect constables arriving late (scheduled start_time passed, not yet ARRIVED_AT_ROOM)
+    late_rows = (
+        db.query(Assignment)
+        .filter(
+            Assignment.status.in_(["ASSIGNED", "ACKNOWLEDGED"]),
+            Assignment.start_time <= now,
+            Assignment.end_time >= now - timedelta(hours=2),
+        )
+        .order_by(Assignment.start_time.asc())
+        .all()
+    )
+    late_arrivals: List[Dict[str, Any]] = []
+    for a in late_rows:
+        late_min = max(0, int((now - as_utc(a.start_time)).total_seconds() // 60))
+        late_arrivals.append({
+            "assignment_id": a.id,
+            "assignment_code": a.assignment_code,
+            "status": a.status,
+            "constable_id": a.constable_id,
+            "constable_name": a.constable.full_name,
+            "prisoner_name": a.prisoner.full_name,
+            "room_number": a.room.room_number,
+            "late_minutes": late_min,
+        })
+
+    return {
+        "threshold_minutes": minutes,
+        "count": len(items),
+        "overdue": items,
+        "late_count": len(late_arrivals),
+        "late_arrivals": late_arrivals,
+    }
 
 
 # ==============================================================================
@@ -417,19 +452,59 @@ def export_daily_visit_register(
     )
 
 
-@ops_router.get("/reports/court-bundle/{recording_id}", response_class=HTMLResponse)
-def court_evidence_bundle_html(
+def _render_review_handover_bundle(
     recording_id: str,
-    _user: User = Depends(require_permissions("recordings:view")),
-    db: Session = Depends(get_db),
-):
+    request: Request,
+    current_user: User,
+    db: Session,
+) -> HTMLResponse:
+    allowed_roles = {
+        "SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR",
+        "CASE_OFFICER", "MONITORING_OFFICER", "AUDITOR", "OFFICER",
+    }
+    role_code = current_user.role.code if current_user.role else ""
+    perms = set(current_user.role.permissions or []) if current_user.role else set()
+    if "*" not in perms and role_code not in allowed_roles:
+        raise HTTPException(status_code=403, detail="Role not authorised to export Review & Handover Bundles.")
+
     rec = db.query(Recording).filter(Recording.id == recording_id).first()
     if not rec:
         raise HTTPException(status_code=404, detail="Recording not found.")
     segs = db.query(TranscriptSegment).filter(TranscriptSegment.recording_id == rec.id).order_by(TranscriptSegment.segment_index.asc()).all()
     dets = {d.segment_id: d for d in db.query(Detection).filter(Detection.recording_id == rec.id).all()}
+    flagged_dets = db.query(Detection).filter(Detection.recording_id == rec.id, Detection.category_code != "ROUTINE").order_by(Detection.start_time_sec.asc()).all()
     alerts = db.query(Alert).filter(Alert.recording_id == rec.id).order_by(Alert.created_at.asc()).all()
+    incidents = db.query(Incident).filter(Incident.recording_id == rec.id).order_by(Incident.created_at.asc()).all()
     audits = db.query(AuditLog).filter(AuditLog.resource_id == rec.id).order_by(AuditLog.created_at.asc()).all()
+    user_names = {u.id: u.full_name for u in db.query(User).all()}
+
+    # Live vault integrity check
+    if not rec.storage_key:
+        integrity_status = "NO BINARY FILE (Metadata / Demo Transcript Only)"
+        integrity_badge_color = "#B54708"
+    else:
+        storage = get_storage_backend()
+        ok = storage.exists(rec.storage_key) and storage.verify_integrity(rec.storage_key, rec.integrity_hash_sha256)
+        integrity_status = "VERIFIED — Vault bytes match stored SHA-256" if ok else "FAILED — Hash mismatch or missing vault binary"
+        integrity_badge_color = "#067647" if ok else "#B42318"
+
+    record_audit_event(
+        db,
+        action="EVIDENCE_BUNDLE_EXPORTED",
+        resource_type="RECORDING",
+        resource_id=rec.id,
+        actor=current_user,
+        details={"reference_code": rec.reference_code, "integrity_status": integrity_status},
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+
+    excerpt_rows = "".join(
+        f"<tr><td>{int(d.start_time_sec)}s–{int(d.end_time_sec)}s</td><td>{html.escape(d.category_name)}</td>"
+        f"<td>{html.escape(d.priority)}</td><td>{html.escape(d.context_classification)}</td>"
+        f"<td>“{html.escape(d.transcript_excerpt)}”</td><td>{html.escape(d.review_status)}</td></tr>"
+        for d in flagged_dets
+    ) or "<tr><td colspan='6'>No flagged excerpts recorded.</td></tr>"
 
     seg_rows = "".join(
         f"<tr><td>{int(s.start_time_sec)}s–{int(s.end_time_sec)}s</td><td>{html.escape(s.speaker_label)}</td>"
@@ -445,42 +520,93 @@ def court_evidence_bundle_html(
         for a in alerts
     ) or "<tr><td colspan='5'>No alerts generated.</td></tr>"
 
+    inc_rows_list = []
+    for inc in incidents:
+        esc_info = (
+            f"{html.escape(user_names.get(inc.escalated_by_id, inc.escalated_by_id))} ({html.escape(format_ist(inc.escalated_at))})"
+            if inc.escalated_by_id and inc.escalated_at
+            else "—"
+        )
+        cls_info = (
+            f"{html.escape(user_names.get(inc.closure_approved_by_id, inc.closure_approved_by_id))} ({html.escape(format_ist(inc.closure_approved_at))})"
+            if inc.closure_approved_by_id and inc.closure_approved_at
+            else "—"
+        )
+        hist_html = "<br/>".join(
+            f"<span style='font-size:11px'>{html.escape(str(h.get('timestamp', '')))} · <strong>{html.escape(str(h.get('actor', '')))}</strong> [{html.escape(str(h.get('action', '')))}]: {html.escape(str(h.get('note', '')))}</span>"
+            for h in (inc.review_history or [])
+        ) or "—"
+        inc_rows_list.append(
+            f"<tr><td>{html.escape(inc.reference_code)}</td><td>{html.escape(inc.status)}</td>"
+            f"<td>{esc_info}</td><td>{cls_info}</td><td>{hist_html}</td></tr>"
+        )
+    inc_rows = "".join(inc_rows_list) or "<tr><td colspan='5'>No linked incidents or escalation reviews.</td></tr>"
+
     audit_rows = "".join(
         f"<tr><td>{html.escape(format_ist(l.created_at))}</td><td>{html.escape(l.actor_email)}</td>"
-        f"<td>{html.escape(l.action)}</td></tr>"
+        f"<td>{html.escape(l.actor_role)}</td><td>{html.escape(l.action)}</td></tr>"
         for l in audits
-    ) or "<tr><td colspan='3'>No audit events recorded.</td></tr>"
+    ) or "<tr><td colspan='4'>No audit events recorded.</td></tr>"
 
+    now_ist = format_ist(datetime.now(timezone.utc))
     page = f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Court Evidence Bundle — {html.escape(rec.reference_code)}</title>
+<html lang="en"><head><meta charset="utf-8"><title>Review &amp; Handover Bundle — {html.escape(rec.reference_code)}</title>
 <style>
-  body {{ font-family: Arial, 'Noto Sans Kannada', sans-serif; color: #14291D; margin: 28px; font-size: 12px; }}
+  body {{ font-family: Arial, 'Noto Sans Kannada', sans-serif; color: #141619; margin: 28px; font-size: 12px; }}
   h1 {{ margin: 0 0 4px; font-size: 20px; }} h2 {{ margin: 20px 0 8px; font-size: 14px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }}
   .meta td {{ padding: 4px 10px 4px 0; }}
+  .box {{ border: 1px solid #D4D4CC; background: #FAFAF8; padding: 10px 12px; margin: 10px 0; }}
   table {{ width: 100%; border-collapse: collapse; margin-top: 6px; }}
   th, td {{ border: 1px solid #ccc; padding: 6px; text-align: left; vertical-align: top; }}
   th {{ background: #F0EFEA; }}
-  .btn {{ background: #153523; color: #fff; border: 0; padding: 8px 14px; cursor: pointer; margin-bottom: 14px; }}
+  .btn {{ background: #141619; color: #fff; border: 0; padding: 8px 14px; cursor: pointer; margin-bottom: 14px; }}
   @media print {{ .no-print {{ display: none; }} }}
 </style></head><body>
-<button class="btn no-print" onclick="window.print()">Print / Save as PDF</button>
-<h1>Government of Karnataka — Home Department (Prisons)</h1>
-<p><strong>Court-Ready Audio Evidence &amp; Review Bundle</strong> · Generated {html.escape(format_ist(datetime.now(timezone.utc)))}</p>
-<p><em>Notice: AI flags are preliminary indicators only. Final determination rests solely with authorised human officers.</em></p>
-<h2>1. Recording Metadata &amp; Integrity</h2>
+<button class="btn no-print" onclick="window.print()">Print / Save Review Bundle (PDF)</button>
+<h1>PRISON360 — Review &amp; Handover Bundle</h1>
+<p><strong>Internal Officer Review &amp; Supervisor Handover Bundle</strong> · Generated {html.escape(now_ist)} by {html.escape(current_user.full_name)} ({html.escape(role_code)})</p>
+<div class="box">
+  <strong>Scope &amp; Integrity Limits Notice:</strong> This bundle is an internal operational review and handover package, <em>not</em> a legally validated court-admissible bundle. Formal judicial chain-of-custody certification must follow agency legal procedures. SHA-256 verification confirms stored file bytes did not change after ingestion into the PRISON360 vault; it does not independently prove pre-upload recording origin or speaker identity.
+</div>
+<h2>1. Recording Reference &amp; Integrity Verification</h2>
 <table class="meta">
-  <tr><td><strong>Reference:</strong> {html.escape(rec.reference_code)}</td><td><strong>Title:</strong> {html.escape(rec.title)}</td></tr>
-  <tr><td><strong>File:</strong> {html.escape(rec.original_filename)}</td><td><strong>Duration:</strong> {rec.duration_seconds:.1f}s</td></tr>
-  <tr><td><strong>SHA-256 Hash:</strong> <code>{html.escape(rec.integrity_hash_sha256)}</code></td><td><strong>ASR Engine:</strong> {html.escape(rec.asr_engine_used or 'N/A')}</td></tr>
+  <tr><td><strong>Recording Reference:</strong> {html.escape(rec.reference_code)}</td><td><strong>Title:</strong> {html.escape(rec.title)}</td></tr>
+  <tr><td><strong>File:</strong> {html.escape(rec.original_filename)}</td><td><strong>Duration / Retention:</strong> {rec.duration_seconds:.1f}s · {int(rec.retention_days or 365)} days retention</td></tr>
+  <tr><td><strong>Stored SHA-256:</strong> <code>{html.escape(rec.integrity_hash_sha256)}</code></td><td><strong>ASR Engine:</strong> {html.escape(rec.asr_engine_used or 'N/A')}</td></tr>
+  <tr><td colspan="2"><strong>Live Integrity Check Result ({html.escape(now_ist)}):</strong> <span style="color:{integrity_badge_color};font-weight:bold;">{html.escape(integrity_status)}</span></td></tr>
 </table>
-<h2>2. Timestamped Transcript &amp; Contextual Analysis</h2>
-<table><tr><th>Time</th><th>Speaker</th><th>Language</th><th>Original Text</th><th>Category</th><th>Context</th></tr>{seg_rows}</table>
-<h2>3. Officer Alert Review</h2>
+<h2>2. Relevant Flagged Excerpts</h2>
+<table><tr><th>Timestamp</th><th>Category</th><th>Priority</th><th>Context</th><th>Excerpt</th><th>Review Status</th></tr>{excerpt_rows}</table>
+<h2>3. Officer Alert Review Decisions</h2>
 <table><tr><th>Alert Code</th><th>Priority</th><th>Status</th><th>Excerpt</th><th>Officer Remarks</th></tr>{alert_rows}</table>
-<h2>4. Chain-of-Custody Audit Trail</h2>
-<table><tr><th>Timestamp (IST)</th><th>Actor</th><th>Action</th></tr>{audit_rows}</table>
+<h2>4. Case &amp; Escalation Review History (Dual Sign-Off Trace)</h2>
+<table><tr><th>Case Ref</th><th>Current Status</th><th>Escalated By</th><th>Second-Officer Closure</th><th>Chronological Decisions &amp; Timestamps</th></tr>{inc_rows}</table>
+<h2>5. Full Timestamped Transcript</h2>
+<table><tr><th>Time</th><th>Speaker</th><th>Language</th><th>Original Text</th><th>Category</th><th>Context</th></tr>{seg_rows}</table>
+<h2>6. Recording Audit Log</h2>
+<table><tr><th>Timestamp (IST)</th><th>Actor</th><th>Role</th><th>Action</th></tr>{audit_rows}</table>
 </body></html>"""
     return HTMLResponse(content=page)
+
+
+@ops_router.get("/reports/review-bundle/{recording_id}", response_class=HTMLResponse)
+def review_handover_bundle_html(
+    recording_id: str,
+    request: Request,
+    current_user: User = Depends(require_permissions("recordings:view")),
+    db: Session = Depends(get_db),
+):
+    return _render_review_handover_bundle(recording_id, request, current_user, db)
+
+
+@ops_router.get("/reports/court-bundle/{recording_id}", response_class=HTMLResponse)
+def court_evidence_bundle_html(
+    recording_id: str,
+    request: Request,
+    current_user: User = Depends(require_permissions("recordings:view")),
+    db: Session = Depends(get_db),
+):
+    return _render_review_handover_bundle(recording_id, request, current_user, db)
 
 
 # ==============================================================================

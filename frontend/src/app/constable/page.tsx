@@ -40,6 +40,7 @@ interface ConstableAssignment {
   start_time: string;
   end_time: string;
   status: string;
+  visit_purpose?: string;
 }
 
 interface NotificationItem {
@@ -76,6 +77,12 @@ const STATUS_BADGE: Record<string, string> = {
   CANCELLED: "bg-[#EF4444] text-white",
 };
 
+function fmtLocPart(prefix: string, val?: string): string {
+  const clean = (val || "").trim();
+  if (!clean) return `${prefix}: —`;
+  return clean.toLowerCase().startsWith(prefix.toLowerCase()) ? clean : `${prefix}: ${clean}`;
+}
+
 export default function ConstableDashboardPage() {
   const { user } = useAuth();
   const [items, setItems] = useState<ConstableAssignment[]>([]);
@@ -83,6 +90,7 @@ export default function ConstableDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [liveAlert, setLiveAlert] = useState<NotificationItem | null>(null);
   const [sosBusy, setSosBusy] = useState(false);
   const [sosMsg, setSosMsg] = useState("");
   const [tab, setTab] = useState<"active" | "completed" | "notifications">("active");
@@ -106,8 +114,8 @@ export default function ConstableDashboardPage() {
     }
   }
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [list, notifList] = await Promise.all([
         apiFetch<ConstableAssignment[]>("/constable/assignments"),
@@ -119,14 +127,30 @@ export default function ConstableDashboardPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load your assignments.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadAll();
-    const timer = setInterval(loadAll, 10000);
-    return () => clearInterval(timer);
+    loadAll(false);
+    const onNotif = (ev: Event) => {
+      const custom = ev as CustomEvent<NotificationItem>;
+      if (custom.detail) setLiveAlert(custom.detail);
+      void loadAll(true);
+    };
+    const onVisibility = () => {
+      if (!document.hidden) void loadAll(true);
+    };
+    window.addEventListener("p360:notification", onNotif);
+    document.addEventListener("visibilitychange", onVisibility);
+    const timer = setInterval(() => {
+      if (!document.hidden) void loadAll(true);
+    }, 15000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("p360:notification", onNotif);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [loadAll]);
 
   async function advance(id: string, action: "acknowledge" | "arrive" | "complete") {
@@ -134,7 +158,7 @@ export default function ConstableDashboardPage() {
     setError("");
     try {
       await apiFetch(`/constable/assignments/${id}/${action}`, { method: "POST" });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update status.");
     } finally {
@@ -146,6 +170,7 @@ export default function ConstableDashboardPage() {
     try {
       await apiFetch(`/notifications/${id}/read`, { method: "POST" });
       setNotifs((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+      window.dispatchEvent(new Event("p360:notifications-updated"));
     } catch {
       // ignore
     }
@@ -155,6 +180,7 @@ export default function ConstableDashboardPage() {
     try {
       await apiFetch("/notifications/read-all", { method: "POST" });
       setNotifs((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      window.dispatchEvent(new Event("p360:notifications-updated"));
     } catch {
       // ignore
     }
@@ -196,7 +222,7 @@ export default function ConstableDashboardPage() {
           </button>
           <button
             type="button"
-            onClick={loadAll}
+            onClick={() => loadAll(true)}
             className="p-2 bg-white/10 hover:bg-white/20 rounded-lg text-white shrink-0"
             aria-label="Refresh"
           >
@@ -208,6 +234,27 @@ export default function ConstableDashboardPage() {
       {sosMsg && (
         <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[13px] text-emerald-800 font-medium">
           {sosMsg}
+        </div>
+      )}
+
+      {liveAlert && (
+        <div className="p-3.5 rounded-xl bg-[#141619] text-white border-2 border-[#D4A843] shadow-lg space-y-1.5 animate-p360-enter">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-bold text-[13.5px] text-[#E5B84B] flex items-center gap-1.5">
+              <Bell className="w-4 h-4 shrink-0" /> {liveAlert.title}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void markRead(liveAlert.id);
+                setLiveAlert(null);
+              }}
+              className="text-[11px] font-semibold text-white/75 underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+          <p className="text-[12.5px] text-white/90 leading-snug">{liveAlert.message}</p>
         </div>
       )}
 
@@ -342,7 +389,7 @@ export default function ConstableDashboardPage() {
                         Age: <strong>{a.prisoner_age ?? "—"}</strong> · Gender: <strong>{a.prisoner_gender || "—"}</strong>
                       </div>
                       <div className="text-[#0A0A0A] font-semibold">
-                        Block: {a.prisoner_block || "—"} · Cell: {a.prisoner_cell || "—"}
+                        {fmtLocPart("Block", a.prisoner_block)} · {fmtLocPart("Cell", a.prisoner_cell)}
                       </div>
                     </div>
                   </div>
@@ -378,6 +425,12 @@ export default function ConstableDashboardPage() {
                         </span>
                       )}
                     </div>
+                    {a.visit_purpose && (
+                      <div className="pt-1 text-[#0A0A0A]">
+                        <span className="font-semibold">Purpose: </span>
+                        {a.visit_purpose}
+                      </div>
+                    )}
                   </div>
 
                   {/* Room & Time */}

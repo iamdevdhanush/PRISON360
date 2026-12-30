@@ -72,6 +72,8 @@ from app.schemas.api import (
     DetectionOut,
     DetectionRuleCreate,
     DetectionRuleOut,
+    DetectionRulePropose,
+    DetectionRuleReview,
     DetectionRuleUpdate,
     EvidenceNoteCreate,
     EvidenceNoteOut,
@@ -165,6 +167,22 @@ def _replace_unreviewed_recording_outputs(db: Session, rec_id: str) -> None:
     db.query(TranscriptSegment).filter(TranscriptSegment.recording_id == rec_id).delete(synchronize_session=False)
 
 
+def _neighbor_window(texts: List[str], idx: int, prev_k: int = 2, next_k: int = 1) -> str:
+    """Build multi-turn surrounding dialogue from up to prev_k preceding and next_k following segments."""
+    parts: List[str] = []
+    start = max(0, idx - prev_k)
+    for j in range(start, idx):
+        t = (texts[j] or "").strip()
+        if t:
+            parts.append(t)
+    end = min(len(texts), idx + 1 + next_k)
+    for j in range(idx + 1, end):
+        t = (texts[j] or "").strip()
+        if t:
+            parts.append(t)
+    return " | ".join(parts)
+
+
 def _process_recording_background(recording_id: str, language: Optional[str], is_reprocess: bool = False) -> None:
     """Background worker that transcribes & analyses a recording while persisting real progress."""
     import asyncio
@@ -211,10 +229,9 @@ def _process_recording_background(recording_id: str, language: Optional[str], is
                 note=f"Analysing {n_segs} timestamped transcript segment(s) with contextual AI…",
             )
             created_alerts: List[Alert] = []
+            seg_texts_bg = [s.text for s in asr_result.segments]
             for idx, seg in enumerate(asr_result.segments):
-                prev_ctx = asr_result.segments[idx - 1].text if idx > 0 else ""
-                next_ctx = asr_result.segments[idx + 1].text if idx + 1 < n_segs else ""
-                neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
+                neighbor = _neighbor_window(seg_texts_bg, idx)
                 _, _, alert, _ = analyze_and_persist_segment(
                     db=db,
                     text=seg.text,
@@ -463,6 +480,14 @@ def _serialize_incident(inc: Incident, names: dict[str, str]) -> IncidentOut:
         assigned_to_id=inc.assigned_to_id,
         assigned_to_name=names.get(inc.assigned_to_id) if inc.assigned_to_id else None,
         officer_remarks=inc.officer_remarks,
+        escalated_by_id=inc.escalated_by_id,
+        escalated_by_name=names.get(inc.escalated_by_id) if inc.escalated_by_id else None,
+        escalated_at=inc.escalated_at,
+        escalation_note=inc.escalation_note or "",
+        closure_approved_by_id=inc.closure_approved_by_id,
+        closure_approved_by_name=names.get(inc.closure_approved_by_id) if inc.closure_approved_by_id else None,
+        closure_approved_at=inc.closure_approved_at,
+        closure_note=inc.closure_note or "",
         review_history=list(inc.review_history or []),
         is_auto_generated=inc.is_auto_generated,
         is_demo_data=inc.is_demo_data,
@@ -1121,8 +1146,8 @@ async def upload_recording(
     if manual_transcript.strip():
         lines = [ln.strip() for ln in manual_transcript.splitlines() if ln.strip()]
         seg_dur = (duration_sec / len(lines)) if (duration_sec > 0 and lines) else 6.0
-        prev_txt = ""
         for idx, line in enumerate(lines):
+            neighbor = _neighbor_window(lines, idx)
             _, _, alert, _ = analyze_and_persist_segment(
                 db=db,
                 text=line,
@@ -1132,12 +1157,11 @@ async def upload_recording(
                 asr_confidence=None,
                 recording=rec,
                 segment_index=idx,
-                neighbor_context=prev_txt,
+                neighbor_context=neighbor,
                 is_demo_data=False,
             )
             if alert:
                 created_alerts.append(alert)
-            prev_txt = line
         rec.processing_status = "COMPLETED"
         rec.processing_stage = "COMPLETED"
         rec.processing_progress = 100
@@ -1156,11 +1180,9 @@ async def upload_recording(
         rec.asr_engine_used = asr_result.engine
         rec.processing_note = asr_result.note
         if asr_result.status == "COMPLETED" and asr_result.segments:
-            n_segs = len(asr_result.segments)
+            seg_texts_sync = [s.text for s in asr_result.segments]
             for idx, seg in enumerate(asr_result.segments):
-                prev_ctx = asr_result.segments[idx - 1].text if idx > 0 else ""
-                next_ctx = asr_result.segments[idx + 1].text if idx + 1 < n_segs else ""
-                neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
+                neighbor = _neighbor_window(seg_texts_sync, idx)
                 _, _, alert, _ = analyze_and_persist_segment(
                     db=db,
                     text=seg.text,
@@ -1245,6 +1267,49 @@ def get_recording_status(
         detection_count=det_count,
         analyzed_at=rec.analyzed_at,
     )
+
+
+@api_router.get("/recordings/retention-policy", tags=["Recordings"])
+def get_recording_retention_policy(
+    current_user: User = Depends(require_permissions("recordings:view")),
+    db: Session = Depends(get_db),
+):
+    """Return active recording retention duration, access scope, and deletion/export authorisation rules."""
+    setting = db.query(SystemSetting).filter(SystemSetting.key == "retention_policy").first()
+    val = dict(setting.value or {}) if setting else {}
+    retention_days = int(val.get("default_days") or settings.retention_days_default or 365)
+    auto_purge = bool(val.get("auto_purge_enabled", False))
+    storage = get_storage_backend()
+    encryption_enabled = bool(getattr(storage, "encryption_enabled", False))
+
+    return {
+        "retention_days_default": retention_days,
+        "auto_purge_enabled": auto_purge,
+        "encryption_at_rest": encryption_enabled,
+        "who_can_access_recordings": [
+            "SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR",
+            "CASE_OFFICER", "MONITORING_OFFICER", "OFFICER", "AUDITOR",
+        ],
+        "who_can_access_visitor_history": [
+            "SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR",
+            "CASE_OFFICER", "MONITORING_OFFICER", "OFFICER", "AUDITOR",
+        ],
+        "who_can_export_review_bundle": [
+            "SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR",
+            "CASE_OFFICER", "MONITORING_OFFICER", "OFFICER", "AUDITOR",
+        ],
+        "who_can_authorise_deletion": [
+            "SUPER_ADMIN",
+            "ADMIN",
+            "Original uploading officer (only when recording is not linked to an escalated or closed case)",
+        ],
+        "excluded_roles": ["CONSTABLE", "ANNOTATOR", "RECORDS_OFFICER"],
+        "privacy_notes": [
+            f"Recordings are retained for {retention_days} days by default; automatic background purging is {'ENABLED' if auto_purge else 'DISABLED (manual admin governance only)'}.",
+            "Legal advocate visits flagged as privileged are excluded from recording and AI screening by default unless explicitly permitted by facility policy.",
+            "Every audio stream, integrity check, bundle export, visitor history lookup, and deletion is recorded in the immutable audit trail.",
+        ],
+    }
 
 
 @api_router.get("/recordings/{recording_id}", response_model=RecordingDetailOut, tags=["Recordings"])
@@ -1429,11 +1494,9 @@ async def reprocess_recording_asr(
         rec.detected_languages = []
         db.flush()
 
-        n_segs = len(asr_result.segments)
+        seg_texts_re = [s.text for s in asr_result.segments]
         for idx, seg in enumerate(asr_result.segments):
-            prev_ctx = asr_result.segments[idx - 1].text if idx > 0 else ""
-            next_ctx = asr_result.segments[idx + 1].text if idx + 1 < n_segs else ""
-            neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
+            neighbor = _neighbor_window(seg_texts_re, idx)
             _, _, alert, _ = analyze_and_persist_segment(
                 db=db,
                 text=seg.text,
@@ -1494,6 +1557,20 @@ def delete_recording(
     is_admin = "*" in (current_user.role.permissions or [])
     if not is_admin and rec.uploaded_by_id != current_user.id:
         raise HTTPException(status_code=403, detail="Only administrators or the uploading officer may delete this recording.")
+    if not is_admin:
+        protected_case = (
+            db.query(Incident)
+            .filter(
+                Incident.recording_id == rec.id,
+                Incident.status.in_(["ESCALATED", "CLOSED_ACTION_TAKEN", "CLOSED_NO_ISSUE", "FALSE_POSITIVE"]),
+            )
+            .first()
+        )
+        if protected_case:
+            raise HTTPException(
+                status_code=403,
+                detail="Recordings linked to escalated or closed cases can only be deleted by a system administrator.",
+            )
 
     if rec.storage_key:
         try:
@@ -1578,6 +1655,83 @@ def verify_recording_integrity(
     )
     db.commit()
     return {"verified": verified, "expected_sha256": rec.integrity_hash_sha256, "checked_at": datetime.now(timezone.utc).isoformat()}
+
+
+@api_router.post("/recordings/{recording_id}/integrity-demo", tags=["Recordings"])
+def run_integrity_tamper_demo(
+    recording_id: str,
+    request: Request,
+    current_user: User = Depends(require_permissions("recordings:view")),
+    db: Session = Depends(get_db),
+):
+    """Non-destructive integrity demonstration: alters a temporary in-memory copy while leaving original vault file untouched."""
+    from app.core.storage import compute_sha256_bytes
+
+    rec = db.query(Recording).filter(Recording.id == recording_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+    if not rec.storage_key:
+        raise HTTPException(status_code=400, detail="Simulated demo record has no attached binary audio file.")
+
+    storage = get_storage_backend()
+    if not storage.exists(rec.storage_key):
+        raise HTTPException(status_code=404, detail="Protected audio file missing from storage vault.")
+
+    original_bytes = storage.read_bytes(rec.storage_key)
+    original_sha256 = compute_sha256_bytes(original_bytes)
+    original_verified = bool(
+        rec.integrity_hash_sha256
+        and original_sha256.lower() == rec.integrity_hash_sha256.lower()
+    )
+
+    # Create an isolated in-memory modified copy (1-byte flip at end) — NEVER write to vault
+    tampered = bytearray(original_bytes)
+    if len(tampered) > 0:
+        tampered[-1] ^= 0xFF
+    else:
+        tampered.extend(b"\x01")
+    tampered_bytes = bytes(tampered)
+    tampered_sha256 = compute_sha256_bytes(tampered_bytes)
+    tampered_verified = bool(
+        rec.integrity_hash_sha256
+        and tampered_sha256.lower() == rec.integrity_hash_sha256.lower()
+    )
+
+    # Confirm original vault file remains intact after demo
+    original_untouched = storage.verify_integrity(rec.storage_key, rec.integrity_hash_sha256)
+
+    record_audit_event(
+        db,
+        action="INTEGRITY_DEMO_EXECUTED",
+        resource_type="RECORDING",
+        resource_id=rec.id,
+        actor=current_user,
+        details={
+            "reference_code": rec.reference_code,
+            "original_verified": original_verified,
+            "tampered_copy_verified": tampered_verified,
+            "original_untouched": original_untouched,
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+
+    return {
+        "recording_id": rec.id,
+        "reference_code": rec.reference_code,
+        "expected_sha256": rec.integrity_hash_sha256,
+        "original_sha256": original_sha256,
+        "original_verified": original_verified,
+        "tampered_copy_sha256": tampered_sha256,
+        "tampered_copy_verified": tampered_verified,
+        "bytes_changed_in_demo_copy": 1,
+        "original_untouched": original_untouched,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "limits_explanation": (
+            "SHA-256 verifies that the stored audio bytes have not changed since ingestion into the PRISON360 vault. "
+            "It does not independently prove authenticity before upload, speaker identity, or legal chain-of-custody outside the system."
+        ),
+    }
 
 
 @api_router.post("/recordings/{recording_id}/analyze-text", tags=["Recordings"])
@@ -1931,14 +2085,51 @@ def update_incident(
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found.")
     history = list(inc.review_history or [])
+    now_dt = datetime.now(timezone.utc)
+    now_iso = now_dt.isoformat()
+    role_code = current_user.role.code if current_user.role else "OFFICER"
+
     if payload.status and payload.status != inc.status:
         old = inc.status
-        inc.status = payload.status
+        new_status = payload.status
+        closing_statuses = ("CLOSED_ACTION_TAKEN", "CLOSED_NO_ISSUE", "FALSE_POSITIVE")
+
+        if old == "ESCALATED" and new_status in closing_statuses:
+            note_txt = (payload.officer_remarks or "").strip()
+            if len(note_txt) < 3:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Please enter closure approval remarks (at least 3 characters) when closing an escalated case.",
+                )
+            escalator_id = inc.escalated_by_id
+            if not escalator_id:
+                for entry in reversed(history):
+                    if entry.get("action") == "STATUS_ESCALATED" and entry.get("actor_id"):
+                        escalator_id = str(entry["actor_id"])
+                        break
+            if escalator_id and escalator_id == current_user.id:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Escalated cases require a second authorised officer to approve closure. The escalating officer cannot approve closure alone.",
+                )
+            inc.closure_approved_by_id = current_user.id
+            inc.closure_approved_at = now_dt
+            inc.closure_note = note_txt
+
+        if new_status == "ESCALATED":
+            inc.escalated_by_id = current_user.id
+            inc.escalated_at = now_dt
+            inc.escalation_note = (payload.officer_remarks or "Escalated for second-officer closure approval.").strip()
+
+        inc.status = new_status
         history.append({
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": now_iso,
             "actor": current_user.full_name,
-            "action": f"STATUS_{payload.status}",
-            "note": payload.officer_remarks or f"Updated from {old} to {payload.status}.",
+            "actor_id": current_user.id,
+            "actor_role": role_code,
+            "action": f"STATUS_{new_status}",
+            "decision": new_status,
+            "note": payload.officer_remarks or f"Updated from {old} to {new_status}.",
         })
     if payload.assigned_to_id is not None:
         inc.assigned_to_id = payload.assigned_to_id or None
@@ -1951,7 +2142,12 @@ def update_incident(
         resource_type="INCIDENT",
         resource_id=inc.id,
         actor=current_user,
-        details={"reference_code": inc.reference_code, "status": inc.status},
+        details={
+            "reference_code": inc.reference_code,
+            "status": inc.status,
+            "escalated_by_id": inc.escalated_by_id,
+            "closure_approved_by_id": inc.closure_approved_by_id,
+        },
     )
     db.commit()
     db.refresh(inc)
@@ -2095,14 +2291,23 @@ async def transcribe_live_chunk(
     items = []
     created_alerts: List[Alert] = []
 
-    n_segs = len(asr_res.segments)
+    recent_db_rows = (
+        db.query(TranscriptSegment.text)
+        .filter(TranscriptSegment.live_session_id == session.id)
+        .order_by(TranscriptSegment.segment_index.desc())
+        .limit(2)
+        .all()
+    )
+    prior_db_texts = [r[0].strip() for r in reversed(recent_db_rows) if r[0] and r[0].strip()]
+    chunk_texts = [s.text for s in asr_res.segments]
+    combined_texts = prior_db_texts + chunk_texts
+    prior_offset = len(prior_db_texts)
+
     for local_i, seg_data in enumerate(asr_res.segments):
         txt = seg_data.text.strip()
         if not txt:
             continue
-        prev_ctx = asr_res.segments[local_i - 1].text if local_i > 0 else ""
-        next_ctx = asr_res.segments[local_i + 1].text if local_i + 1 < n_segs else ""
-        neighbor = " | ".join(x for x in (prev_ctx, next_ctx) if x)
+        neighbor = _neighbor_window(combined_texts, prior_offset + local_i)
         seg, det, alert, inc = analyze_and_persist_segment(
             db=db,
             text=txt,
@@ -2147,6 +2352,14 @@ async def submit_live_segment(
     if not session:
         raise HTTPException(status_code=404, detail="Live session not found.")
     idx = db.query(func.count(TranscriptSegment.id)).filter(TranscriptSegment.live_session_id == session.id).scalar() or 0
+    recent_rows = (
+        db.query(TranscriptSegment.text)
+        .filter(TranscriptSegment.live_session_id == session.id)
+        .order_by(TranscriptSegment.segment_index.desc())
+        .limit(2)
+        .all()
+    )
+    neighbor_ctx = " | ".join(r[0].strip() for r in reversed(recent_rows) if r[0] and r[0].strip())
     seg, det, alert, inc = analyze_and_persist_segment(
         db=db,
         text=payload.text,
@@ -2156,6 +2369,7 @@ async def submit_live_segment(
         asr_confidence=None,
         live_session=session,
         segment_index=idx,
+        neighbor_context=neighbor_ctx,
         is_demo_data=False,
     )
     db.commit()
@@ -2419,46 +2633,114 @@ def intelligence_cross_visit_patterns(
     ]
     shared_visitors.sort(key=lambda x: (-x["distinct_prisoners"], -x["visit_count"]))
 
-    # 2. Repeat threat categories on the same prisoner across recordings & live call sessions
+    # 2. Repeat threat categories & repeated phrases across recordings & live call sessions
     det_rows = (
-        db.query(Detection, Recording.prisoner_id, LiveSession.prisoner_id)
+        db.query(Detection, Recording, LiveSession)
         .outerjoin(Recording, Detection.recording_id == Recording.id)
         .outerjoin(LiveSession, Detection.live_session_id == LiveSession.id)
         .filter(Detection.category_code != "ROUTINE")
+        .order_by(Detection.created_at.desc())
         .all()
     )
     prisoner_map = {p.id: p for p in db.query(Prisoner).all()}
+    visitor_map = {v.id: v for v in db.query(Visitor).all()}
     repeat_map: dict[tuple[str, str], dict] = {}
-    for det, rec_pid, ls_pid in det_rows:
-        pid = rec_pid or ls_pid
-        if not pid or pid not in prisoner_map:
-            continue
-        key = (pid, det.category_code)
-        p = prisoner_map[pid]
-        entry = repeat_map.setdefault(
-            key,
-            {
-                "prisoner_id": pid,
-                "prisoner_code": p.prisoner_code,
-                "prisoner_name": p.full_name,
-                "category_code": det.category_code,
-                "category_name": det.category_name,
-                "count": 0,
-                "highest_priority": det.priority,
-            },
-        )
-        entry["count"] += 1
-        if det.priority == "CRITICAL":
-            entry["highest_priority"] = "CRITICAL"
-        elif det.priority == "HIGH" and entry["highest_priority"] not in ("CRITICAL",):
-            entry["highest_priority"] = "HIGH"
+    phrase_map: dict[str, dict] = {}
+
+    for det, rec, ls in det_rows:
+        pid = (rec.prisoner_id if rec else None) or (ls.prisoner_id if ls else None)
+        vid = (rec.visitor_id if rec else None) or (ls.visitor_id if ls else None)
+        p = prisoner_map.get(pid) if pid else None
+        v = visitor_map.get(vid) if vid else None
+        conv_id = rec.id if rec else (ls.id if ls else det.id)
+        ref_code = rec.reference_code if rec else (ls.session_code if ls else det.id[:8])
+        title = rec.title if rec else ("Live Call Session" if ls else "Detection")
+        recorded_at = (rec.recorded_at if rec and rec.recorded_at else det.created_at).isoformat()
+        replay_url = f"/recordings?id={rec.id}&t={int(det.start_time_sec or 0)}" if rec else None
+
+        visit_ctx = {
+            "source_type": "RECORDING" if rec else "LIVE_CALL",
+            "source_id": conv_id,
+            "reference_code": ref_code,
+            "title": title,
+            "prisoner_code": p.prisoner_code if p else None,
+            "prisoner_name": p.full_name if p else None,
+            "visitor_name": v.full_name if v else None,
+            "category_code": det.category_code,
+            "priority": det.priority,
+            "context_classification": det.context_classification,
+            "timestamp_sec": round(float(det.start_time_sec or 0.0), 1),
+            "excerpt": det.transcript_excerpt,
+            "surrounding_context": det.surrounding_context or "",
+            "matched_signals": list(det.matched_signals or []),
+            "recorded_at": recorded_at,
+            "replay_url": replay_url,
+        }
+
+        if pid and p:
+            key = (pid, det.category_code)
+            entry = repeat_map.setdefault(
+                key,
+                {
+                    "prisoner_id": pid,
+                    "prisoner_code": p.prisoner_code,
+                    "prisoner_name": p.full_name,
+                    "category_code": det.category_code,
+                    "category_name": det.category_name,
+                    "count": 0,
+                    "highest_priority": det.priority,
+                    "matching_visits": [],
+                },
+            )
+            entry["count"] += 1
+            if det.priority == "CRITICAL":
+                entry["highest_priority"] = "CRITICAL"
+            elif det.priority == "HIGH" and entry["highest_priority"] not in ("CRITICAL",):
+                entry["highest_priority"] = "HIGH"
+            if len(entry["matching_visits"]) < 8:
+                entry["matching_visits"].append(visit_ctx)
+
+        for sig in (det.matched_signals or []):
+            norm_sig = str(sig).strip().lower()
+            if not norm_sig:
+                continue
+            pentry = phrase_map.setdefault(
+                norm_sig,
+                {
+                    "phrase": str(sig).strip(),
+                    "occurrence_count": 0,
+                    "conversation_ids": set(),
+                    "categories": set(),
+                    "matching_visits": [],
+                },
+            )
+            pentry["occurrence_count"] += 1
+            pentry["conversation_ids"].add(conv_id)
+            pentry["categories"].add(det.category_code)
+            if len(pentry["matching_visits"]) < 8:
+                pentry["matching_visits"].append(visit_ctx)
 
     repeat_patterns = [e for e in repeat_map.values() if e["count"] >= 2]
     repeat_patterns.sort(key=lambda x: (-x["count"], x["prisoner_code"]))
 
+    repeated_phrase_patterns = [
+        {
+            "phrase": pe["phrase"],
+            "occurrence_count": pe["occurrence_count"],
+            "distinct_conversations": len(pe["conversation_ids"]),
+            "categories": sorted(pe["categories"]),
+            "matching_visits": pe["matching_visits"],
+        }
+        for pe in phrase_map.values()
+        if len(pe["conversation_ids"]) >= 2 or pe["occurrence_count"] >= 2
+    ]
+    repeated_phrase_patterns.sort(key=lambda x: (-x["distinct_conversations"], -x["occurrence_count"]))
+
     return {
         "shared_visitors": shared_visitors[:10],
         "repeat_prisoner_patterns": repeat_patterns[:10],
+        "repeated_phrase_patterns": repeated_phrase_patterns[:12],
+        "interpretation_note": "A repeated phrase or shared visit pattern is a reason to review surrounding context — never standalone proof of wrongdoing.",
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -2729,11 +3011,100 @@ def admin_update_category(
 
 
 @api_router.get("/admin/rules", response_model=List[DetectionRuleOut], tags=["Administration"])
-def admin_list_rules(category: Optional[str] = None, current_user: User = Depends(require_permissions("audit:view")), db: Session = Depends(get_db)):
+def admin_list_rules(
+    category: Optional[str] = None,
+    approval_status: Optional[str] = None,
+    current_user: User = Depends(require_permissions("audit:view")),
+    db: Session = Depends(get_db),
+):
     q = db.query(DetectionRule)
     if category:
         q = q.filter(DetectionRule.category_code == category)
-    return [DetectionRuleOut.model_validate(r) for r in q.order_by(DetectionRule.category_code.asc(), DetectionRule.phrase.asc()).all()]
+    if approval_status:
+        q = q.filter(DetectionRule.approval_status == approval_status.upper())
+    return [DetectionRuleOut.model_validate(r) for r in q.order_by(DetectionRule.approval_status.desc(), DetectionRule.category_code.asc(), DetectionRule.phrase.asc()).all()]
+
+
+@api_router.post("/admin/rules/propose", response_model=DetectionRuleOut, status_code=201, tags=["Administration"])
+def officer_propose_rule(
+    payload: DetectionRulePropose,
+    current_user: User = Depends(require_permissions("alerts:view")),
+    db: Session = Depends(get_db),
+):
+    """Allow an officer to propose a code-word phrase or mark a false alarm without auto-activating or globally suppressing words."""
+    cat = db.query(DetectionCategory).filter(DetectionCategory.code == payload.category_code).first()
+    if not cat:
+        raise HTTPException(status_code=404, detail="Detection category not found.")
+    rule_type = payload.rule_type if payload.rule_type in ("INDICATOR_PHRASE", "FALSE_ALARM_NOTE") else "INDICATOR_PHRASE"
+    latest_ver = db.query(DetectionConfigVersion).order_by(DetectionConfigVersion.version_number.desc()).first()
+    ver = latest_ver.version_number if latest_ver else 1
+
+    rule = DetectionRule(
+        category_code=payload.category_code,
+        language_code=payload.language_code,
+        phrase=payload.phrase.strip(),
+        rule_type=rule_type,
+        weight=payload.weight,
+        requires_context=True,
+        is_enabled=False,
+        approval_status="PROPOSED",
+        proposed_by_id=current_user.id,
+        proposal_note=payload.proposal_note.strip(),
+        version=ver,
+    )
+    db.add(rule)
+    record_audit_event(
+        db,
+        action="RULE_PROPOSED",
+        resource_type="DETECTION_RULE",
+        actor=current_user,
+        details={"phrase": rule.phrase, "rule_type": rule_type, "category": payload.category_code},
+    )
+    db.commit()
+    db.refresh(rule)
+    return DetectionRuleOut.model_validate(rule)
+
+
+@api_router.post("/admin/rules/{rule_id}/review", response_model=DetectionRuleOut, tags=["Administration"])
+def review_rule_proposal(
+    rule_id: str,
+    payload: DetectionRuleReview,
+    current_user: User = Depends(require_permissions("alerts:manage")),
+    db: Session = Depends(get_db),
+):
+    """Approve or reject a proposed dictionary phrase or false-alarm feedback (authorized reviewer only)."""
+    perms = set(current_user.role.permissions or [])
+    if "*" not in perms and current_user.role.code not in ("SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR"):
+        raise HTTPException(status_code=403, detail="Only an authorised supervisor or administrator may approve dictionary rule changes.")
+
+    rule = db.query(DetectionRule).filter(DetectionRule.id == rule_id).first()
+    if not rule:
+        raise HTTPException(status_code=404, detail="Rule not found.")
+    decision = payload.decision.upper()
+    if decision not in ("APPROVED", "REJECTED"):
+        raise HTTPException(status_code=400, detail="Decision must be APPROVED or REJECTED.")
+
+    ver = _bump_config_version(db, f"{decision} rule proposal '{rule.phrase}'", current_user)
+    rule.approval_status = decision
+    rule.reviewed_by_id = current_user.id
+    if payload.weight is not None:
+        rule.weight = payload.weight
+    if payload.review_note.strip():
+        rule.proposal_note = f"{rule.proposal_note} | Reviewer: {payload.review_note.strip()}".strip(" |")
+    # False-alarm notes never auto-suppress words globally; approved indicator phrases become active
+    rule.is_enabled = (decision == "APPROVED" and rule.rule_type != "FALSE_ALARM_NOTE")
+    rule.version = ver
+    record_audit_event(
+        db,
+        action=f"RULE_PROPOSAL_{decision}",
+        resource_type="DETECTION_RULE",
+        resource_id=rule.id,
+        actor=current_user,
+        details={"phrase": rule.phrase, "rule_type": rule.rule_type, "version": ver, "is_enabled": rule.is_enabled},
+    )
+    db.commit()
+    db.refresh(rule)
+    return DetectionRuleOut.model_validate(rule)
 
 
 @api_router.post("/admin/rules", response_model=DetectionRuleOut, status_code=201, tags=["Administration"])

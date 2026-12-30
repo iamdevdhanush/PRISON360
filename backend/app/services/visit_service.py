@@ -206,6 +206,7 @@ class VisitService:
             start_time=as_utc(a.start_time),
             end_time=as_utc(a.end_time),
             status=a.status,
+            visit_purpose=a.visit_purpose or "",
             cancel_reason=a.cancel_reason or "",
             visitor_checked_in_at=as_utc(a.visitor_checked_in_at) if a.visitor_checked_in_at else None,
             has_gate_pass=bool(a.gate_pass_token),
@@ -567,6 +568,7 @@ class VisitService:
                     detail="Meeting room is already booked during this time.",
                 )
 
+            purpose_text = (payload.visit_purpose or "").strip()
             assignment = Assignment(
                 assignment_code=_short_code("ASN"),
                 prisoner_id=prisoner.id,
@@ -576,6 +578,7 @@ class VisitService:
                 start_time=start_utc,
                 end_time=end_utc,
                 status="ASSIGNED",
+                visit_purpose=purpose_text,
                 idempotency_key=payload.idempotency_key,
                 created_by_id=actor.id,
             )
@@ -594,21 +597,23 @@ class VisitService:
                         "status": "ASSIGNED",
                         "constable_id": constable.id,
                         "room_id": room.id,
+                        "visit_purpose": purpose_text,
                         "start_time": start_utc.isoformat(),
                         "end_time": end_utc.isoformat(),
                     },
-                    reason="Visit allotted by Super Admin",
+                    reason=purpose_text or "Visit allotted by Super Admin",
                 )
             )
 
+            purpose_suffix = f" Purpose: {purpose_text}." if purpose_text else ""
             notif = Notification(
                 user_id=constable.user_id,
                 assignment_id=assignment.id,
                 title=f"New Visit Assignment {assignment.assignment_code}",
                 message=(
-                    f"Escort {prisoner.full_name} ({prisoner.prisoner_code}, Block {prisoner.block_ward or '-'} / "
-                    f"Cell {prisoner.cell_number or '-'}) to Room {room.room_number} for visitor {visitor.full_name} "
-                    f"at {format_ist(start_utc)}."
+                    f"Escort {prisoner.full_name} ({prisoner.prisoner_code}, {prisoner.block_ward or '-'} / "
+                    f"{prisoner.cell_number or '-'}) to Room {room.room_number} for visitor {visitor.full_name} "
+                    f"at {format_ist(start_utc)}.{purpose_suffix}"
                 ),
             )
             self.db.add(notif)

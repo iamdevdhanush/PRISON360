@@ -522,6 +522,7 @@ def seed_database(db: Session) -> None:
         ("supported_languages", {"codes": ["kn", "en", "hi", "kn-en", "hi-en", "kn-hi-en"]}, "Enabled multilingual segment identification targets."),
         ("alert_policy", {"require_human_verification": True, "auto_incident_min_priority": "MEDIUM"}, "Alert generation and mandatory human review rules."),
         ("privacy_guardrails", {"voice_id_as_proof": False, "covert_interception_allowed": False}, "Non-negotiable legal and ethical compliance guardrails."),
+        ("legal_visit_policy", {"allow_monitoring": False}, "Disable recording and AI screening on legal advocate visits unless explicitly approved by prison policy."),
     ]
     for key, val, desc in default_settings:
         if not db.query(SystemSetting).filter(SystemSetting.key == key).first():

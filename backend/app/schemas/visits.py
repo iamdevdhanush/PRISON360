@@ -181,6 +181,7 @@ class AssignmentCreate(BaseModel):
     room_id: str
     start_time: datetime
     duration_minutes: int = Field(default=30, ge=5, le=240)
+    visit_purpose: str = Field(default="", max_length=500)
     idempotency_key: str = Field(..., min_length=8, max_length=100)
 
 
@@ -238,6 +239,7 @@ class AssignmentOut(BaseModel):
     start_time: datetime
     end_time: datetime
     status: str
+    visit_purpose: str = ""
     cancel_reason: str
     visitor_checked_in_at: Optional[datetime] = None
     has_gate_pass: bool = False

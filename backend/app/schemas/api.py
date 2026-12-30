@@ -277,6 +277,14 @@ class IncidentOut(ORMBase):
     assigned_to_id: Optional[str] = None
     assigned_to_name: Optional[str] = None
     officer_remarks: str
+    escalated_by_id: Optional[str] = None
+    escalated_by_name: Optional[str] = None
+    escalated_at: Optional[datetime] = None
+    escalation_note: str = ""
+    closure_approved_by_id: Optional[str] = None
+    closure_approved_by_name: Optional[str] = None
+    closure_approved_at: Optional[datetime] = None
+    closure_note: str = ""
     review_history: List[Dict[str, Any]] = Field(default_factory=list)
     is_auto_generated: bool
     is_demo_data: bool
@@ -318,6 +326,10 @@ class DetectionRuleOut(ORMBase):
     weight: float
     requires_context: bool
     is_enabled: bool
+    approval_status: str = "APPROVED"
+    proposed_by_id: Optional[str] = None
+    reviewed_by_id: Optional[str] = None
+    proposal_note: str = ""
     version: int
     updated_at: datetime
 
@@ -330,6 +342,21 @@ class DetectionRuleCreate(BaseModel):
     weight: float = Field(default=0.55, ge=0.0, le=1.0)
     requires_context: bool = True
     is_enabled: bool = True
+
+
+class DetectionRulePropose(BaseModel):
+    category_code: str
+    language_code: str = "multi"
+    phrase: str = Field(min_length=2, max_length=200)
+    rule_type: str = "INDICATOR_PHRASE"  # INDICATOR_PHRASE | FALSE_ALARM_NOTE
+    weight: float = Field(default=0.60, ge=0.0, le=1.0)
+    proposal_note: str = Field(default="", max_length=500)
+
+
+class DetectionRuleReview(BaseModel):
+    decision: str  # APPROVED | REJECTED
+    review_note: str = Field(default="", max_length=500)
+    weight: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
 
 class DetectionRuleUpdate(BaseModel):

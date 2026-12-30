@@ -304,10 +304,14 @@ class DetectionRule(Base):
     category_code: Mapped[str] = mapped_column(String(50), ForeignKey("detection_categories.code"), nullable=False)
     language_code: Mapped[str] = mapped_column(String(20), default="multi")
     phrase: Mapped[str] = mapped_column(String(200), nullable=False)
-    rule_type: Mapped[str] = mapped_column(String(30), default="INDICATOR_PHRASE")  # INDICATOR_PHRASE | CONTEXT_MODIFIER | EXCLUSION
+    rule_type: Mapped[str] = mapped_column(String(30), default="INDICATOR_PHRASE")  # INDICATOR_PHRASE | CONTEXT_MODIFIER | EXCLUSION | FALSE_ALARM_NOTE
     weight: Mapped[float] = mapped_column(Float, default=0.5)
     requires_context: Mapped[bool] = mapped_column(Boolean, default=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    approval_status: Mapped[str] = mapped_column(String(20), default="APPROVED")  # APPROVED | PROPOSED | REJECTED
+    proposed_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    reviewed_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    proposal_note: Mapped[str] = mapped_column(Text, default="")
     version: Mapped[int] = mapped_column(Integer, default=1)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
@@ -392,6 +396,12 @@ class Incident(Base):
     detection_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
     assigned_to_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
     officer_remarks: Mapped[str] = mapped_column(Text, default="")
+    escalated_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    escalated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    escalation_note: Mapped[str] = mapped_column(Text, default="")
+    closure_approved_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    closure_approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    closure_note: Mapped[str] = mapped_column(Text, default="")
     review_history: Mapped[list] = mapped_column(JSON, default=list)
     is_auto_generated: Mapped[bool] = mapped_column(Boolean, default=True)
     is_demo_data: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -514,6 +524,7 @@ class Assignment(Base):
         String(30), default="ASSIGNED", nullable=False, index=True
     )  # ASSIGNED | ACKNOWLEDGED | ARRIVED_AT_ROOM | COMPLETED | CANCELLED
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
+    visit_purpose: Mapped[str] = mapped_column(Text, default="")
     cancel_reason: Mapped[str] = mapped_column(Text, default="")
     gate_pass_token: Mapped[Optional[str]] = mapped_column(String(120), unique=True, index=True, nullable=True)
     visitor_checked_in_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

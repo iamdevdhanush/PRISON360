@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   Ban,
-  BellRing,
   Calendar,
   Copy,
   Download,
@@ -28,6 +27,7 @@ interface AssignmentItem {
   prisoner_block: string;
   prisoner_cell: string;
   visitor_name: string;
+  visit_purpose?: string;
   constable_id: string;
   constable_name: string;
   constable_badge: string;
@@ -92,21 +92,12 @@ interface RoomOpt {
   location: string;
 }
 
-interface PrisonerOpt {
-  id: string;
-  prisoner_code: string;
-  full_name: string;
-  block_ward: string;
-  cell_number: string;
-  admin_notes: string;
-}
-
-interface VisitorOpt {
-  id: string;
-  visitor_code: string;
-  full_name: string;
-  relationship_type: string;
-  phone: string;
+function fmtPrisonerLoc(block?: string, cell?: string): string {
+  const b = (block || "").trim();
+  const c = (cell || "").trim();
+  const bTxt = b ? (b.toLowerCase().startsWith("block") ? b : `Block ${b}`) : "Block -";
+  const cTxt = c ? (c.toLowerCase().startsWith("cell") ? c : `Cell ${c}`) : "Cell -";
+  return `${bTxt} · ${cTxt}`;
 }
 
 function todayIst(): string {
@@ -149,8 +140,6 @@ export default function AdminVisitsDashboard() {
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [constables, setConstables] = useState<ConstableOpt[]>([]);
   const [rooms, setRooms] = useState<RoomOpt[]>([]);
-  const [prisoners, setPrisoners] = useState<PrisonerOpt[]>([]);
-  const [visitors, setVisitors] = useState<VisitorOpt[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -169,65 +158,18 @@ export default function AdminVisitsDashboard() {
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
 
   const [slaMap, setSlaMap] = useState<Record<string, SlaOverdueItem>>({});
+  const [lateMap, setLateMap] = useState<Record<string, number>>({});
   const [gatePass, setGatePass] = useState<GatePassRes | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
 
-  const [pushOpen, setPushOpen] = useState(false);
-  const [pushMode, setPushMode] = useState<"ON_DUTY" | "ON_DUTY_FREE" | "ALL_ACTIVE" | "SPECIFIC">("ON_DUTY");
-  const [pushConstableId, setPushConstableId] = useState("");
-  const [pushPrisonerId, setPushPrisonerId] = useState("");
-  const [pushVisitorId, setPushVisitorId] = useState("");
-  const [pushRoomId, setPushRoomId] = useState("");
-  const [pushNote, setPushNote] = useState("");
-  const [pushBusy, setPushBusy] = useState(false);
-
-  async function submitPush(e: React.FormEvent) {
-    e.preventDefault();
-    setPushBusy(true);
-    try {
-      const res = await apiFetch<{ sent_count: number; recipients: { constable_code: string; full_name: string }[] }>(
-        "/notifications/broadcast-on-duty",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            target_mode: pushMode,
-            constable_id: pushMode === "SPECIFIC" ? pushConstableId || null : null,
-            prisoner_id: pushPrisonerId || null,
-            visitor_id: pushVisitorId || null,
-            room_id: pushRoomId || null,
-            note: pushNote,
-          }),
-        }
-      );
-      const names = res.recipients.map((r) => `${r.constable_code} ${r.full_name}`).join(", ");
-      setMsg({
-        type: res.sent_count > 0 ? "ok" : "err",
-        text:
-          res.sent_count > 0
-            ? `Notification sent to ${res.sent_count} constable(s): ${names}`
-            : "No constables matched the selected duty status right now.",
-      });
-      setPushOpen(false);
-      setPushNote("");
-    } catch (err) {
-      setMsg({ type: "err", text: err instanceof Error ? err.message : "Failed to send notification." });
-    } finally {
-      setPushBusy(false);
-    }
-  }
-
   const loadFilters = useCallback(async () => {
     try {
-      const [c, r, p, v] = await Promise.all([
+      const [c, r] = await Promise.all([
         apiFetch<ConstableOpt[]>("/constables"),
         apiFetch<RoomOpt[]>("/rooms"),
-        apiFetch<PrisonerOpt[]>("/visit-prisoners?active_only=true"),
-        apiFetch<VisitorOpt[]>("/visitors?active_only=true"),
       ]);
       setConstables(c);
       setRooms(r);
-      setPrisoners(p);
-      setVisitors(v);
     } catch {
       // ignore
     }
@@ -243,7 +185,7 @@ export default function AdminVisitsDashboard() {
       if (roomFilter) params.set("room_id", roomFilter);
       const [list, sla] = await Promise.all([
         apiFetch<AssignmentItem[]>(`/assignments?${params.toString()}`),
-        apiFetch<{ overdue: SlaOverdueItem[] }>("/assignments/sla-overdue?minutes=5").catch(() => ({ overdue: [] })),
+        apiFetch<{ overdue: SlaOverdueItem[]; late_arrivals?: { assignment_id: string; late_minutes: number }[] }>("/assignments/sla-overdue?minutes=5").catch(() => ({ overdue: [], late_arrivals: [] })),
       ]);
       setAssignments(list);
       const nextMap: Record<string, SlaOverdueItem> = {};
@@ -251,6 +193,11 @@ export default function AdminVisitsDashboard() {
         nextMap[item.assignment_id] = item;
       });
       setSlaMap(nextMap);
+      const nextLate: Record<string, number> = {};
+      (sla.late_arrivals || []).forEach((l) => {
+        nextLate[l.assignment_id] = l.late_minutes;
+      });
+      setLateMap(nextLate);
     } catch (err) {
       setMsg({ type: "err", text: err instanceof Error ? err.message : "Failed to load assignments." });
     } finally {
@@ -398,17 +345,10 @@ export default function AdminVisitsDashboard() {
         <div>
           <h1 className="font-display text-[24px] font-bold text-[#0A0A0A]">Visit Allotment Dashboard</h1>
           <p className="text-[13px] text-[#525252]">
-            Monitor today&apos;s prisoner visits in real time (Asia/Kolkata), reassign, cancel, or inspect audit history.
+            Booked visits, automatic constable allotments, and live status.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setPushOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#D4A843] hover:bg-[#D5A73B] text-[#000000] text-[12.5px] font-bold rounded"
-          >
-            <BellRing className="w-4 h-4" /> Push Notification
-          </button>
           <Link
             href="/visits/records"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A]"
@@ -570,17 +510,22 @@ export default function AdminVisitsDashboard() {
                     <td className="p-3">
                       <div className="font-medium">{a.prisoner_name}</div>
                       <div className="text-[11px] text-[#737373] font-mono">
-                        {a.prisoner_code} · B:{a.prisoner_block || "-"} C:{a.prisoner_cell || "-"}{" "}
+                        {a.prisoner_code} · {fmtPrisonerLoc(a.prisoner_block, a.prisoner_cell)}{" "}
                         <Link
                           href={`/recordings/visitor-history?prisoner_id=${a.prisoner_id}`}
                           className="text-[#153523] font-sans font-semibold hover:underline ml-1"
                         >
-                          · Audio History
+                          · History
                         </Link>
                       </div>
                     </td>
                     <td className="p-3">
                       <div>{a.visitor_name}</div>
+                      {a.visit_purpose && (
+                        <div className="text-[11px] text-[#575B62] truncate max-w-[200px]" title={a.visit_purpose}>
+                          Purpose: {a.visit_purpose}
+                        </div>
+                      )}
                       {a.visitor_checked_in_at && (
                         <div className="text-[10.5px] font-semibold text-[#254C33]">Gate checked in</div>
                       )}
@@ -599,8 +544,14 @@ export default function AdminVisitsDashboard() {
                           Waiting {sla.waiting_minutes}m (No-Ack)
                         </div>
                       )}
+                      {lateMap[a.id] !== undefined && (
+                        <div className="text-[10.5px] font-bold text-[#8A2424]">
+                          Late arrival (+{lateMap[a.id]}m)
+                        </div>
+                      )}
                     </td>
-                    <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                    <td className="p-3 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-[12px]">
                       {canCancel && (
                         <button
                           type="button"
@@ -661,6 +612,7 @@ export default function AdminVisitsDashboard() {
                       >
                         <History className="w-3.5 h-3.5" /> History
                       </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -728,150 +680,6 @@ export default function AdminVisitsDashboard() {
           </form>
         </div>
       )}
-
-      {/* Push Notification to Constables Modal */}
-      {pushOpen && (() => {
-        const selP = prisoners.find((p) => p.id === pushPrisonerId);
-        const selV = visitors.find((v) => v.id === pushVisitorId);
-        const selR = rooms.find((r) => r.id === pushRoomId);
-        return (
-          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-            <form onSubmit={submitPush} className="bg-white rounded-lg shadow-xl w-full max-w-lg p-5 space-y-3 text-[13px] max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between font-bold text-[#0A0A0A]">
-                <span className="inline-flex items-center gap-2">
-                  <BellRing className="w-4 h-4 text-[#9A5B13]" /> Send Visit / Escort Notification
-                </span>
-                <button type="button" onClick={() => setPushOpen(false)}><X className="w-4 h-4" /></button>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">1. Select Prisoner (ID &amp; Name)</label>
-                <select
-                  required
-                  value={pushPrisonerId}
-                  onChange={(e) => setPushPrisonerId(e.target.value)}
-                  className="w-full p-2 border rounded bg-[#F8F8F6]"
-                >
-                  <option value="">-- Choose Prisoner --</option>
-                  {prisoners.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.prisoner_code} — {p.full_name} (Block {p.block_ward || "-"}, Cell {p.cell_number || "-"})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">2. Select Visitor (ID, Name &amp; Relationship)</label>
-                <select
-                  required
-                  value={pushVisitorId}
-                  onChange={(e) => setPushVisitorId(e.target.value)}
-                  className="w-full p-2 border rounded bg-[#F8F8F6]"
-                >
-                  <option value="">-- Choose Visitor --</option>
-                  {visitors.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.visitor_code} — {v.full_name} ({v.relationship_type})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">3. Target Constable(s)</label>
-                  <select
-                    value={pushMode}
-                    onChange={(e) => setPushMode(e.target.value as "ON_DUTY" | "ON_DUTY_FREE" | "ALL_ACTIVE" | "SPECIFIC")}
-                    className="w-full p-2 border rounded bg-[#F8F8F6]"
-                  >
-                    <option value="ON_DUTY">Currently Working (On Duty Now)</option>
-                    <option value="ON_DUTY_FREE">On Duty &amp; Free Now</option>
-                    <option value="SPECIFIC">Specific Constable</option>
-                    <option value="ALL_ACTIVE">All Active Constables</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold mb-1">4. Meeting Room (Optional)</label>
-                  <select
-                    value={pushRoomId}
-                    onChange={(e) => setPushRoomId(e.target.value)}
-                    className="w-full p-2 border rounded bg-[#F8F8F6]"
-                  >
-                    <option value="">-- Optional --</option>
-                    {rooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        Room {r.room_number} ({r.location})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {pushMode === "SPECIFIC" && (
-                <div>
-                  <label className="block font-semibold mb-1">Select Constable</label>
-                  <select
-                    required
-                    value={pushConstableId}
-                    onChange={(e) => setPushConstableId(e.target.value)}
-                    className="w-full p-2 border rounded bg-[#F8F8F6]"
-                  >
-                    <option value="">-- Choose Constable --</option>
-                    {constables.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.full_name} ({c.badge_number})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label className="block font-semibold mb-1">Extra Note (Optional)</label>
-                <input
-                  value={pushNote}
-                  onChange={(e) => setPushNote(e.target.value)}
-                  placeholder="e.g. Bring prisoner immediately to booth"
-                  className="w-full p-2 border rounded"
-                />
-              </div>
-
-              {/* Live Auto-Fetched Preview */}
-              {(selP || selV) && (
-                <div className="p-3 rounded bg-[#F5F5F3] border border-[#E5E5E0] text-[12px] space-y-1">
-                  <div className="font-bold text-[#0A0A0A]">Auto-Fetched Notification Preview:</div>
-                  {selP && (
-                    <div>
-                      <strong>Prisoner:</strong> {selP.full_name} ({selP.prisoner_code}) · Block {selP.block_ward || "-"}, Cell {selP.cell_number || "-"}
-                      {selP.admin_notes ? ` · ${selP.admin_notes}` : ""}
-                    </div>
-                  )}
-                  {selV && (
-                    <div>
-                      <strong>Visitor:</strong> {selV.full_name} ({selV.visitor_code}) · Relationship: {selV.relationship_type} · Ph: {selV.phone}
-                    </div>
-                  )}
-                  {selR && (
-                    <div>
-                      <strong>Room:</strong> {selR.room_number} ({selR.location})
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setPushOpen(false)} className="px-3 py-1.5 border rounded">Cancel</button>
-                <button type="submit" disabled={pushBusy} className="px-4 py-1.5 bg-[#0A0A0A] text-white font-semibold rounded">
-                  {pushBusy ? "Sending…" : "Send Notification"}
-                </button>
-              </div>
-            </form>
-          </div>
-        );
-      })()}
 
       {/* Gate Pass Modal */}
       {gatePass && (() => {

@@ -157,6 +157,16 @@ interface HistoryResponse {
   visitors_summary: VisitorSummaryItem[];
   visits: VisitHistoryItem[];
   transcript_matches: TranscriptMatchItem[];
+  access_history?: Array<{
+    id: string;
+    actor_email: string;
+    actor_name: string;
+    actor_role: string;
+    action: string;
+    access_reason: string;
+    transcript_query?: string | null;
+    timestamp: string;
+  }>;
 }
 
 function reviewBadge(status?: string) {
@@ -180,6 +190,7 @@ export default function VisitorHistoryPage() {
   // Date & transcript filters
   const [rangePreset, setRangePreset] = useState<"6m" | "1y" | "custom" | "all">("1y");
   const [selectedVisitorId, setSelectedVisitorId] = useState("");
+  const [accessReason, setAccessReason] = useState("Alert verification & case review");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [transcriptInput, setTranscriptInput] = useState("");
@@ -255,6 +266,7 @@ export default function VisitorHistoryPage() {
       const params = new URLSearchParams({
         prisoner_id: selectedPrisonerId,
         range_preset: rangePreset,
+        access_reason: accessReason.trim() || "Authorised monitoring & case review",
       });
       if (selectedVisitorId) {
         params.set("visitor_id", selectedVisitorId);
@@ -278,7 +290,7 @@ export default function VisitorHistoryPage() {
     } finally {
       setLoadingHistory(false);
     }
-  }, [selectedPrisonerId, selectedVisitorId, rangePreset, customStart, customEnd, activeTranscriptQuery]);
+  }, [selectedPrisonerId, selectedVisitorId, rangePreset, customStart, customEnd, activeTranscriptQuery, accessReason]);
 
   useEffect(() => {
     loadHistory();
@@ -567,6 +579,18 @@ export default function VisitorHistoryPage() {
                 ))}
               </div>
             )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-canvas-border text-[12px]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                Reason Opened (Logged):
+              </span>
+              <input
+                value={accessReason}
+                onChange={(e) => setAccessReason(e.target.value)}
+                placeholder="Reason for opening prisoner history…"
+                className="flex-1 min-w-[220px] px-2.5 py-1 bg-canvas border border-canvas-border rounded-sm text-[12px]"
+              />
+            </div>
           </section>
 
           {/* 3. Dynamic Summary Metrics */}
@@ -987,6 +1011,36 @@ export default function VisitorHistoryPage() {
               )}
             </div>
           </div>
+
+          {history.access_history && history.access_history.length > 0 && (
+            <section className="bg-white border border-canvas-border rounded-sm p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-[13px] font-semibold text-ink">
+                  Record Access Trail — Who Opened This History &amp; Why
+                </h2>
+                <span className="text-[11px] text-ink-tertiary">Restricted to authorised staff roles</span>
+              </div>
+              <div className="divide-y divide-canvas-border text-[12px]">
+                {history.access_history.slice(0, 10).map((acc) => (
+                  <div key={acc.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-semibold text-ink">{acc.actor_name}</span>{" "}
+                      <span className="font-mono text-[11px] text-ink-secondary">({acc.actor_role})</span>
+                      <span className="text-ink-secondary"> — {acc.access_reason}</span>
+                      {acc.transcript_query && (
+                        <span className="ml-2 font-mono text-[11px] bg-canvas px-1.5 py-0.5 border border-canvas-border rounded-sm">
+                          query: “{acc.transcript_query}”
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-ink-tertiary whitespace-nowrap">
+                      {formatDateTime(acc.timestamp)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>
