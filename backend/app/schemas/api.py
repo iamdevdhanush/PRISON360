@@ -454,10 +454,72 @@ class PrisonerHistoryEventOut(ORMBase):
     created_at: datetime
 
 
+class PrisonCellCreate(BaseModel):
+    prison_id: str
+    block_ward: str = Field(min_length=1, max_length=80)
+    cell_number: str = Field(min_length=1, max_length=40)
+    capacity: int = Field(default=2, ge=1, le=50)
+    cell_code: Optional[str] = Field(default=None, max_length=60)
+
+
+class PrisonCellUpdate(BaseModel):
+    capacity: Optional[int] = Field(default=None, ge=1, le=50)
+    is_active: Optional[bool] = None
+
+
+class CellOccupantSummary(BaseModel):
+    id: str
+    prisoner_code: str
+    full_name: str
+    record_status: str
+
+
+class PrisonCellOut(ORMBase):
+    id: str
+    cell_code: str
+    prison_id: str
+    prison_code: str = ""
+    block_ward: str
+    cell_number: str
+    capacity: int
+    current_occupancy: int = 0
+    available_beds: int = 0
+    is_full: bool = False
+    is_active: bool = True
+    occupants: List[CellOccupantSummary] = Field(default_factory=list)
+
+
+class CellTransferRequest(BaseModel):
+    to_cell_id: str
+    moved_at: Optional[datetime] = None
+    reason: str = Field(min_length=3, max_length=400)
+    approving_officer_id: Optional[str] = None
+    approving_officer_name: Optional[str] = Field(default=None, max_length=160)
+
+
+class CellMovementOut(ORMBase):
+    id: str
+    prisoner_id: str
+    from_cell_id: Optional[str] = None
+    from_block_ward: str = ""
+    from_cell_number: str = ""
+    to_cell_id: str
+    to_block_ward: str
+    to_cell_number: str
+    moved_at: datetime
+    reason: str = ""
+    approving_officer_id: Optional[str] = None
+    approving_officer_name: str = ""
+    recorded_by_email: str = ""
+    created_at: datetime
+
+
 class PrisonerCreate(BaseModel):
+    prisoner_code: Optional[str] = Field(default=None, max_length=40)
     official_ref: str = Field(min_length=2, max_length=80)
     full_name: str = Field(min_length=2, max_length=160)
     prison_id: str
+    cell_id: Optional[str] = None
     block_ward: str = Field(default="", max_length=80)
     cell_number: str = Field(default="", max_length=40)
     crime_category: str = Field(default="", max_length=80)
@@ -476,6 +538,7 @@ class PrisonerUpdate(BaseModel):
     official_ref: Optional[str] = None
     full_name: Optional[str] = None
     prison_id: Optional[str] = None
+    cell_id: Optional[str] = None
     block_ward: Optional[str] = None
     cell_number: Optional[str] = None
     crime_category: Optional[str] = None
@@ -498,8 +561,11 @@ class PrisonerOut(ORMBase):
     prison_id: str
     prison_name: str = ""
     prison_code: str = ""
+    cell_id: Optional[str] = None
     block_ward: str
     cell_number: str = ""
+    cell_capacity: Optional[int] = None
+    cell_occupancy: int = 0
     crime_category: str = ""
     ipc_sections: str = ""
     case_number: str = ""

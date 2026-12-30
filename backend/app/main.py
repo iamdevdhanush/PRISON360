@@ -21,6 +21,7 @@ from app.core.logging import configure_logging, get_logger
 from app.db_seed import seed_database
 from app.models import annotations as _annotations_models  # noqa: F401
 from app.models import codewords as _codewords_models  # noqa: F401
+from app.services.prison_records import bootstrap_facility_records_if_empty
 
 settings = get_settings()
 configure_logging(debug=settings.app_debug)
@@ -35,6 +36,7 @@ async def lifespan(_app: FastAPI):
     db = SessionLocal()
     try:
         seed_database(db)
+        bootstrap_facility_records_if_empty(db)
     finally:
         db.close()
     logger.info("startup_complete")

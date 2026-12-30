@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, Radio, Trash2, Users } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, Database, Plus, Radio, Trash2, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
@@ -231,11 +232,21 @@ export default function AdminPage() {
             Users, audio sources, and rules.
           </p>
         </div>
-        {versions.length > 0 && (
-          <span className="font-mono text-[12px] px-2.5 py-1 bg-white border border-canvas-border rounded-lg text-ink-secondary">
-            Rules v{versions[0].version_number}
-          </span>
-        )}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {(isAdmin || hasPermission("prisoners:view")) && (
+            <Link
+              href="/prisoners"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F172A] hover:bg-[#1E293B] text-white text-[13px] font-semibold rounded-lg shadow-sm"
+            >
+              <Database className="w-4 h-4 text-[#93C5FD]" /> Prison Records
+            </Link>
+          )}
+          {versions.length > 0 && (
+            <span className="font-mono text-[12px] px-2.5 py-1 bg-white border border-canvas-border rounded-lg text-ink-secondary">
+              Rules v{versions[0].version_number}
+            </span>
+          )}
+        </div>
       </div>
 
       {feedback && (
