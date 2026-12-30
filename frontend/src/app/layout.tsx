@@ -42,21 +42,18 @@ const notoKannada = Noto_Sans_Kannada({
 
 const notoTelugu = Noto_Sans_Telugu({
   subsets: ["telugu"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-telugu",
   display: "swap",
 });
 
 const notoMalayalam = Noto_Sans_Malayalam({
   subsets: ["malayalam"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-malayalam",
   display: "swap",
 });
 
 const notoTamil = Noto_Sans_Tamil({
   subsets: ["tamil"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-tamil",
   display: "swap",
 });

@@ -88,9 +88,9 @@ def seed_visitor_history_demo(db: Session, actor: Optional[User] = None) -> Dict
     prison = db.query(Prison).order_by(Prison.created_at.asc()).first()
     if not prison:
         prison = Prison(
-            code="KP-BLR-HQ",
-            name="Parappana Agrahara Central Prison",
-            location="Bengaluru, Karnataka",
+            code="KPR-DEFAULT",
+            name="Central Prison Facility",
+            location="Karnataka",
             is_active=True,
         )
         db.add(prison)
@@ -487,9 +487,9 @@ def seed_prisoners_showcase(db: Session, actor: Optional[User] = None) -> Dict[s
     prison = db.query(Prison).order_by(Prison.created_at.asc()).first()
     if not prison:
         prison = Prison(
-            code="KP-BLR-HQ",
-            name="Parappana Agrahara Central Prison",
-            location="Bengaluru, Karnataka",
+            code="KPR-DEFAULT",
+            name="Central Prison Facility",
+            location="Karnataka",
             is_active=True,
         )
         db.add(prison)

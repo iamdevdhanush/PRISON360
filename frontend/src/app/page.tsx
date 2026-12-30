@@ -6,15 +6,18 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   ChevronRight,
   Clock,
   FileAudio,
+  FolderOpen,
   Plus,
   Radio,
   RefreshCw,
   ShieldCheck,
   Upload,
   UserCheck,
+  Users,
 } from "lucide-react";
 import {
   Area,
@@ -236,6 +239,7 @@ export default function OperationsDashboardPage() {
 
   const metrics = overview?.metrics;
   const pendingAlerts = metrics?.pending_officer_reviews ?? 0;
+  const activePrisoners = filteredPrisoners.filter((p) => p.record_status === "ACTIVE").length;
   const availableCategories = overview?.available_categories ?? [];
   const categoryDist = useMemo(
     () => [...(overview?.category_distribution ?? [])].sort((a, b) => b.count - a.count),
@@ -270,41 +274,69 @@ export default function OperationsDashboardPage() {
 
   const kpiCells = [
     {
-      label: "Recordings Analysed",
-      value: loading ? "—" : metrics?.analysed_recordings ?? 0,
-      sub: `${metrics?.total_recordings ?? 0} total uploaded`,
-      href: "/recordings",
-    },
-    {
-      label: "Live Calls Monitored",
-      value: loading ? "—" : metrics?.active_live_sessions ?? 0,
-      sub: (metrics?.active_live_sessions ?? 0) > 0 ? "Active audio stream(s)" : "Standby",
-      href: "/live",
-    },
-    {
-      label: "Flagged Conversations",
-      value: loading ? "—" : metrics?.total_flagged_conversations ?? 0,
-      sub: `${metrics?.flagged_segments ?? 0} flagged lines`,
-      href: "/recordings?flagged=true",
-    },
-    {
-      label: "Pending Officer Reviews",
+      label: "Pending Alerts",
       value: loading ? "—" : pendingAlerts,
-      sub: pendingAlerts > 0 ? `${metrics?.high_priority_alerts ?? 0} high/critical` : "Queue clear",
+      sub: pendingAlerts > 0 ? "Awaiting review" : "Queue clear",
       href: "/alerts",
-      emphasizeRed: pendingAlerts > 0,
+      icon: AlertTriangle,
+      cardCls:
+        "bg-gradient-to-br from-[#FEF2F2] via-white to-white border-[#FECACA] hover:border-[#F87171]",
+      barCls: "bg-[#DC2626]",
+      iconCls: "bg-[#FEE2E2] text-[#DC2626] border-[#FECACA]",
+      valueCls: "text-[#B91C1C]",
+      labelCls: "text-[#991B1B]",
     },
     {
-      label: "Category Incidents",
+      label: "Open Cases",
       value: loading ? "—" : metrics?.open_incidents ?? 0,
-      sub: `${incidentCategoryDist.length || categoryDist.length} categories tracked`,
+      sub: `${metrics?.flagged_segments ?? 0} flagged lines`,
       href: "/incidents",
+      icon: FolderOpen,
+      cardCls:
+        "bg-gradient-to-br from-[#FFFBEB] via-white to-white border-[#FDE68A] hover:border-[#FBBF24]",
+      barCls: "bg-[#D97706]",
+      iconCls: "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]",
+      valueCls: "text-[#92400E]",
+      labelCls: "text-[#92400E]",
     },
     {
-      label: "Resolved Alerts",
+      label: "Recordings",
+      value: loading ? "—" : metrics?.total_recordings ?? 0,
+      sub: `${metrics?.active_live_sessions ?? 0} live sessions`,
+      href: "/recordings",
+      icon: FileAudio,
+      cardCls:
+        "bg-gradient-to-br from-[#EFF6FF] via-white to-white border-[#BFDBFE] hover:border-[#60A5FA]",
+      barCls: "bg-[#1D4ED8]",
+      iconCls: "bg-[#DBEAFE] text-[#1D4ED8] border-[#BFDBFE]",
+      valueCls: "text-[#1E3A8A]",
+      labelCls: "text-[#1E40AF]",
+    },
+    {
+      label: "Prisoners",
+      value: loading ? "—" : filteredPrisoners.length,
+      sub: `${activePrisoners} active records`,
+      href: "/prisoners",
+      icon: Users,
+      cardCls:
+        "bg-gradient-to-br from-[#EEF2FF] via-white to-white border-[#C7D2FE] hover:border-[#818CF8]",
+      barCls: "bg-[#4F46E5]",
+      iconCls: "bg-[#E0E7FF] text-[#4338CA] border-[#C7D2FE]",
+      valueCls: "text-[#312E81]",
+      labelCls: "text-[#3730A3]",
+    },
+    {
+      label: "Resolved",
       value: loading ? "—" : metrics?.resolved_alerts ?? 0,
-      sub: `${filteredPrisoners.length} prisoners · Reports`,
+      sub: `${metrics?.high_priority_alerts ?? 0} high/critical`,
       href: "/reports",
+      icon: CheckCircle2,
+      cardCls:
+        "bg-gradient-to-br from-[#ECFDF5] via-white to-white border-[#A7F3D0] hover:border-[#34D399]",
+      barCls: "bg-[#059669]",
+      iconCls: "bg-[#D1FAE5] text-[#047857] border-[#A7F3D0]",
+      valueCls: "text-[#065F46]",
+      labelCls: "text-[#065F46]",
     },
   ];
 
@@ -313,16 +345,16 @@ export default function OperationsDashboardPage() {
       {/* Clean Editorial Header — Zero Giant AI Hero Banner */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5 text-[11.5px] font-medium text-[#64748B]">
+          <div className="flex items-center gap-2.5 text-[12.5px] font-semibold text-[#64748B]">
             <LiveIstClock />
             {!wsLive && (
               <>
                 <span className="text-[#CBD5E1]">·</span>
-                <span className="text-[#D97706] font-medium">Reconnecting…</span>
+                <span className="text-[#D97706] font-semibold">Reconnecting…</span>
               </>
             )}
           </div>
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#0F172A] leading-tight">
+          <h1 className="font-display text-[32px] font-extrabold tracking-[-0.035em] text-[#0F172A] leading-tight">
             Operations Overview
           </h1>
         </div>
@@ -345,28 +377,12 @@ export default function OperationsDashboardPage() {
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               aria-label="Category filter"
-              className="h-9 px-3 bg-white border border-[#E2E8F0] rounded-md text-[12.5px] font-medium text-[#334155] hover:border-[#CBD5E1] focus:outline-none cursor-pointer"
+              className="h-9 max-w-[165px] px-3 bg-white border border-[#E2E8F0] rounded-md text-[12.5px] font-medium text-[#334155] hover:border-[#CBD5E1] focus:outline-none cursor-pointer truncate"
             >
               <option value="ALL">All categories</option>
               {availableCategories.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {prisons.length > 1 && (
-            <select
-              value={selectedFacility}
-              onChange={(e) => setSelectedFacility(e.target.value)}
-              aria-label="Facility filter"
-              className="h-9 px-3 bg-white border border-[#E2E8F0] rounded-md text-[12.5px] font-medium text-[#334155] hover:border-[#CBD5E1] focus:outline-none cursor-pointer"
-            >
-              <option value="ALL">All facilities ({prisons.length})</option>
-              {prisons.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
                 </option>
               ))}
             </select>
@@ -458,27 +474,41 @@ export default function OperationsDashboardPage() {
         </div>
       )}
 
-      {/* Connected Architectural KPI Bar — Zero Rainbow Stripes */}
-      <section className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-[#E2E8F0]">
-        {kpiCells.map((cell) => (
-          <Link
-            key={cell.label}
-            href={cell.href}
-            className="px-5 py-4 hover:bg-[#F8FAFC] transition-colors group"
-          >
-            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#64748B] group-hover:text-[#334155] transition-colors">
-              {cell.label}
-            </div>
-            <div
-              className={`font-display text-[30px] font-semibold tracking-[-0.03em] tabular-nums leading-none mt-2 ${
-                cell.emphasizeRed ? "text-[#DC2626]" : "text-[#0F172A]"
-              }`}
+      {/* Semantic Multi-Color KPI Cards */}
+      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        {kpiCells.map((cell) => {
+          const Icon = cell.icon;
+          return (
+            <Link
+              key={cell.label}
+              href={cell.href}
+              className={`relative overflow-hidden rounded-xl border px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-[0_6px_16px_-8px_rgba(15,23,42,0.16)] hover:-translate-y-0.5 transition-all group ${cell.cardCls}`}
             >
-              {cell.value}
-            </div>
-            <div className="text-[11.5px] text-[#64748B] mt-1.5">{cell.sub}</div>
-          </Link>
-        ))}
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 left-0 right-0 h-[3px] ${cell.barCls}`}
+              />
+              <div className="flex items-start justify-between gap-2">
+                <div className={`text-[12px] font-bold uppercase tracking-[0.06em] ${cell.labelCls}`}>
+                  {cell.label}
+                </div>
+                <span
+                  className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${cell.iconCls}`}
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+              </div>
+              <div
+                className={`font-display text-[38px] font-extrabold tracking-[-0.04em] tabular-nums leading-none mt-2.5 ${cell.valueCls}`}
+              >
+                {cell.value}
+              </div>
+              <div className="text-[12.5px] font-medium text-[#475569] mt-2">
+                {cell.sub}
+              </div>
+            </Link>
+          );
+        })}
       </section>
 
       {/* Real Analytics Row (8 / 4) */}
@@ -487,8 +517,8 @@ export default function OperationsDashboardPage() {
         <section className="lg:col-span-8 p360-card p-5 flex flex-col">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-[14px] font-semibold text-[#0F172A]">Flagged Activity Trend</h2>
-              <p className="text-[11.5px] text-[#64748B] mt-0.5">
+              <h2 className="text-[16px] font-bold text-[#0F172A]">Flagged Activity Trend</h2>
+              <p className="text-[12.5px] text-[#64748B] mt-0.5">
                 Total detections vs high/critical indicators from database logs
               </p>
             </div>
@@ -570,7 +600,7 @@ export default function OperationsDashboardPage() {
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="h-full flex items-center justify-center text-[12.5px] text-[#64748B]">
+                <div className="h-full flex items-center justify-center text-[13.5px] font-medium text-[#64748B]">
                   No daily trend points in this window.
                 </div>
               )
@@ -613,7 +643,7 @@ export default function OperationsDashboardPage() {
         {/* Category-Wise Incident & Detection Reports */}
         <section className="lg:col-span-4 p360-card p-5 flex flex-col">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[14px] font-semibold text-[#0F172A]">Category-Wise Reports</h2>
+            <h2 className="text-[16px] font-bold text-[#0F172A]">By Category</h2>
             <Link
               href="/reports"
               className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A] inline-flex items-center gap-1"
@@ -647,7 +677,7 @@ export default function OperationsDashboardPage() {
               })}
             </div>
           ) : (
-            <div className="flex-1 flex items-center justify-center text-[12.5px] text-[#64748B]">
+            <div className="flex-1 flex items-center justify-center text-[13.5px] font-medium text-[#64748B]">
               No detections logged yet.
             </div>
           )}
@@ -659,31 +689,55 @@ export default function OperationsDashboardPage() {
         {/* Left: Priority Review Queue */}
         <section className="lg:col-span-8 p360-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[16px] font-bold text-[#0F172A] leading-none">
+              Priority Review Queue
+            </h2>
             <div className="flex items-center gap-3">
-              <h2 className="text-[14px] font-semibold text-[#0F172A]">Priority Review Queue</h2>
-              <div className="inline-flex items-center gap-1">
-                {(["ALL", "CRITICAL", "HIGH"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setAlertFilter(tab)}
-                    className={`px-2 py-0.5 text-[11px] font-medium rounded-full transition cursor-pointer ${
-                      alertFilter === tab
-                        ? "bg-[#0F172A] text-white"
-                        : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]"
-                    }`}
-                  >
-                    {tab === "ALL" ? "All" : tab[0] + tab.slice(1).toLowerCase()}
-                  </button>
-                ))}
+              <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-lg border border-[#E2E8F0] gap-0.5">
+                {(["ALL", "CRITICAL", "HIGH"] as const).map((tab) => {
+                  const active = alertFilter === tab;
+                  const cls =
+                    tab === "CRITICAL"
+                      ? active
+                        ? "bg-[#DC2626] text-white shadow-sm"
+                        : "text-[#B91C1C] hover:bg-[#FEF2F2]"
+                      : tab === "HIGH"
+                        ? active
+                          ? "bg-[#D97706] text-white shadow-sm"
+                          : "text-[#B45309] hover:bg-[#FFFBEB]"
+                        : active
+                          ? "bg-white text-[#0F172A] shadow-sm"
+                          : "text-[#475569] hover:text-[#0F172A]";
+                  const dotCls =
+                    tab === "CRITICAL"
+                      ? active
+                        ? "bg-white"
+                        : "bg-[#DC2626]"
+                      : tab === "HIGH"
+                        ? active
+                          ? "bg-white"
+                          : "bg-[#D97706]"
+                        : "";
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setAlertFilter(tab)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-bold rounded-md transition cursor-pointer leading-none ${cls}`}
+                    >
+                      {dotCls && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotCls}`} />}
+                      {tab === "ALL" ? "All" : tab[0] + tab.slice(1).toLowerCase()}
+                    </button>
+                  );
+                })}
               </div>
+              <Link
+                href="/alerts"
+                className="text-[12px] font-semibold text-[#1D4ED8] hover:text-[#1E40AF] inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                Open queue <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-            <Link
-              href="/alerts"
-              className="text-[12px] font-medium text-[#475569] hover:text-[#0F172A] inline-flex items-center gap-1"
-            >
-              Open queue <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
           </div>
 
           {visibleAlerts.length > 0 ? (
@@ -712,7 +766,7 @@ export default function OperationsDashboardPage() {
                         </span>
                       </div>
                       {item.excerpt && (
-                        <p className="text-[13px] text-[#334155] mt-1 line-clamp-1 leading-snug">
+                        <p className="text-[14px] font-medium text-[#1E293B] mt-1 line-clamp-1 leading-snug">
                           “{item.excerpt}”
                         </p>
                       )}
@@ -732,8 +786,8 @@ export default function OperationsDashboardPage() {
           ) : (
             <div className="p-10 text-center">
               <ShieldCheck className="w-6 h-6 text-[#059669] mx-auto mb-2" />
-              <div className="text-[13.5px] font-semibold text-[#0F172A]">Queue is clear</div>
-              <p className="text-[12px] text-[#64748B] mt-1">
+              <div className="text-[15px] font-bold text-[#0F172A]">Queue is clear</div>
+              <p className="text-[13.5px] text-[#64748B] mt-1">
                 No {alertFilter === "ALL" ? "" : alertFilter.toLowerCase() + " "}alerts awaiting officer review.
               </p>
             </div>
@@ -745,8 +799,8 @@ export default function OperationsDashboardPage() {
           {/* Clean Officer Quick Actions */}
           <section className="p360-card overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-[#0F172A]">Quick Actions</h2>
-              <span className="text-[10.5px] font-medium text-[#64748B]">Shortcuts</span>
+              <h2 className="text-[15px] font-bold text-[#0F172A]">Quick Actions</h2>
+              <span className="text-[11.5px] font-medium text-[#64748B]">Shortcuts</span>
             </div>
             <div className="p-2.5 space-y-1.5">
               <Link
@@ -758,8 +812,8 @@ export default function OperationsDashboardPage() {
                     <Radio className="w-4 h-4 text-white" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold leading-snug">Live Call Monitor</div>
-                    <div className="text-[11px] text-[#DBEAFE] leading-snug">Monitor active booth calls</div>
+                    <div className="text-[13.5px] font-bold leading-snug">Live Call Monitor</div>
+                    <div className="text-[12px] text-[#DBEAFE] leading-snug">Monitor active booth calls</div>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[#BFDBFE] group-hover:translate-x-0.5 group-hover:text-white transition shrink-0" />
@@ -774,8 +828,8 @@ export default function OperationsDashboardPage() {
                     <Upload className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Upload Recording</div>
-                    <div className="text-[11px] text-[#64748B] leading-snug">Transcribe &amp; screen audio</div>
+                    <div className="text-[13.5px] font-bold text-[#0F172A] leading-snug">Upload Recording</div>
+                    <div className="text-[12px] text-[#64748B] leading-snug">Transcribe &amp; screen audio</div>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#0F172A] transition shrink-0" />
@@ -790,8 +844,8 @@ export default function OperationsDashboardPage() {
                     <UserCheck className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Visits &amp; Duty</div>
-                    <div className="text-[11px] text-[#64748B] leading-snug">Allot rooms &amp; constables</div>
+                    <div className="text-[13.5px] font-bold text-[#0F172A] leading-snug">Visits &amp; Duty</div>
+                    <div className="text-[12px] text-[#64748B] leading-snug">Allot rooms &amp; constables</div>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#0F172A] transition shrink-0" />
@@ -806,8 +860,8 @@ export default function OperationsDashboardPage() {
                     <AlertTriangle className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Review Alerts</div>
-                    <div className="text-[11px] text-[#64748B] leading-snug">Check flagged conversations</div>
+                    <div className="text-[13.5px] font-bold text-[#0F172A] leading-snug">Review Alerts</div>
+                    <div className="text-[12px] text-[#64748B] leading-snug">Check flagged conversations</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -859,7 +913,7 @@ export default function OperationsDashboardPage() {
           {/* Recent Audio Vault */}
           <section className="p360-card overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
-              <h2 className="text-[12.5px] font-semibold text-[#0F172A]">Recent Audio</h2>
+              <h2 className="text-[14.5px] font-bold text-[#0F172A]">Recent Audio</h2>
               <Link
                 href="/recordings"
                 className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A] inline-flex items-center gap-0.5"
@@ -892,7 +946,7 @@ export default function OperationsDashboardPage() {
                 ))}
               </div>
             ) : (
-              <div className="p-6 text-center text-[12px] text-[#64748B]">No recordings uploaded yet.</div>
+              <div className="p-6 text-center text-[13px] text-[#64748B]">No recordings uploaded yet.</div>
             )}
           </section>
 
@@ -942,34 +996,6 @@ export default function OperationsDashboardPage() {
             </section>
           )}
 
-          {/* Compact Audit Activity */}
-          <section className="p360-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#64748B]" />
-                <h2 className="text-[12.5px] font-semibold text-[#0F172A]">Recent Activity</h2>
-              </div>
-              <Link href="/admin?tab=audit" className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A]">
-                Audit log
-              </Link>
-            </div>
-            {recentAuditLogs.length > 0 ? (
-              <div className="divide-y divide-[#F1F5F9]">
-                {recentAuditLogs.slice(0, 4).map((log) => (
-                  <div key={log.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-[11.5px]">
-                    <span className="font-medium text-[#1E293B] truncate">
-                      {log.action.replace(/_/g, " ")}
-                    </span>
-                    <span className="text-[#64748B] tabular-nums shrink-0">
-                      {formatDateTime(log.created_at)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-5 text-center text-[12px] text-[#64748B]">No recent activity.</div>
-            )}
-          </section>
         </div>
       </div>
     </div>

@@ -13,6 +13,7 @@ from app.api.ops_router import ops_router
 from app.api.annotations_router import annotations_router
 from app.api.prisoners_router import prisoners_router
 from app.api.router import api_router, ws_router
+from app.api.vision_router import vision_router
 from app.api.visitor_history_router import visitor_history_router
 from app.api.visits_router import visits_router, visits_ws_router
 from app.core.config import get_settings
@@ -73,6 +74,7 @@ app.include_router(codeword_router, prefix=settings.api_v1_prefix)
 app.include_router(ops_router, prefix=settings.api_v1_prefix)
 app.include_router(visitor_history_router, prefix=settings.api_v1_prefix)
 app.include_router(annotations_router, prefix=settings.api_v1_prefix)
+app.include_router(vision_router, prefix=settings.api_v1_prefix)
 app.include_router(ws_router, prefix=settings.api_v1_prefix)
 app.include_router(visits_ws_router, prefix=settings.api_v1_prefix)
 app.include_router(call_ws_router, prefix=settings.api_v1_prefix)

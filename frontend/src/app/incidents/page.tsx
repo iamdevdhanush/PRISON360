@@ -3,12 +3,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
   ExternalLink,
   FileAudio,
+  FolderOpen,
   Info,
   Play,
   Search,
@@ -254,25 +257,78 @@ export default function IncidentsPage() {
         </p>
       </div>
 
-      {/* Clickable Summary KPI Bar */}
-      <section className="p360-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
+      {/* Clickable Semantic Multi-Color KPI Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
-          { label: "Needs Action", value: counts.open, sub: "Open across calls", cls: "text-[#0F172A]", onClick: () => { setTab("OPEN"); setPriorityFilter("ALL"); } },
-          { label: "High / Critical", value: counts.urgent, sub: "Priority queue", cls: counts.urgent > 0 ? "text-[#DC2626]" : "text-[#0F172A]", onClick: () => { setTab("OPEN"); setPriorityFilter("CRITICAL"); } },
-          { label: "Escalated", value: counts.escalated, sub: "Supervisor queue", cls: counts.escalated > 0 ? "text-[#D97706]" : "text-[#0F172A]", onClick: () => { setTab("ESCALATED"); setPriorityFilter("ALL"); } },
-          { label: "Closed / Dismissed", value: counts.closed, sub: "Completed reviews", cls: "text-[#059669]", onClick: () => { setTab("CLOSED"); setPriorityFilter("ALL"); } },
-        ].map((k) => (
-          <button
-            key={k.label}
-            type="button"
-            onClick={k.onClick}
-            className="text-left px-5 py-4 hover:bg-[#F8FAFC] transition cursor-pointer"
-          >
-            <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">{k.label}</div>
-            <div className={`font-display text-[28px] font-semibold tabular-nums leading-none mt-2 ${k.cls}`}>{k.value}</div>
-            <div className="text-[11.5px] text-[#64748B] mt-1.5">{k.sub}</div>
-          </button>
-        ))}
+          {
+            label: "Needs Action",
+            value: counts.open,
+            sub: "Open across calls",
+            icon: FolderOpen,
+            cardCls: "bg-gradient-to-br from-[#EFF6FF] via-white to-white border-[#BFDBFE] hover:border-[#60A5FA]",
+            barCls: "bg-[#1D4ED8]",
+            iconCls: "bg-[#DBEAFE] text-[#1D4ED8] border-[#BFDBFE]",
+            labelCls: "text-[#1E40AF]",
+            valueCls: "text-[#1E3A8A]",
+            onClick: () => { setTab("OPEN"); setPriorityFilter("ALL"); },
+          },
+          {
+            label: "High / Critical",
+            value: counts.urgent,
+            sub: "Priority queue",
+            icon: AlertTriangle,
+            cardCls: "bg-gradient-to-br from-[#FEF2F2] via-white to-white border-[#FECACA] hover:border-[#F87171]",
+            barCls: "bg-[#DC2626]",
+            iconCls: "bg-[#FEE2E2] text-[#DC2626] border-[#FECACA]",
+            labelCls: "text-[#991B1B]",
+            valueCls: "text-[#B91C1C]",
+            onClick: () => { setTab("OPEN"); setPriorityFilter("CRITICAL"); },
+          },
+          {
+            label: "Escalated",
+            value: counts.escalated,
+            sub: "Supervisor queue",
+            icon: ArrowUpRight,
+            cardCls: "bg-gradient-to-br from-[#FFFBEB] via-white to-white border-[#FDE68A] hover:border-[#FBBF24]",
+            barCls: "bg-[#D97706]",
+            iconCls: "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]",
+            labelCls: "text-[#92400E]",
+            valueCls: "text-[#92400E]",
+            onClick: () => { setTab("ESCALATED"); setPriorityFilter("ALL"); },
+          },
+          {
+            label: "Closed / Dismissed",
+            value: counts.closed,
+            sub: "Completed reviews",
+            icon: CheckCircle2,
+            cardCls: "bg-gradient-to-br from-[#ECFDF5] via-white to-white border-[#A7F3D0] hover:border-[#34D399]",
+            barCls: "bg-[#059669]",
+            iconCls: "bg-[#D1FAE5] text-[#047857] border-[#A7F3D0]",
+            labelCls: "text-[#065F46]",
+            valueCls: "text-[#065F46]",
+            onClick: () => { setTab("CLOSED"); setPriorityFilter("ALL"); },
+          },
+        ].map((k) => {
+          const Icon = k.icon;
+          return (
+            <button
+              key={k.label}
+              type="button"
+              onClick={k.onClick}
+              className={`relative overflow-hidden text-left rounded-xl border px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-[0_6px_16px_-8px_rgba(15,23,42,0.16)] hover:-translate-y-0.5 transition-all cursor-pointer group ${k.cardCls}`}
+            >
+              <span aria-hidden="true" className={`absolute top-0 left-0 right-0 h-[3px] ${k.barCls}`} />
+              <div className="flex items-start justify-between gap-2">
+                <div className={`text-[11.5px] font-bold uppercase tracking-[0.06em] ${k.labelCls}`}>{k.label}</div>
+                <span className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${k.iconCls}`}>
+                  <Icon className="w-4 h-4" />
+                </span>
+              </div>
+              <div className={`font-display text-[34px] font-extrabold tracking-[-0.04em] tabular-nums leading-none mt-2 ${k.valueCls}`}>{k.value}</div>
+              <div className="text-[12px] font-medium text-[#475569] mt-2">{k.sub}</div>
+            </button>
+          );
+        })}
       </section>
 
       {/* Filter & Search Bar */}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   Bell,
+  Camera,
   CheckCircle2,
   ExternalLink,
   Mic,
@@ -13,7 +14,10 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Sparkles,
   User,
+  Video,
+  VideoOff,
   X,
 } from "lucide-react";
 import { API_BASE, apiFetch, getStoredToken, tunnelHeaders } from "@/lib/api";
@@ -38,6 +42,20 @@ export default function LiveMonitoringPage() {
   const [selectedVisitorId, setSelectedVisitorId] = useState("");
   const [promptOpen, setPromptOpen] = useState(false);
   const [chunkSeconds, setChunkSeconds] = useState(15);
+  const [cctvEnabled, setCctvEnabled] = useState(false);
+  const [cameraZone, setCameraZone] = useState("CAM-01 · Visitor Booth A");
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraNote, setCameraNote] = useState("");
+  const [istClock, setIstClock] = useState("");
+  const [snapshotToast, setSnapshotToast] = useState("");
+  const [visionStats, setVisionStats] = useState<{
+    subject_count: number;
+    motion_pct: number;
+    motion_level: "CALM" | "ACTIVE" | "HIGH_MOTION";
+    active_subject: string | null;
+  }>({ subject_count: 0, motion_pct: 0, motion_level: "CALM", active_subject: null });
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const visionBusyRef = useRef(false);
   const [asrStatus, setAsrStatus] = useState<{
     provider?: string;
     model_size?: string;
@@ -66,8 +84,20 @@ export default function LiveMonitoringPage() {
   const [segments, setSegments] = useState<Array<{ seg: TranscriptSegment; det: Detection }>>([]);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [segmentInput, setSegmentInput] = useState("");
+  const [investigating, setInvestigating] = useState(false);
+  const [aiVerdict, setAiVerdict] = useState<{
+    is_suspicious?: boolean;
+    overall_category?: string;
+    overall_priority?: string;
+    executive_summary?: string;
+    coded_or_disguised_phrases?: string[];
+    cross_turn_links?: string[];
+    mitigating_context?: string;
+    newly_flagged_count?: number;
+  } | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const fullRecorderRef = useRef<MediaRecorder | null>(null);
   const fullChunksRef = useRef<Blob[]>([]);
   const chunkTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -87,6 +117,47 @@ export default function LiveMonitoringPage() {
   useEffect(() => {
     chunkSecondsRef.current = chunkSeconds;
   }, [chunkSeconds]);
+
+  useEffect(() => {
+    const tick = () => {
+      setIstClock(
+        new Date().toLocaleTimeString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour12: false,
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }) + " IST"
+      );
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  function captureSnapshot() {
+    const vid = videoRef.current;
+    if (!vid || !vid.videoWidth) return;
+    const c = document.createElement("canvas");
+    c.width = vid.videoWidth;
+    c.height = vid.videoHeight;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(vid, 0, 0, c.width, c.height);
+    // Clean forensic watermark bar
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.fillRect(0, c.height - 38, c.width, 38);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "600 15px monospace";
+    const label = `${cameraZone}  |  ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST  |  ${sessionRef.current?.session_code || "LIVE"}`;
+    ctx.fillText(label, 14, c.height - 13);
+    const link = document.createElement("a");
+    link.href = c.toDataURL("image/png");
+    link.download = `cctv_${cameraZone.replace(/[^A-Za-z0-9]+/g, "_")}_${Date.now()}.png`;
+    link.click();
+    setSnapshotToast("Snapshot saved");
+    setTimeout(() => setSnapshotToast(""), 2500);
+  }
 
   useEffect(() => {
     apiFetch<AudioSource[]>("/admin/sources")
@@ -182,8 +253,119 @@ export default function LiveMonitoringPage() {
       audioCtxRef.current.close().catch(() => { });
       audioCtxRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    if (overlayCanvasRef.current) {
+      const ctx = overlayCanvasRef.current.getContext("2d");
+      ctx?.clearRect(0, 0, overlayCanvasRef.current.width, overlayCanvasRef.current.height);
+    }
+    setVisionStats({ subject_count: 0, motion_pct: 0, motion_level: "CALM", active_subject: null });
+    setCameraActive(false);
     setAudioLevel(0);
   }
+
+  // Real-time OpenCV face-box + mouth-motion + scene-agitation polling (~2.2 fps, non-blocking)
+  useEffect(() => {
+    const activeRun = ["CONNECTING", "RECEIVING", "PROCESSING"].includes(state);
+    if (!cameraActive || !activeRun || !cctvEnabled) return;
+    const grabCanvas = document.createElement("canvas");
+    const intervalId = setInterval(() => {
+      const vid = videoRef.current;
+      const ov = overlayCanvasRef.current;
+      if (!vid || !ov || vid.readyState < 2 || !vid.videoWidth || visionBusyRef.current) return;
+      visionBusyRef.current = true;
+      const tw = 480;
+      const th = Math.max(180, Math.round((vid.videoHeight / vid.videoWidth) * tw));
+      grabCanvas.width = tw;
+      grabCanvas.height = th;
+      const gctx = grabCanvas.getContext("2d");
+      if (!gctx) {
+        visionBusyRef.current = false;
+        return;
+      }
+      gctx.drawImage(vid, 0, 0, tw, th);
+      grabCanvas.toBlob(
+        async (blob) => {
+          try {
+            if (!blob) return;
+            const form = new FormData();
+            form.append("file", blob, "frame.jpg");
+            form.append("session_key", sessionRef.current?.id || "live");
+            const res = await apiFetch<{
+              subject_count: number;
+              motion_pct: number;
+              motion_level: "CALM" | "ACTIVE" | "HIGH_MOTION";
+              subjects: Array<{
+                label: string;
+                x: number;
+                y: number;
+                w: number;
+                h: number;
+                mouth_motion: number;
+                mouth_active_est: boolean;
+              }>;
+            }>("/vision/analyze-frame", { method: "POST", body: form });
+
+            const activeSub = res.subjects.find((s) => s.mouth_active_est)?.label || null;
+            setVisionStats({
+              subject_count: res.subject_count,
+              motion_pct: res.motion_pct,
+              motion_level: res.motion_level,
+              active_subject: activeSub,
+            });
+
+            // Draw crisp bounding boxes matching rendered video dimensions
+            const rect = ov.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const cw = Math.max(1, Math.round(rect.width * dpr));
+            const ch = Math.max(1, Math.round(rect.height * dpr));
+            if (ov.width !== cw || ov.height !== ch) {
+              ov.width = cw;
+              ov.height = ch;
+            }
+            const octx = ov.getContext("2d");
+            if (!octx) return;
+            octx.clearRect(0, 0, cw, ch);
+            octx.save();
+            octx.scale(dpr, dpr);
+
+            for (const s of res.subjects) {
+              const bx = s.x * rect.width;
+              const by = s.y * rect.height;
+              const bw = s.w * rect.width;
+              const bh = s.h * rect.height;
+              const stroke = s.mouth_active_est ? "#10B981" : "#60A5FA";
+              octx.strokeStyle = stroke;
+              octx.lineWidth = s.mouth_active_est ? 2.5 : 2;
+              octx.strokeRect(bx, by, bw, bh);
+
+              const tag = s.mouth_active_est ? `${s.label} · Moving mouth?` : s.label;
+              octx.font = "700 11px Inter, system-ui, sans-serif";
+              const twLabel = octx.measureText(tag).width + 12;
+              const ly = Math.max(0, by - 20);
+              octx.fillStyle = s.mouth_active_est ? "rgba(5, 150, 105, 0.92)" : "rgba(15, 23, 42, 0.85)";
+              octx.fillRect(bx, ly, twLabel, 18);
+              octx.fillStyle = "#FFFFFF";
+              octx.fillText(tag, bx + 6, ly + 13);
+            }
+            octx.restore();
+          } catch {
+            // Skip dropped frame silently — never disrupt audio stream
+          } finally {
+            visionBusyRef.current = false;
+          }
+        },
+        "image/jpeg",
+        0.65
+      );
+    }, 450);
+
+    return () => {
+      clearInterval(intervalId);
+      visionBusyRef.current = false;
+    };
+  }, [cameraActive, state, cctvEnabled]);
 
   async function sendChunkToBackend(blob: Blob, liveSessionId: string, startSec: number) {
     if (blob.size < 400 || !isRunningRef.current) return;
@@ -289,6 +471,7 @@ export default function LiveMonitoringPage() {
     setStatusMessage(`Connecting microphone and starting ${engineLabel} session…`);
     setSegments([]);
     setAlerts([]);
+    setAiVerdict(null);
     setElapsed(0);
     elapsedRef.current = 0;
     transcriptLinesRef.current = [];
@@ -309,23 +492,47 @@ export default function LiveMonitoringPage() {
       setSession(liveSession);
       sessionRef.current = liveSession;
 
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let mediaStream: MediaStream;
+      setCameraNote("");
+      if (cctvEnabled) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          });
+          setCameraActive(mediaStream.getVideoTracks().length > 0);
+          if (videoRef.current && mediaStream.getVideoTracks().length > 0) {
+            videoRef.current.srcObject = mediaStream;
+            await videoRef.current.play().catch(() => {});
+          }
+        } catch {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          setCameraActive(false);
+          setCameraNote("Camera unavailable — continuing with live microphone only.");
+        }
+      } else {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setCameraActive(false);
+      }
       streamRef.current = mediaStream;
       isRunningRef.current = true;
+
+      // Audio-only stream so MediaRecorder & Sarvam AI receive clean audio/webm (never video bloat)
+      const audioOnlyStream = new MediaStream(mediaStream.getAudioTracks());
 
       // Audio visualizer
       const audioCtx = new AudioContext();
       audioCtxRef.current = audioCtx;
-      const sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+      const sourceNode = audioCtx.createMediaStreamSource(audioOnlyStream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 1024;
       sourceNode.connect(analyser);
       analyserRef.current = analyser;
       drawWaveform();
 
-      // Continuous full-session recorder (saved when stopping)
+      // Continuous full-session audio recorder (saved when stopping)
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-      const fullRec = new MediaRecorder(mediaStream, { mimeType });
+      const fullRec = new MediaRecorder(audioOnlyStream, { mimeType });
       fullRecorderRef.current = fullRec;
       fullRec.ondataavailable = (ev) => {
         if (ev.data.size > 0) fullChunksRef.current.push(ev.data);
@@ -338,8 +545,12 @@ export default function LiveMonitoringPage() {
       }, 1000);
 
       setState("RECEIVING");
-      setStatusMessage(`Listening live — transcribing every ${chunkSecondsRef.current}s for full sentence context…`);
-      recordNextChunk(mediaStream, liveSession.id);
+      setStatusMessage(
+        cctvEnabled && mediaStream.getVideoTracks().length > 0
+          ? `CCTV + Mic live (${cameraZone}) — screening audio every ${chunkSecondsRef.current}s.`
+          : `Listening live — transcribing every ${chunkSecondsRef.current}s for full sentence context…`
+      );
+      recordNextChunk(audioOnlyStream, liveSession.id);
     } catch (err) {
       isRunningRef.current = false;
       cleanupStreams();
@@ -449,7 +660,28 @@ export default function LiveMonitoringPage() {
           });
 
           setSavedRecording(created);
-          setStatusMessage("Monitoring stopped and saved to Recorded Audio.");
+          setStatusMessage("Saved! Running Sarvam 105B full-context analysis…");
+          setSaveStage("analyzing");
+          setSaveProgress(96);
+          setInvestigating(true);
+          try {
+            const inv = await apiFetch<typeof aiVerdict>(
+              `/recordings/${created.id}/investigate`,
+              { method: "POST" }
+            );
+            if (inv) {
+              setAiVerdict(inv);
+              setStatusMessage(
+                inv.is_suspicious
+                  ? `Analysis complete — flagged ${inv.overall_category?.replace(/_/g, " ")} (${inv.overall_priority})`
+                  : "Analysis complete — routine context, no suspicious activity found."
+              );
+            }
+          } catch {
+            setStatusMessage("Monitoring stopped and saved to Recorded Audio.");
+          } finally {
+            setInvestigating(false);
+          }
         } catch (err) {
           setError(err instanceof Error ? err.message : "Could not save live recording.");
           setStatusMessage("Recording save failed — please try again.");
@@ -492,7 +724,8 @@ export default function LiveMonitoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Live Monitoring"
+        title="Live Audio Monitoring"
+        description="Real-time Sarvam AI speech detection & full-context analysis. For camera monitoring, open CCTV Monitor."
         actions={
           <div className="flex items-center gap-2.5">
             <StatusBadge status={state} />
@@ -504,7 +737,8 @@ export default function LiveMonitoringPage() {
                 onClick={handleConnectClick}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold rounded-lg transition-colors shadow-sm cursor-pointer"
               >
-                <Mic className="w-4 h-4" /> Connect Mic
+                {cctvEnabled ? <Video className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                {cctvEnabled ? "Start CCTV + Mic" : "Connect Mic"}
               </button>
             ) : (
               <button
@@ -601,41 +835,41 @@ export default function LiveMonitoringPage() {
         </div>
       )}
 
-      {/* Fast Horizontal Call Setup Strip — Zero Wasted Column */}
+      {/* Clean Horizontal Control-Room Setup Strip */}
       <section className="bg-white border border-[#E2E8F0] rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-          <div className="lg:col-span-4 space-y-1">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+          <div className="md:col-span-5 space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1">
-                <User className="w-3 h-3" /> Prisoner Profile
+              <label className="text-[11.5px] font-bold uppercase tracking-wider text-[#475569] flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5" /> Prisoner Profile
               </label>
               {selectedPrisoner && (
                 <Link
                   href={`/prisoners/${selectedPrisoner.id}/360`}
-                  className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
+                  className="text-[11.5px] font-bold text-[#1D4ED8] hover:underline"
                 >
                   Open 360° ↗
                 </Link>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <div className="relative w-32 shrink-0 hidden sm:block">
-                <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
                 <input
                   value={prisonerSearch}
                   onChange={(e) => setPrisonerSearch(e.target.value)}
                   disabled={isRunning}
                   placeholder="ID / name"
-                  className="w-full h-9 pl-7 pr-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[12px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+                  className="w-full h-10 pl-8 pr-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[13px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
                 />
               </div>
               <select
                 value={selectedPrisonerId}
                 onChange={(e) => setSelectedPrisonerId(e.target.value)}
                 disabled={isRunning}
-                className="flex-1 min-w-0 h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+                className="flex-1 min-w-0 h-10 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[13px] font-medium text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
               >
-                <option value="">Unlinked (Emergency)</option>
+                <option value="">Unlinked (Zone Monitor)</option>
                 {filteredPrisoners.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.prisoner_code} · {p.full_name}
@@ -645,15 +879,15 @@ export default function LiveMonitoringPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-3 space-y-1">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <div className="md:col-span-4 space-y-1">
+            <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#475569]">
               Visitor (Optional)
             </label>
             <select
               value={selectedVisitorId}
               onChange={(e) => setSelectedVisitorId(e.target.value)}
               disabled={isRunning}
-              className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+              className="w-full h-10 px-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[13px] font-medium text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
             >
               <option value="">Optional visitor</option>
               {visitors.map((v) => (
@@ -664,44 +898,16 @@ export default function LiveMonitoringPage() {
             </select>
           </div>
 
-          <div className="lg:col-span-2 space-y-1">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-              Chunk Interval
+          <div className="md:col-span-3 space-y-1">
+            <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#475569]">
+              Video Detection
             </label>
-            <select
-              value={chunkSeconds}
-              onChange={(e) => setChunkSeconds(Number(e.target.value))}
-              disabled={isRunning}
-              className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+            <Link
+              href="/cctv"
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#334155] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 transition"
             >
-              <option value={15}>15s (Fastest)</option>
-              <option value={30}>30s (Context)</option>
-              <option value={60}>60s (Long)</option>
-            </select>
-          </div>
-
-          <div className="lg:col-span-3 space-y-1">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-              Audio Source / Session
-            </label>
-            {sources.length > 0 ? (
-              <select
-                value={selectedSourceId}
-                onChange={(e) => setSelectedSourceId(e.target.value)}
-                disabled={isRunning}
-                className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
-              >
-                {sources.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <div className="h-9 px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg flex items-center text-[12px] text-[#64748B] truncate">
-                {session ? `${session.session_code} · ${chunksProcessed} chunks` : "Default browser microphone"}
-              </div>
-            )}
+              <Video className="w-4 h-4" /> Open CCTV Monitor ↗
+            </Link>
           </div>
         </div>
         {(selectedPrisoner || session) && (
@@ -725,8 +931,101 @@ export default function LiveMonitoringPage() {
 
       {/* Balanced 2-Column Monitoring Workspace (8 / 4) */}
       <div className="grid lg:grid-cols-12 gap-5 items-stretch">
-        {/* LEFT: Live Waveform & Transcript */}
+        {/* LEFT: Live CCTV Camera Feed + Waveform & Transcript */}
         <section className="lg:col-span-8 bg-white border border-[#E2E8F0] rounded-xl flex flex-col overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          {cctvEnabled && (
+            <div className="relative bg-[#0B1222] aspect-video max-h-[380px] w-full overflow-hidden border-b border-[#1E293B]">
+              <video
+                ref={videoRef}
+                autoPlay
+                muted
+                playsInline
+                className={`w-full h-full object-fill ${cameraActive ? "opacity-100" : "opacity-0"} transition-opacity duration-300`}
+              />
+              <canvas
+                ref={overlayCanvasRef}
+                className="pointer-events-none absolute inset-0 w-full h-full"
+              />
+              {!cameraActive && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400 px-4 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center">
+                    <Video className="w-6 h-6 text-blue-400" />
+                  </div>
+                  <div className="text-[13px] font-bold text-slate-200">
+                    {cameraZone} — Standby
+                  </div>
+                  <div className="text-[11.5px] text-slate-400 max-w-sm">
+                    {cameraNote || "Click Start CCTV + Mic to activate fixed camera feed & ambient microphone monitoring."}
+                  </div>
+                </div>
+              )}
+
+              {/* Top CCTV Overlay */}
+              <div className="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-white/15 text-[11px] font-mono font-semibold text-white">
+                  {cameraActive && isRunning && (
+                    <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  )}
+                  <span>{cameraActive && isRunning ? "REC · " : ""}{cameraZone}</span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {cameraActive && (
+                    <span
+                      className={`px-2 py-1 rounded-md backdrop-blur-sm border text-[10.5px] font-bold font-mono tabular-nums ${
+                        visionStats.motion_level === "HIGH_MOTION"
+                          ? "bg-[#DC2626]/90 border-red-300/60 text-white animate-pulse"
+                          : visionStats.motion_level === "ACTIVE"
+                            ? "bg-[#D97706]/90 border-amber-200/60 text-white"
+                            : "bg-black/70 border-emerald-400/40 text-emerald-300"
+                      }`}
+                    >
+                      Motion {Math.round(visionStats.motion_pct)}% ·{" "}
+                      {visionStats.motion_level === "HIGH_MOTION"
+                        ? "HIGH ACTIVITY"
+                        : visionStats.motion_level === "ACTIVE"
+                          ? "ACTIVE"
+                          : "CALM"}
+                    </span>
+                  )}
+                  <span className="px-2 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-white/15 text-[11px] font-mono text-white tabular-nums">
+                    {istClock || "IST"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Bottom Controls & Honest Vision Telemetry Overlay */}
+              {cameraActive && (
+                <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-white/15 text-[10.5px] font-medium text-slate-100">
+                    <span className="font-bold text-blue-300 tabular-nums">
+                      {visionStats.subject_count} Subject{visionStats.subject_count !== 1 ? "s" : ""}
+                    </span>
+                    {visionStats.active_subject && (
+                      <>
+                        <span className="text-white/30">·</span>
+                        <span className="text-emerald-300 font-semibold">
+                          {visionStats.active_subject} moving mouth (est.)
+                        </span>
+                      </>
+                    )}
+                    <span className="text-white/30 hidden sm:inline">·</span>
+                    <span className="text-slate-300 hidden sm:inline">
+                      OpenCV Anonymous · Verify Audio
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={captureSnapshot}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/95 hover:bg-white text-[#0F172A] text-[11.5px] font-bold shadow-md transition cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                    {snapshotToast || "Capture Snapshot"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="p-4 border-b border-[#E2E8F0] space-y-2.5 bg-[#F8FAFC]">
             <div className="relative rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#F8FAFC]">
               <canvas ref={canvasRef} width={760} height={84} className="w-full h-[84px] block bg-[#F8FAFC]" />
@@ -812,8 +1111,115 @@ export default function LiveMonitoringPage() {
               {alerts.length}
             </span>
           </div>
+          {/* Live / Post-Call Sarvam 105B Full-Context Verdict Card */}
+          {(investigating || aiVerdict) && (
+            <div className="p-4 border-b border-[#E2E8F0] bg-gradient-to-br from-[#0F172A] to-[#1E293B] text-white space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-300">
+                  <Sparkles className={`w-3.5 h-3.5 ${investigating ? "animate-spin" : ""}`} />
+                  Sarvam 105B Context Verdict
+                </span>
+                {aiVerdict && !investigating && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase ${
+                      aiVerdict.is_suspicious
+                        ? aiVerdict.overall_priority === "CRITICAL" || aiVerdict.overall_priority === "HIGH"
+                          ? "bg-[#DC2626] text-white"
+                          : "bg-[#D97706] text-white"
+                        : "bg-[#059669] text-white"
+                    }`}
+                  >
+                    {aiVerdict.is_suspicious
+                      ? `${(aiVerdict.overall_category || "SUSPICIOUS").replace(/_/g, " ")} · ${aiVerdict.overall_priority || "MEDIUM"}`
+                      : "ROUTINE · CLEAN"}
+                  </span>
+                )}
+              </div>
+              {investigating ? (
+                <p className="text-[12px] text-slate-300">
+                  Analyzing all speaker turns for code words, veiled plans &amp; cross-turn clues…
+                </p>
+              ) : aiVerdict ? (
+                <div className="space-y-2 text-[12px]">
+                  <p className="text-slate-100 leading-relaxed">{aiVerdict.executive_summary}</p>
+                  {aiVerdict.coded_or_disguised_phrases && aiVerdict.coded_or_disguised_phrases.length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                        Coded / Veiled Phrases Detected
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {aiVerdict.coded_or_disguised_phrases.slice(0, 4).map((p, i) => (
+                          <span
+                            key={i}
+                            className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-100 text-[11px]"
+                          >
+                            “{p}”
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {savedRecording && (
+                    <Link
+                      href={`/recordings/${savedRecording.id}`}
+                      className="inline-flex items-center gap-1 pt-1 text-[11.5px] font-semibold text-blue-300 hover:text-blue-200 hover:underline"
+                    >
+                      Open Full Evidence Report <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          )}
+
           <div className="flex-1 divide-y divide-[#F1F5F9] min-h-[320px] max-h-[540px] overflow-y-auto">
-            {alerts.length === 0 ? (
+            {segments.length > 0 && !isRunning && !investigating && (
+              <div className="px-4 py-2.5 bg-[#EFF6FF]/60 border-b border-[#BFDBFE] flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[#1E3A8A]">
+                  Analyze all {segments.length} turns together for coded talk
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (savedRecording) {
+                      setInvestigating(true);
+                      try {
+                        const inv = await apiFetch<typeof aiVerdict>(
+                          `/recordings/${savedRecording.id}/investigate`,
+                          { method: "POST" }
+                        );
+                        if (inv) setAiVerdict(inv);
+                      } finally {
+                        setInvestigating(false);
+                      }
+                    } else {
+                      const ordered = [...segments].reverse().map(({ seg }) => ({
+                        speaker_label: seg.speaker_label,
+                        text: seg.text,
+                        start_time_sec: seg.start_time_sec,
+                      }));
+                      setInvestigating(true);
+                      try {
+                        const inv = await apiFetch<typeof aiVerdict>(
+                          "/intelligence/investigate",
+                          {
+                            method: "POST",
+                            body: JSON.stringify({ segments: ordered }),
+                          }
+                        );
+                        if (inv) setAiVerdict(inv);
+                      } finally {
+                        setInvestigating(false);
+                      }
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Sparkles className="w-3 h-3" /> Check Context
+                </button>
+              </div>
+            )}
+            {alerts.length === 0 && !aiVerdict ? (
               <EmptyState
                 icon={Bell}
                 title="No flags yet"
