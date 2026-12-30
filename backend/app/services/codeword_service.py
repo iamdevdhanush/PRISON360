@@ -25,23 +25,26 @@ UNCERTAINTY_NOTICE = (
     "An ordinary word matching a dictionary entry is NOT proof of coded communication or intent."
 )
 
-# Neutral contextual cues (English + Kannada + Hindi + Tamil)
+# Neutral contextual cues (English + Kannada + Telugu + Malayalam + Tamil + Hindi)
 _NEGATION_MARKERS = [
     "not ", "never ", "don't ", "didn't ", "won't ", "cannot ", "can't ", "no ", "without ",
-    "ಇಲ್ಲ", "ಬೇಡ", "ಅಲ್ಲ", "नहीं", "मत ", "இல்லை", "வேண்டாம்",
+    "ಇಲ್ಲ", "ಬೇಡ", "ಅಲ್ಲ", "లేదు", "వద్దు", "కాదు", "ഇല്ല", "വേണ്ട", "അല്ല", "नहीं", "मत ", "இல்லை", "வேண்டாம்",
 ]
 _HYPOTHETICAL_MARKERS = [
     "if ", "suppose", "maybe", "might", "could be", "joking", "joke", "movie", "film", "story", "dream",
-    "ಕನಸು", "ತಮಾಷೆ", "ಸಿನಿಮಾ", "अगर", "शायद", "मज़ाक", "फ़िल्म", "ஒருவேளை", "சினிமா",
+    "ಕನಸು", "ತಮಾಷೆ", "ಸಿನಿಮಾ", "సినిమా", "తమాషా", "కల", "സിനിമ", "തമാശ", "സ്വപ്നം",
+    "अगर", "शायद", "मज़ाक", "फ़िल्म", "ஒருவேளை", "சினிமா",
 ]
 _REPORTED_SPEECH_MARKERS = [
     "he said", "she said", "they said", "told me", "heard that", "someone said", "according to",
-    "ಅಂದರು", "ಹೇಳಿದ", "ಹೇಳಿದ್ರು", "ಕೇಳಿದ್ದೆ", "उसने कहा", "बोला", "सुना", "சொன்னார்",
+    "ಅಂದರು", "ಹೇಳಿದ", "ಹೇಳಿದ್ರು", "ಕೇಳಿದ್ದೆ", "చెప్పాడు", "చెప్పారు", "അവർ പറഞ്ഞു", "അവൻ പറഞ്ഞു", "പറഞ്ഞു",
+    "उसने कहा", "बोला", "सुना", "சொன்னார்",
 ]
 _ORDINARY_CONTEXT_WORDS = [
     "shop", "market", "recipe", "food", "kitchen", "tea", "coffee", "bus", "train", "hospital", "school",
     "weather", "rain", "movie", "song", "brother", "mother", "father", "dinner", "lunch",
-    "ಅಂಗಡಿ", "ಊಟ", "ಚಹಾ", "ಕಾಫಿ", "ಮಳೆ", "ಮನೆ", "बाज़ार", "खाना", "चाय", "बारिश", "கடை", "உணவு",
+    "ಅಂಗಡಿ", "ಊಟ", "ಚಹಾ", "ಕಾಫಿ", "ಮಳೆ", "ಮನೆ", "అంగడి", "భోజనం", "టీ", "కాఫీ", "వర్షం", "ఇల్లు",
+    "കട", "ഭക്ഷണം", "ചായ", "കാപ്പി", "മഴ", "വീട്", "बाज़ार", "खाना", "चाय", "बारिश", "கடை", "உணவு",
 ]
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?।])\s+|\n+")

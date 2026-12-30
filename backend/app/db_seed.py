@@ -519,6 +519,101 @@ RULE_DEFINITIONS = [
     ("EMERGENCY_DISTRESS", "en", "i want to die", 0.88),
     ("EMERGENCY_DISTRESS", "kn", "ಸಾಯ್ತೀನಿ", 0.82),
     ("EMERGENCY_DISTRESS", "kn", "ಸಾಯಬೇಕು", 0.82),
+
+    # --- Telugu (te) & Telugu-English code-mix ---
+    ("THREAT", "te", "చంపేస్తా", 0.84),
+    ("THREAT", "te", "చంపేస్తాను", 0.86),
+    ("THREAT", "te", "చంపేస్తాం", 0.84),
+    ("THREAT", "te", "బెదిరి", 0.72),
+    ("THREAT", "te", "వదిలిపెట్టను", 0.78),
+    ("THREAT", "te", "ముగిస్తా", 0.74),
+    ("THREAT", "te", "నీ అంతు చూస్తా", 0.80),
+    ("THREAT", "te", "ప్రాణాలతో వదలను", 0.88),
+    ("VIOLENCE", "te", "కొడతాం", 0.74),
+    ("VIOLENCE", "te", "కొట్టి చంపుతాం", 0.86),
+    ("VIOLENCE", "te", "దాడి", 0.74),
+    ("VIOLENCE", "te", "కత్తి", 0.74),
+    ("VIOLENCE", "te", "తుపాకీ", 0.80),
+    ("VIOLENCE", "te", "బాంబు", 0.84),
+    ("VIOLENCE", "te", "ఆయుధం", 0.78),
+    ("VIOLENCE", "te", "విషం", 0.76),
+    ("ESCAPE", "te", "తప్పించు", 0.82),
+    ("ESCAPE", "te", "పారిపో", 0.78),
+    ("ESCAPE", "te", "గోడ దూకు", 0.86),
+    ("ESCAPE", "te", "జైలు నుండి బయట", 0.84),
+    ("ESCAPE", "te-en", "జైలు escape", 0.86),
+    ("COORDINATED_ACTIVITY", "te", "కారు రెడీగా ఉంచు", 0.80),
+    ("COORDINATED_ACTIVITY", "te", "బండి రెడీ", 0.76),
+    ("COORDINATED_ACTIVITY", "te", "గేట్ బయట", 0.72),
+    ("COORDINATED_ACTIVITY", "te", "ఎవరికీ చెప్పకు", 0.70),
+    ("PROHIBITED_ACTIVITY", "te", "గంజాయి", 0.82),
+    ("PROHIBITED_ACTIVITY", "te", "సిమ్ కార్డు", 0.74),
+    ("PROHIBITED_ACTIVITY", "te", "ఫోన్ లోపలికి", 0.78),
+    ("PROHIBITED_ACTIVITY", "te", "సరుకు లోపల", 0.76),
+    ("PROHIBITED_ACTIVITY", "te", "మాల్ లోపల", 0.76),
+    ("PROHIBITED_ACTIVITY", "te", "బ్లేడ్", 0.70),
+    ("BRIBERY", "te", "లంచం", 0.80),
+    ("BRIBERY", "te", "డబ్బు ఇచ్చి సెటిల్", 0.78),
+    ("BRIBERY", "te", "గార్డుకు డబ్బు", 0.80),
+    ("INTIMIDATION", "te", "కేసు వెనక్కి", 0.80),
+    ("INTIMIDATION", "te", "నోరు మూసుకో", 0.70),
+    ("EMERGENCY_DISTRESS", "te", "ఆత్మహత్య", 0.90),
+    ("EMERGENCY_DISTRESS", "te", "చచ్చిపోతా", 0.84),
+    ("EMERGENCY_DISTRESS", "te", "కాపాడండి", 0.76),
+
+    # --- Malayalam (ml) & Malayalam-English code-mix ---
+    ("THREAT", "ml", "കൊല്ലും", 0.84),
+    ("THREAT", "ml", "കൊന്നുകളയും", 0.86),
+    ("THREAT", "ml", "വെറുതെ വിടില്ല", 0.78),
+    ("THREAT", "ml", "ഭീഷണി", 0.72),
+    ("THREAT", "ml", "തീർത്തുകളയും", 0.82),
+    ("THREAT", "ml", "ജീവനോടെ വിടില്ല", 0.88),
+    ("VIOLENCE", "ml", "ആക്രമ", 0.74),
+    ("VIOLENCE", "ml", "കുത്തിക്കൊല്ലും", 0.88),
+    ("VIOLENCE", "ml", "കത്തി", 0.74),
+    ("VIOLENCE", "ml", "വടിവാൾ", 0.82),
+    ("VIOLENCE", "ml", "തോക്ക്", 0.80),
+    ("VIOLENCE", "ml", "ബോംബ്", 0.84),
+    ("VIOLENCE", "ml", "ആയുധം", 0.78),
+    ("VIOLENCE", "ml", "വിഷം", 0.76),
+    ("ESCAPE", "ml", "രക്ഷപ്പെട", 0.80),
+    ("ESCAPE", "ml", "മതിൽ ചാട", 0.86),
+    ("ESCAPE", "ml", "ജയിൽ ചാട", 0.86),
+    ("ESCAPE", "ml-en", "ജയിൽ escape", 0.86),
+    ("COORDINATED_ACTIVITY", "ml", "വണ്ടി റെഡി", 0.78),
+    ("COORDINATED_ACTIVITY", "ml", "കാർ റെഡി", 0.78),
+    ("COORDINATED_ACTIVITY", "ml", "ഗേറ്റിന് പുറത്ത്", 0.72),
+    ("COORDINATED_ACTIVITY", "ml", "ആരോടും പറയരുത്", 0.70),
+    ("PROHIBITED_ACTIVITY", "ml", "കഞ്ചാവ്", 0.82),
+    ("PROHIBITED_ACTIVITY", "ml", "മയക്കുമരുന്ന്", 0.82),
+    ("PROHIBITED_ACTIVITY", "ml", "ഫോൺ അകത്തേക്ക്", 0.78),
+    ("PROHIBITED_ACTIVITY", "ml", "സിം കാർഡ്", 0.74),
+    ("PROHIBITED_ACTIVITY", "ml", "സാധനം അകത്ത്", 0.76),
+    ("BRIBERY", "ml", "കൈക്കൂലി", 0.82),
+    ("BRIBERY", "ml", "ഗാർഡിന് പണം", 0.80),
+    ("INTIMIDATION", "ml", "കേസ് പിൻവലി", 0.80),
+    ("INTIMIDATION", "ml", "വാ അടയ്ക്ക്", 0.70),
+    ("EMERGENCY_DISTRESS", "ml", "ആത്മഹത്യ", 0.90),
+    ("EMERGENCY_DISTRESS", "ml", "മരിക്കണം", 0.84),
+    ("EMERGENCY_DISTRESS", "ml", "രക്ഷിക്കണേ", 0.78),
+
+    # --- Tamil (ta) & Tamil-English code-mix ---
+    ("THREAT", "ta", "கொன்றுவேன்", 0.86),
+    ("THREAT", "ta", "கொல்லுவேன்", 0.86),
+    ("THREAT", "ta", "சும்மா விடமாட்டேன்", 0.78),
+    ("THREAT", "ta", "உயிரோடு விடமாட்டேன்", 0.88),
+    ("VIOLENCE", "ta", "கத்தி", 0.74),
+    ("VIOLENCE", "ta", "துப்பாக்கி", 0.80),
+    ("VIOLENCE", "ta", "வெடிகுண்டு", 0.84),
+    ("VIOLENCE", "ta", "ஆயுதம்", 0.78),
+    ("ESCAPE", "ta", "தப்பி", 0.80),
+    ("ESCAPE", "ta", "சுவர் ஏறி", 0.84),
+    ("ESCAPE", "ta-en", "ஜெயில் escape", 0.86),
+    ("PROHIBITED_ACTIVITY", "ta", "கஞ்சா", 0.82),
+    ("PROHIBITED_ACTIVITY", "ta", "போன் உள்ளே", 0.78),
+    ("BRIBERY", "ta", "லஞ்சம்", 0.82),
+    ("EMERGENCY_DISTRESS", "ta", "தற்கொலை", 0.90),
+    ("EMERGENCY_DISTRESS", "ta", "காப்பாத்துங்க", 0.78),
 ]
 
 
@@ -621,9 +716,9 @@ def seed_database(db: Session) -> None:
         added_rules += 1
     if added_rules > 0:
         summary = (
-            "Initial baseline multilingual rule dictionary (EN / KN / HI / Code-Mixed)"
+            "Initial baseline multilingual rule dictionary (EN / KN / TE / ML / TA / HI / Code-Mixed)"
             if not latest_ver
-            else f"Additive multilingual rule expansion (+{added_rules} EN/KN/HI/code-mixed indicator phrases)"
+            else f"Additive multilingual rule expansion (+{added_rules} EN/KN/TE/ML/TA/HI/code-mixed indicator phrases)"
         )
         db.add(DetectionConfigVersion(version_number=next_ver, summary=summary))
     db.flush()
@@ -631,7 +726,7 @@ def seed_database(db: Session) -> None:
     # 5. Default System Settings
     default_settings = [
         ("retention_policy", {"default_days": 365, "auto_purge_enabled": False}, "Default retention duration for protected recordings."),
-        ("supported_languages", {"codes": ["kn", "en", "hi", "kn-en", "hi-en", "kn-hi-en"]}, "Enabled multilingual segment identification targets."),
+        ("supported_languages", {"codes": ["kn", "te", "ml", "ta", "en", "hi", "kn-en", "te-en", "ml-en", "ta-en", "hi-en", "kn-hi-en"]}, "Enabled multilingual segment identification targets."),
         ("alert_policy", {"require_human_verification": True, "auto_incident_min_priority": "MEDIUM"}, "Alert generation and mandatory human review rules."),
         ("privacy_guardrails", {"voice_id_as_proof": False, "covert_interception_allowed": False}, "Non-negotiable legal and ethical compliance guardrails."),
     ]

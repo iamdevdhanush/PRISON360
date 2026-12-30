@@ -626,9 +626,14 @@ export default function CodeWordsPage() {
                 <option value="auto">Auto-detect (KN / HI / TA / EN)</option>
                 <option value="en">English</option>
                 <option value="kn">Kannada (ಕನ್ನಡ)</option>
-                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="te">Telugu (తెలుగు)</option>
+                <option value="ml">Malayalam (മലയാളം)</option>
                 <option value="ta">Tamil (தமிழ்)</option>
+                <option value="hi">Hindi (हिन्दी)</option>
                 <option value="kn-en">Kannada–English</option>
+                <option value="te-en">Telugu–English</option>
+                <option value="ml-en">Malayalam–English</option>
+                <option value="ta-en">Tamil–English</option>
                 <option value="hi-en">Hindi–English</option>
               </select>
             </div>
@@ -698,8 +703,10 @@ export default function CodeWordsPage() {
               >
                 <option value="auto">Auto-detect</option>
                 <option value="kn">Kannada</option>
-                <option value="hi">Hindi</option>
+                <option value="te">Telugu</option>
+                <option value="ml">Malayalam</option>
                 <option value="ta">Tamil</option>
+                <option value="hi">Hindi</option>
                 <option value="en">English</option>
               </select>
             </div>
@@ -774,8 +781,10 @@ export default function CodeWordsPage() {
               <option value="all">All languages</option>
               <option value="en">English</option>
               <option value="kn">Kannada</option>
-              <option value="hi">Hindi</option>
+              <option value="te">Telugu</option>
+              <option value="ml">Malayalam</option>
               <option value="ta">Tamil</option>
+              <option value="hi">Hindi</option>
             </select>
             {canManage && (
               <button
@@ -931,9 +940,14 @@ export default function CodeWordsPage() {
                   <select value={eLang} onChange={(e) => setELang(e.target.value)} className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md">
                     <option value="en">English</option>
                     <option value="kn">Kannada</option>
-                    <option value="hi">Hindi</option>
+                    <option value="te">Telugu</option>
+                    <option value="ml">Malayalam</option>
                     <option value="ta">Tamil</option>
+                    <option value="hi">Hindi</option>
                     <option value="kn-en">Kannada–English</option>
+                    <option value="te-en">Telugu–English</option>
+                    <option value="ml-en">Malayalam–English</option>
+                    <option value="ta-en">Tamil–English</option>
                     <option value="hi-en">Hindi–English</option>
                   </select>
                 </div>

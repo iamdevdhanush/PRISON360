@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Noto_Sans_Kannada, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Inter,
+  JetBrains_Mono,
+  Noto_Sans_Kannada,
+  Noto_Sans_Malayalam,
+  Noto_Sans_Tamil,
+  Noto_Sans_Telugu,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
@@ -32,6 +40,27 @@ const notoKannada = Noto_Sans_Kannada({
   display: "swap",
 });
 
+const notoTelugu = Noto_Sans_Telugu({
+  subsets: ["telugu"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-telugu",
+  display: "swap",
+});
+
+const notoMalayalam = Noto_Sans_Malayalam({
+  subsets: ["malayalam"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-malayalam",
+  display: "swap",
+});
+
+const notoTamil = Noto_Sans_Tamil({
+  subsets: ["tamil"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-tamil",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "PRISON360 — Karnataka Prisons",
   description: "AI-Powered Prison Voice Intelligence & Visit Operations Platform.",
@@ -46,7 +75,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} ${notoKannada.variable}`}
+      className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} ${notoKannada.variable} ${notoTelugu.variable} ${notoMalayalam.variable} ${notoTamil.variable}`}
     >
       <head>
         <meta name="theme-color" content="#1D4ED8" />

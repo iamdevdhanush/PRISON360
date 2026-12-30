@@ -98,6 +98,12 @@ export function TranscriptLine({
     .replace(/\s*\(.*?\)\s*/g, "")
     .replace("Mixed Kannada–English", "KN·EN")
     .replace("Mixed Kannada-English", "KN·EN")
+    .replace("Mixed Telugu–English", "TE·EN")
+    .replace("Mixed Telugu-English", "TE·EN")
+    .replace("Mixed Malayalam–English", "ML·EN")
+    .replace("Mixed Malayalam-English", "ML·EN")
+    .replace("Mixed Tamil–English", "TA·EN")
+    .replace("Mixed Tamil-English", "TA·EN")
     .replace("Mixed Hindi–English", "HI·EN")
     .replace("Mixed Hindi-English", "HI·EN")
     .trim();

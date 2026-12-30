@@ -1107,9 +1107,11 @@ export default function RecordingDetailPage() {
                   >
                     <option value="auto">Auto Detect</option>
                     <option value="kn">Kannada (KN)</option>
+                    <option value="te">Telugu (TE)</option>
+                    <option value="ml">Malayalam (ML)</option>
+                    <option value="ta">Tamil (TA)</option>
                     <option value="hi">Hindi (HI)</option>
                     <option value="en">English (EN)</option>
-                    <option value="ta">Tamil (TA)</option>
                   </select>
                   <button
                     onClick={handleReprocess}

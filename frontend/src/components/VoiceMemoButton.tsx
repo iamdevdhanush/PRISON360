@@ -115,10 +115,13 @@ export function VoiceMemoButton({ onTranscript, maxSeconds = 20 }: VoiceMemoButt
         aria-label="Voice memo language"
         className="px-2 py-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[11.5px] text-[#0F172A]"
       >
-        <option value="auto">Auto (KN/EN)</option>
-        <option value="kn">Kannada</option>
+        <option value="auto">Auto (All Indian)</option>
+        <option value="kn">Kannada (ಕನ್ನಡ)</option>
+        <option value="te">Telugu (తెలుగు)</option>
+        <option value="ml">Malayalam (മലയാളം)</option>
+        <option value="ta">Tamil (தமிழ்)</option>
+        <option value="hi">Hindi (हिन्दी)</option>
         <option value="en">English</option>
-        <option value="hi">Hindi</option>
       </select>
 
       {!recording ? (
