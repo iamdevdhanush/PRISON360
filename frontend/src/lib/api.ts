@@ -45,6 +45,19 @@ function resolveWsBase(): string {
 export const API_BASE = resolveApiBase();
 export const WS_BASE = resolveWsBase();
 
+export function applyTunnelHeaders(headers: Headers): Headers {
+  // Pinggy free tunnels serve an HTML interstitial warning page to browsers on cross-origin
+  // requests (breaking CORS with "Failed to fetch") unless X-Pinggy-No-Screen is sent.
+  if (API_BASE.includes("pinggy")) {
+    headers.set("X-Pinggy-No-Screen", "1");
+  }
+  return headers;
+}
+
+export function tunnelHeaders(): Record<string, string> {
+  return API_BASE.includes("pinggy") ? { "X-Pinggy-No-Screen": "1" } : {};
+}
+
 export const TOKEN_STORAGE_KEY = "prison360_access_token";
 
 export function getStoredToken(): string | null {
@@ -75,6 +88,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
+  applyTunnelHeaders(headers);
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }

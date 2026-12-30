@@ -687,7 +687,7 @@ export default function VisitorHistoryPage() {
 
           {/* 4. Transcript Search Matches across Visits */}
           {activeTranscriptQuery && (
-            <section className="bg-white border border-[#D4A843] rounded-sm overflow-hidden">
+            <section className="bg-white border border-[#3B82F6] rounded-sm overflow-hidden">
               <div className="px-4 py-2.5 bg-[#FAF6E6] border-b border-[#E2DCC5] flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-[#36462E]">
                   Transcript Search Results for “{activeTranscriptQuery}” ({history.transcript_matches.length})
@@ -995,7 +995,7 @@ export default function VisitorHistoryPage() {
                                   isPlayingNow
                                     ? "bg-amberx-soft/60 border-l-2 border-l-amberx"
                                     : seg.matches_query
-                                      ? "bg-[#FEF9EA] border-l-2 border-l-[#D4A843]"
+                                      ? "bg-[#FEF9EA] border-l-2 border-l-[#3B82F6]"
                                       : seg.is_flagged
                                         ? "bg-critical-soft/30 border-l-2 border-l-critical"
                                         : ""

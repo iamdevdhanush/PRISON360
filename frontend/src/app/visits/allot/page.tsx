@@ -378,7 +378,7 @@ export default function AllotVisitPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="font-display text-[24px] font-bold text-[#0A0A0A] flex items-center gap-2">
-            <ClipboardList className="w-6 h-6 text-[#D4A843]" /> Book Visit
+            <ClipboardList className="w-6 h-6 text-[#3B82F6]" /> Book Visit
           </h1>
           <p className="text-[13px] text-[#525252]">
             Enter visitor details, cause of visit, and schedule. Room and constable are allotted automatically.
@@ -399,7 +399,7 @@ export default function AllotVisitPage() {
         </div>
       )}
       {success && (
-        <div className="p-3.5 rounded bg-[#F5F5F3] border border-[#D4A843] text-[13px] text-[#0A0A0A] flex items-center gap-2">
+        <div className="p-3.5 rounded bg-[#F5F5F3] border border-[#3B82F6] text-[13px] text-[#0A0A0A] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#B88C28]" />
           <span className="font-medium">{success}</span>
         </div>
@@ -732,13 +732,18 @@ export default function AllotVisitPage() {
                 type="button"
                 disabled={checking || autoAllotting}
                 onClick={handleAutoAllot}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-gradient-to-r from-[#E5B84B] to-[#C9962B] text-[#05070B] hover:brightness-105 disabled:opacity-50 transition shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-gradient-to-r from-[#93C5FD] to-[#C9962B] text-[#05070B] hover:brightness-105 disabled:opacity-50 transition shadow-sm"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 {autoAllotting ? "Allotting…" : "Refresh Auto-Allot"}
               </button>
             </div>
           </div>
+          {autoReason && (
+            <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[12px] text-amber-900">
+              {autoReason}
+            </div>
+          )}
 
           <div className="p-3.5 rounded-lg border border-[#E5E5E0] bg-[#FAF9F5] grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
             <div>

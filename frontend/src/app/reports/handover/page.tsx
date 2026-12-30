@@ -75,9 +75,9 @@ export default function ShiftHandoverReportPage() {
           type="button"
           onClick={() => window.print()}
           disabled={!data}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold bg-gradient-to-r from-[#0F172A] to-[#1E293B] text-white disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold bg-gradient-to-r from-[#111111] to-[#1E1E1E] text-white disabled:opacity-50"
         >
-          <Printer className="w-4 h-4 text-[#E5B84B]" /> Print / Save as PDF
+          <Printer className="w-4 h-4 text-[#93C5FD]" /> Print / Save as PDF
         </button>
       </div>
 
@@ -93,7 +93,7 @@ export default function ShiftHandoverReportPage() {
           <div className="p360-hero-gradient text-white px-6 py-5 print:bg-black">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.14em] text-[#E5B84B] font-semibold">
+                <div className="text-[11px] uppercase tracking-[0.14em] text-[#93C5FD] font-semibold">
                   PRISON360 · Shift Digest
                 </div>
                 <h1 className="font-display text-[24px] font-bold text-white mt-1">
@@ -103,7 +103,7 @@ export default function ShiftHandoverReportPage() {
                   Generated {data.generated_at_ist} by <strong>{data.generated_by}</strong>
                 </div>
               </div>
-              <FileText className="w-8 h-8 text-[#E5B84B] shrink-0" />
+              <FileText className="w-8 h-8 text-[#93C5FD] shrink-0" />
             </div>
           </div>
 

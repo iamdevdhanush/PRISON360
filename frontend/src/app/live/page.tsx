@@ -13,9 +13,10 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
-import { API_BASE, apiFetch, getStoredToken } from "@/lib/api";
+import { API_BASE, apiFetch, getStoredToken, tunnelHeaders } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { ContextBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
+import { TranscriptLine } from "@/components/TranscriptLine";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/ui/Primitives";
 import type { AlertItem, AudioSource, Detection, LiveSession, RecordingDetail, TranscriptSegment } from "@/types";
@@ -129,7 +130,7 @@ export default function LiveMonitoringPage() {
       ctx.stroke();
       // Crisp live audio waveform in muted brass
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#D4A843";
+      ctx.strokeStyle = "#3B82F6";
       ctx.beginPath();
       const sliceWidth = canvas.width / bufferLength;
       let x = 0;
@@ -362,6 +363,9 @@ export default function LiveMonitoringPage() {
             const xhr = new XMLHttpRequest();
             xhr.open("POST", `${API_BASE}/recordings/upload`);
             if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+            for (const [k, v] of Object.entries(tunnelHeaders())) {
+              xhr.setRequestHeader(k, v);
+            }
             xhr.upload.onprogress = (ev) => {
               if (ev.lengthComputable && ev.total > 0) {
                 const pct = Math.min(82, 18 + Math.round((ev.loaded / ev.total) * 64));
@@ -461,7 +465,7 @@ export default function LiveMonitoringPage() {
                 onClick={startMonitoring}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-[#0A0A0A] hover:bg-[#1F1F1F] text-white text-[13px] font-semibold rounded-sm transition-colors shadow-sm"
               >
-                <Mic className="w-4 h-4 text-[#D4A843]" /> Connect Mic
+                <Mic className="w-4 h-4 text-[#3B82F6]" /> Connect Mic
               </button>
             ) : (
               <button
@@ -490,11 +494,11 @@ export default function LiveMonitoringPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-10 h-10 rounded-sm bg-[#141414] border border-[#2B2B2B] flex items-end justify-center gap-[3px] pb-2.5 px-2 shrink-0">
-                <span className="w-[3px] h-4 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "0ms" }} />
-                <span className="w-[3px] h-5 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "140ms" }} />
-                <span className="w-[3px] h-3.5 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "280ms" }} />
-                <span className="w-[3px] h-5 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "180ms" }} />
-                <span className="w-[3px] h-3 bg-[#D4A843] rounded-full animate-p360-bar" style={{ animationDelay: "320ms" }} />
+                <span className="w-[3px] h-4 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "0ms" }} />
+                <span className="w-[3px] h-5 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "140ms" }} />
+                <span className="w-[3px] h-3.5 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "280ms" }} />
+                <span className="w-[3px] h-5 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "180ms" }} />
+                <span className="w-[3px] h-3 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "320ms" }} />
               </div>
 
               <div className="min-w-0">
@@ -513,13 +517,13 @@ export default function LiveMonitoringPage() {
 
             <div className="flex items-center gap-3 shrink-0">
               <div className="hidden md:flex items-center gap-2 text-[10.5px] font-mono uppercase tracking-wider">
-                <span className={saveStage === "packaging" ? "text-[#D4A843]" : "text-[#737373]"}>01 Pack</span>
+                <span className={saveStage === "packaging" ? "text-[#3B82F6]" : "text-[#737373]"}>01 Pack</span>
                 <span className="text-[#333333]">/</span>
-                <span className={saveStage === "uploading" ? "text-[#D4A843]" : saveStage === "analyzing" ? "text-white" : "text-[#525252]"}>02 Upload</span>
+                <span className={saveStage === "uploading" ? "text-[#3B82F6]" : saveStage === "analyzing" ? "text-white" : "text-[#525252]"}>02 Upload</span>
                 <span className="text-[#333333]">/</span>
-                <span className={saveStage === "analyzing" ? "text-[#D4A843]" : "text-[#525252]"}>03 Vault</span>
+                <span className={saveStage === "analyzing" ? "text-[#3B82F6]" : "text-[#525252]"}>03 Vault</span>
               </div>
-              <span className="font-mono text-[13px] font-semibold text-[#D4A843] tabular-nums">
+              <span className="font-mono text-[13px] font-semibold text-[#3B82F6] tabular-nums">
                 {saveProgress}%
               </span>
             </div>
@@ -528,7 +532,7 @@ export default function LiveMonitoringPage() {
           <div className="mt-4 h-[3px] w-full bg-[#1C1C1C] rounded-full overflow-hidden relative">
             <div
               style={{ width: `${Math.max(8, saveProgress)}%` }}
-              className="h-full bg-[#D4A843] rounded-full transition-[width] duration-300 ease-out relative overflow-hidden"
+              className="h-full bg-[#3B82F6] rounded-full transition-[width] duration-300 ease-out relative overflow-hidden"
             >
               <span className="absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent animate-p360-shimmer" />
             </div>
@@ -553,27 +557,27 @@ export default function LiveMonitoringPage() {
             href={`/recordings?id=${savedRecording.id}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A0A0A] hover:bg-[#262626] text-white text-[12px] font-semibold rounded-sm transition-colors"
           >
-            Open Recording <ExternalLink className="w-3.5 h-3.5 text-[#D4A843]" />
+            Open Recording <ExternalLink className="w-3.5 h-3.5 text-[#3B82F6]" />
           </Link>
         </div>
       )}
 
       <div className="grid lg:grid-cols-12 gap-5 items-stretch">
         {/* CENTRE PANEL */}
-        <section className="lg:col-span-8 bg-white border border-canvas-border border-t-2 border-t-[#D4A843] rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <section className="lg:col-span-8 bg-white border border-canvas-border border-t-2 border-t-[#3B82F6] rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="p-4 border-b border-canvas-border space-y-2.5 bg-[#FCFCFB]">
             <div className="relative rounded-sm overflow-hidden border border-[#1F1F1F] bg-[#080808]">
               <canvas ref={canvasRef} width={540} height={84} className="w-full h-[84px] block bg-[#080808]" />
               {!isRunning && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <span className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#D4A843]/55">
+                  <span className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#3B82F6]/55">
                     Audio Input Standby
                   </span>
                 </div>
               )}
               {isRunning && (
                 <div className="pointer-events-none absolute top-2 left-2.5 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-[#C83E2B] animate-pulse" />
                   <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-white/85">LIVE</span>
                 </div>
               )}
@@ -603,7 +607,7 @@ export default function LiveMonitoringPage() {
             </form>
           )}
 
-          <div className="flex-1 divide-y divide-canvas-border min-h-[280px] max-h-[520px] overflow-y-auto">
+          <div className="flex-1 divide-y divide-[#EAE7E0] min-h-[280px] max-h-[520px] overflow-y-auto">
             {segments.length === 0 ? (
               <EmptyState
                 icon={ShieldCheck}
@@ -612,33 +616,23 @@ export default function LiveMonitoringPage() {
               />
             ) : (
               segments.map(({ seg, det }) => (
-                <div key={seg.id} className={`animate-p360-enter p-4 transition-colors ${seg.is_flagged ? "bg-critical-soft/50 border-l-2 border-l-critical" : ""}`}>
-                  <div className="flex items-center justify-between gap-2 flex-wrap text-[11.5px] text-ink-secondary">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono shrink-0">{formatDuration(seg.start_time_sec)}</span>
-                      <span className="font-medium text-ink shrink-0">
-                        {seg.speaker_label}
-                        {seg.speaker_uncertainty && <span className="ml-1 text-[10px] font-normal text-ink-tertiary">(unverified)</span>}
-                      </span>
-                      <span className="truncate">{seg.language_label}</span>
-                      {typeof seg.asr_confidence === "number" && seg.asr_confidence < 0.72 && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-[#FFFAEB] border border-[#FEDF89] rounded-sm text-[#B54708] shrink-0">
-                          Uncertain ({Math.round(seg.asr_confidence * 100)}%)
-                        </span>
-                      )}
-                      {seg.text_mode === "ENGLISH_TRANSLATION" && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#0A0A0A] shrink-0">
-                          EN Translation
-                        </span>
-                      )}
-                    </div>
-                    <ContextBadge context={det.context_classification} />
-                  </div>
-                  <p className="mt-1.5 text-[13.5px] text-ink">{seg.text}</p>
-                  {det.category_code !== "ROUTINE" && (
-                    <p className="mt-1 text-[11.5px] text-ink-secondary">{det.explanation}</p>
-                  )}
-                </div>
+                <TranscriptLine
+                  key={seg.id}
+                  speakerLabel={seg.speaker_label}
+                  text={seg.text}
+                  startSec={seg.start_time_sec}
+                  endSec={seg.end_time_sec}
+                  languageLabel={seg.language_label}
+                  isFlagged={seg.is_flagged && det.category_code !== "ROUTINE"}
+                  priority={det.priority}
+                  categoryName={det.category_name}
+                  contextLabel={det.context_classification}
+                  explanation={det.explanation}
+                  matchedSignals={det.matched_signals}
+                  asrConfidence={seg.asr_confidence}
+                  riskConfidence={det.confidence}
+                  textMode={seg.text_mode}
+                />
               ))
             )}
           </div>
@@ -648,7 +642,7 @@ export default function LiveMonitoringPage() {
         <section className={`lg:col-span-4 bg-white border border-canvas-border border-t-2 rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${alerts.length > 0 ? "border-t-[#C62828]" : "border-t-[#0A0A0A]"}`}>
           <div className="px-4 py-3 bg-[#FAFAFA] border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
             <span className="flex items-center gap-2 text-[#0A0A0A]">
-              <Bell className={`w-3.5 h-3.5 ${alerts.length > 0 ? "text-[#C62828]" : "text-[#D4A843]"}`} />
+              <Bell className={`w-3.5 h-3.5 ${alerts.length > 0 ? "text-[#C62828]" : "text-[#3B82F6]"}`} />
               AI Review Flags
             </span>
             <span className={`font-mono text-[10.5px] px-1.5 py-0.5 rounded-sm tabular-nums ${alerts.length > 0 ? "bg-[#FDF2F2] text-[#8E1B1B]" : "bg-[#F0F0EC] text-[#525252]"}`}>

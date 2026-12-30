@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     sarvam_chunk_seconds: float = 28.0  # Sarvam REST API limit is 30s per request
     sarvam_fallback_to_local: bool = True
 
+    # Sarvam AI Full-Context Conversation Investigator (reuses SARVAM_API_KEY)
+    sarvam_llm_enabled: bool = True
+    sarvam_llm_url: str = "https://api.sarvam.ai/v2/chat/completions"
+    sarvam_llm_model: str = "sarvam-105b-conversations"
+    sarvam_llm_timeout_seconds: float = 20.0
+
     # Contextual Classifier
     classifier_provider: str = "contextual_rules"
     auto_incident_min_confidence: float = 0.55

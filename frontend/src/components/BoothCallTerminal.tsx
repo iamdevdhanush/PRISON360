@@ -13,7 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { API_BASE, WS_BASE } from "@/lib/api";
+import { API_BASE, tunnelHeaders, WS_BASE } from "@/lib/api";
 
 export interface CallAssignment {
   id: string;
@@ -207,6 +207,7 @@ export function BoothCallTerminal({
     }
     fetch(`${API_BASE}/calls/${encodeURIComponent(assignmentId)}/state?token=${encodeURIComponent(token)}`, {
       cache: "no-store",
+      headers: tunnelHeaders(),
     })
       .then(async (r) => {
         if (!r.ok) {
@@ -286,7 +287,7 @@ export function BoothCallTerminal({
       try {
         const res = await fetch(
           `${API_BASE}/calls/${encodeURIComponent(assignmentId)}/chunk?token=${encodeURIComponent(token)}`,
-          { method: "POST", body: fd }
+          { method: "POST", body: fd, headers: tunnelHeaders() }
         );
         if (res.ok) {
           const data = await res.json();
@@ -547,7 +548,7 @@ export function BoothCallTerminal({
       try {
         await fetch(
           `${API_BASE}/calls/${encodeURIComponent(assignmentId)}/stop?token=${encodeURIComponent(token)}`,
-          { method: "POST" }
+          { method: "POST", headers: tunnelHeaders() }
         );
       } catch {
         // ignore network hiccup on hangup
@@ -564,7 +565,7 @@ export function BoothCallTerminal({
     try {
       await fetch(
         `${API_BASE}/calls/${encodeURIComponent(assignmentId)}/help?token=${encodeURIComponent(token)}`,
-        { method: "POST" }
+        { method: "POST", headers: tunnelHeaders() }
       );
       setHelpNotice(t.helpSent);
       speakAction(t.speakHelp, uiLang);
@@ -584,18 +585,18 @@ export function BoothCallTerminal({
   const isPrisoner = roleParam === "prisoner";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#05070B] via-[#0B1222] to-[#0F172A] text-white flex flex-col justify-between p-5">
+    <div className="min-h-screen bg-gradient-to-br from-[#05070B] via-[#0B1222] to-[#111111] text-white flex flex-col justify-between p-5">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1E293B] to-[#0B1120] border border-[#D4A843]/45 flex items-center justify-center shrink-0">
-            <Shield className="w-[18px] h-[18px] text-[#E5B84B]" />
+          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1E1E1E] to-[#0B1120] border border-[#3B82F6]/45 flex items-center justify-center shrink-0">
+            <Shield className="w-[18px] h-[18px] text-[#93C5FD]" />
           </div>
           <div>
             <div className="font-display text-[17px] font-extrabold leading-none">
-              PRISON<span className="bg-gradient-to-r from-[#F1D58B] to-[#D4A843] bg-clip-text text-transparent">360</span>
+              PRISON<span className="bg-gradient-to-r from-[#F1D58B] to-[#3B82F6] bg-clip-text text-transparent">360</span>
             </div>
             <div className="text-[10.5px] text-slate-400">
               {kioskMode ? "Fixed Booth Kiosk" : t.subtitle} {assignment ? `· ${assignment.assignment_code}` : ""}
@@ -631,7 +632,7 @@ export function BoothCallTerminal({
           <span
             className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide ${
               isPrisoner
-                ? "bg-gradient-to-r from-[#E5B84B] to-[#C9962B] text-[#05070B]"
+                ? "bg-gradient-to-r from-[#93C5FD] to-[#C9962B] text-[#05070B]"
                 : "bg-gradient-to-r from-blue-500 to-indigo-600 text-white"
             }`}
           >
@@ -676,15 +677,15 @@ export function BoothCallTerminal({
           </div>
         )}
 
-        <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-[#1E293B] to-[#0B1120] border-2 border-[#D4A843]/80 shadow-[0_0_40px_-8px_rgba(212,168,67,0.45)] flex items-center justify-center relative">
+        <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-[#1E1E1E] to-[#0B1120] border-2 border-[#3B82F6]/80 shadow-[0_0_40px_-8px_rgba(212,168,67,0.45)] flex items-center justify-center relative">
           {callState === "connected" && (
             <span className="absolute inset-0 rounded-full border-2 border-emerald-400 animate-ping opacity-35" />
           )}
-          <Phone className="w-10 h-10 text-[#E5B84B]" />
+          <Phone className="w-10 h-10 text-[#93C5FD]" />
         </div>
 
         {peerDisconnectedMsg && callState !== "ended" && (
-          <div className="p-3 rounded-lg bg-[#5A2D0C] border border-[#E5B84B]/60 text-[12px] text-[#FDE68A]">
+          <div className="p-3 rounded-lg bg-[#5A2D0C] border border-[#93C5FD]/60 text-[12px] text-[#FDE68A]">
             {peerDisconnectedMsg}
           </div>
         )}
@@ -706,7 +707,7 @@ export function BoothCallTerminal({
             </div>
           )}
           <div className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[12px] font-semibold">
-            <Radio className={`w-3.5 h-3.5 ${callState === "connected" ? "text-emerald-400" : "text-[#E5B84B]"}`} />
+            <Radio className={`w-3.5 h-3.5 ${callState === "connected" ? "text-emerald-400" : "text-[#93C5FD]"}`} />
             {callState === "idle" && t.idleHint}
             {callState === "connecting" && t.connecting}
             {callState === "waiting" && (peerConnected ? t.connectingVoice : t.waitingPeer)}
@@ -779,7 +780,7 @@ export function BoothCallTerminal({
 
       {/* Footer */}
       <div className="border-t border-white/10 pt-3 text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
-        <Shield className="w-3.5 h-3.5 text-[#E5B84B] shrink-0" />
+        <Shield className="w-3.5 h-3.5 text-[#93C5FD] shrink-0" />
         <span>Use earpiece on one phone to avoid echo.</span>
       </div>
     </div>

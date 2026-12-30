@@ -340,3 +340,24 @@ def review_detection(
         "confidence": det.confidence,
         "explanation": det.explanation,
     }
+
+
+@intelligence_router.post("/intelligence/investigate")
+def investigate_conversation(
+    payload: BatchAnalyzeRequest,
+    current_user: User = Depends(require_permissions("alerts:view")),
+):
+    """Run Sarvam 105B full-context multi-turn investigation on any transcript batch (recorded or live)."""
+    from app.services.sarvam_investigator import investigate_segments
+
+    seg_dicts = [
+        {
+            "segment_index": idx,
+            "start_time_sec": s.start_timestamp,
+            "speaker_label": s.speaker_label or "Speaker",
+            "text": s.original_text,
+        }
+        for idx, s in enumerate(payload.segments)
+    ]
+    report = investigate_segments(seg_dicts, context_label=f"Conversation {payload.conversation_id}")
+    return report.model_dump(mode="json")

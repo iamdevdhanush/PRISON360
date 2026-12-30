@@ -2,10 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ArrowUpRight, Search, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { formatDuration } from "@/lib/format";
-import { ContextBadge, PriorityBadge } from "@/components/Badges";
+import { TranscriptLine } from "@/components/TranscriptLine";
 
 interface SearchRow {
   id: string;
@@ -44,33 +43,62 @@ export default function TranscriptsPage() {
   }, [q, language, category, flaggedOnly]);
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-canvas-border pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Transcript Explorer
-        </h1>
+    <div className="space-y-5 animate-p360-enter">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#111111]">
+            Transcript Explorer
+          </h1>
+          <p className="text-[13px] text-[#4A4742] mt-0.5">
+            Cross-script search across Kannada, Hindi, English, and code-mixed conversations.
+          </p>
+        </div>
+        <span className="px-2.5 py-1 rounded-full bg-white border border-[#D6D3CB] text-[11.5px] font-medium text-[#4A4742] tabular-nums w-fit">
+          {rows.length} match{rows.length !== 1 ? "es" : ""}
+        </span>
       </div>
 
-      <div className="bg-white border border-canvas-border rounded-sm p-4 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-ink-tertiary" />
+      {/* Calm Filter Bar */}
+      <div className="p360-card p-3.5 flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#757068]" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search across Kannada, English, and Hindi transcripts…"
-            className="w-full pl-9 pr-3 py-2 bg-canvas border border-canvas-border rounded-sm text-sm focus:outline-none focus:border-obsidian"
+            placeholder="Search spoken words (e.g. jail, ಜೈಲ್, wall, ಗೋಡೆ)…"
+            className="w-full pl-8 pr-7 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[13px] focus:bg-white focus:outline-none focus:border-[#111111]"
           />
+          {q && (
+            <button
+              type="button"
+              onClick={() => setQ("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#757068] hover:text-[#111111]"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-        <select value={language} onChange={(e) => setLanguage(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
-          <option value="">All Languages</option>
+
+        <select
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          className="h-9 px-3 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12.5px] text-[#33312E]"
+        >
+          <option value="">All languages</option>
           <option value="en">English</option>
           <option value="kn">Kannada</option>
           <option value="hi">Hindi</option>
-          <option value="kn-en">Mixed Kannada–English</option>
-          <option value="hi-en">Mixed Hindi–English</option>
+          <option value="kn-en">Kannada–English</option>
+          <option value="hi-en">Hindi–English</option>
         </select>
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
-          <option value="">All Categories</option>
+
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="h-9 px-3 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12.5px] text-[#33312E]"
+        >
+          <option value="">All categories</option>
           <option value="THREAT">Threatening</option>
           <option value="VIOLENCE">Violence</option>
           <option value="ESCAPE">Escape</option>
@@ -79,47 +107,57 @@ export default function TranscriptsPage() {
           <option value="PROHIBITED_ACTIVITY">Prohibited Activity</option>
           <option value="ABUSE">Abusive</option>
         </select>
-        <label className="inline-flex items-center gap-1.5 text-[13px] text-ink-secondary cursor-pointer">
-          <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
+
+        <button
+          type="button"
+          onClick={() => setFlaggedOnly((v) => !v)}
+          className={`h-9 px-3 rounded-md text-[12.5px] font-medium border transition cursor-pointer ${
+            flaggedOnly
+              ? "bg-[#C83E2B] border-[#C83E2B] text-white"
+              : "bg-[#F7F5F0] border-[#D6D3CB] text-[#4A4742] hover:text-[#111111]"
+          }`}
+        >
           Flagged only
-        </label>
+        </button>
       </div>
 
-      <div className="bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+      {/* Unified Clean Transcript Stream */}
+      <div className="p360-card overflow-hidden">
         {rows.length === 0 ? (
-          <div className="p-10 text-center text-sm text-ink-tertiary">No transcript segments match your filters.</div>
+          <div className="p-12 text-center text-[13px] text-[#757068]">
+            No transcript lines match your filters.
+          </div>
         ) : (
-          rows.map((r) => (
-            <div key={r.id} className={`p-4 ${r.is_flagged ? "bg-critical-soft/30 border-l-2 border-l-critical" : ""}`}>
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-[11.5px] px-1.5 py-0.5 bg-canvas border border-canvas-border rounded-sm">
-                    {formatDuration(r.start_time_sec)}–{formatDuration(r.end_time_sec)}
-                  </span>
-                  <span className="text-[11.5px] px-1.5 py-0.5 bg-canvas-subtle rounded-sm text-ink-secondary">{r.language_label}</span>
-                  {r.text_mode === "ENGLISH_TRANSLATION" && (
-                    <span className="text-[10.5px] px-1.5 py-0.5 bg-amberx-soft border border-canvas-border rounded-sm text-[#0A0A0A] font-medium">
-                      English Translation
-                    </span>
-                  )}
-                  {r.recording_ref && <span className="font-mono text-[11.5px] text-ink-secondary">{r.recording_ref}</span>}
-                </div>
-                <div className="flex items-center gap-2">
-                  <ContextBadge context={r.context_classification} />
-                  {r.detection_category !== "ROUTINE" && <PriorityBadge priority={r.detection_priority} />}
-                  {r.recording_id && (
-                    <Link href={`/recordings?id=${r.recording_id}&t=${r.start_time_sec}`} className="text-[12px] text-[#0A0A0A] font-medium hover:underline">
-                      Open Audio
+          <div className="divide-y divide-[#EAE7E0]">
+            {rows.map((r) => (
+              <TranscriptLine
+                key={r.id}
+                speakerLabel={r.speaker_label}
+                text={r.text}
+                startSec={r.start_time_sec}
+                endSec={r.end_time_sec}
+                languageLabel={r.language_label}
+                isFlagged={r.is_flagged && r.detection_category !== "ROUTINE"}
+                priority={r.detection_priority}
+                categoryName={r.detection_category_name}
+                contextLabel={r.context_classification}
+                textMode={r.text_mode}
+                rightSlot={
+                  r.recording_id ? (
+                    <Link
+                      href={`/recordings?id=${r.recording_id}&t=${r.start_time_sec}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EAE7E0] hover:bg-[#111111] hover:text-white text-[11px] font-medium text-[#33312E] transition"
+                    >
+                      {r.recording_ref || "Audio"}
+                      <ArrowUpRight className="w-3 h-3" />
                     </Link>
-                  )}
-                </div>
-              </div>
-              <p className="mt-2 text-[13.5px] text-ink leading-relaxed">{r.text}</p>
-            </div>
-          ))
+                  ) : null
+                }
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>
   );
 }
-
