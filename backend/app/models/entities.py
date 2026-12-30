@@ -87,6 +87,11 @@ class Prisoner(Base):
     age: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     gender: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     admission_date: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)  # ISO YYYY-MM-DD
+    crime_category: Mapped[str] = mapped_column(String(80), default="")
+    ipc_sections: Mapped[str] = mapped_column(String(160), default="")
+    case_number: Mapped[str] = mapped_column(String(100), default="")
+    custody_type: Mapped[str] = mapped_column(String(40), default="Under-trial")
+    risk_level: Mapped[str] = mapped_column(String(20), default="STANDARD")
     record_status: Mapped[str] = mapped_column(
         String(30), default="ACTIVE", index=True
     )  # ACTIVE | TRANSFERRED | RELEASED | ARCHIVED

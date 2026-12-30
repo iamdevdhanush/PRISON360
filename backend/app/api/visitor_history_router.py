@@ -297,9 +297,17 @@ def get_visitor_and_conversation_history(
 ):
     _assert_visitor_history_role(current_user)
     clean_reason = (access_reason or "").strip() or "Authorised monitoring & case review"
+    id_need = prisoner_id.strip()
     prisoner = (
         db.query(Prisoner)
-        .filter(or_(Prisoner.id == prisoner_id.strip(), Prisoner.prisoner_code == prisoner_id.strip()))
+        .filter(
+            or_(
+                Prisoner.id == id_need,
+                func.lower(Prisoner.prisoner_code) == id_need.lower(),
+                func.lower(Prisoner.official_ref) == id_need.lower(),
+                func.lower(Prisoner.case_number) == id_need.lower(),
+            )
+        )
         .first()
     )
     if not prisoner:
@@ -534,8 +542,16 @@ def get_visitor_and_conversation_history(
             "prisoner_code": prisoner.prisoner_code,
             "official_ref": prisoner.official_ref,
             "full_name": prisoner.full_name,
+            "age": prisoner.age,
+            "gender": prisoner.gender,
             "block_ward": prisoner.block_ward,
             "cell_number": prisoner.cell_number,
+            "crime_category": prisoner.crime_category or "",
+            "ipc_sections": prisoner.ipc_sections or "",
+            "case_number": prisoner.case_number or prisoner.official_ref or "",
+            "custody_type": prisoner.custody_type or "Under-trial",
+            "risk_level": prisoner.risk_level or "STANDARD",
+            "admin_notes": prisoner.admin_notes or "",
             "record_status": prisoner.record_status,
         },
         "filter": {

@@ -79,6 +79,54 @@ def list_visit_prisoners(
     return [VisitPrisonerOut.model_validate(p) for p in VisitRepository(db).list_prisoners(search, active_only)]
 
 
+@visits_router.post("/visit-prisoners/load-showcase")
+def load_showcase_prisoners_for_visits(
+    admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Idempotently populate 10 sample prisoners & criminal details (for fresh/new laptop databases)."""
+    from app.services.visitor_history_demo import seed_prisoners_showcase
+
+    return seed_prisoners_showcase(db, actor=admin)
+
+
+@visits_router.get("/visit-prisoners/by-code/{prisoner_code}")
+def lookup_visit_prisoner_by_id(
+    prisoner_code: str,
+    _admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Fetch complete structured criminal & cell profile by exact Unique Prisoner ID (avoids duplicate-name confusion)."""
+    from sqlalchemy import func, or_
+    from app.models.entities import Assignment, Prisoner
+
+    needle = prisoner_code.strip()
+    if not needle:
+        raise HTTPException(status_code=400, detail="Prisoner ID is required.")
+    p = (
+        db.query(Prisoner)
+        .filter(
+            or_(
+                func.lower(Prisoner.prisoner_code) == needle.lower(),
+                func.lower(Prisoner.official_ref) == needle.lower(),
+                func.lower(Prisoner.case_number) == needle.lower(),
+            )
+        )
+        .first()
+    )
+    if not p:
+        raise HTTPException(status_code=404, detail=f"No prisoner found with ID '{prisoner_code}'.")
+
+    visit_count = (
+        db.query(Assignment)
+        .filter(Assignment.prisoner_id == p.id, Assignment.status != "CANCELLED")
+        .count()
+    )
+    out = VisitPrisonerOut.model_validate(p).model_dump(mode="json")
+    out["visit_count"] = visit_count
+    return out
+
+
 @visits_router.post("/visit-prisoners", response_model=VisitPrisonerOut, status_code=status.HTTP_201_CREATED)
 def create_visit_prisoner(
     payload: VisitPrisonerCreate,

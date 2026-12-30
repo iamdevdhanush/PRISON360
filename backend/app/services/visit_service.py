@@ -228,6 +228,11 @@ class VisitService:
             gender=payload.gender,
             block_ward=payload.block_ward.strip(),
             cell_number=payload.cell_number.strip(),
+            crime_category=payload.crime_category.strip(),
+            ipc_sections=payload.ipc_sections.strip(),
+            case_number=payload.case_number.strip() or payload.prisoner_code.strip(),
+            custody_type=payload.custody_type.strip() or "Under-trial",
+            risk_level=payload.risk_level.strip().upper() or "STANDARD",
             admin_notes=payload.admin_notes.strip(),
             prison_id=prison_id,
             created_by_id=actor.id,
@@ -242,7 +247,21 @@ class VisitService:
         p = self.repo.get_prisoner(prisoner_id)
         if not p:
             raise HTTPException(status_code=404, detail="Prisoner not found.")
-        for field in ("full_name", "photo_url", "age", "gender", "block_ward", "cell_number", "admin_notes", "is_active"):
+        for field in (
+            "full_name",
+            "photo_url",
+            "age",
+            "gender",
+            "block_ward",
+            "cell_number",
+            "crime_category",
+            "ipc_sections",
+            "case_number",
+            "custody_type",
+            "risk_level",
+            "admin_notes",
+            "is_active",
+        ):
             val = getattr(payload, field)
             if val is not None:
                 setattr(p, field, val.strip() if isinstance(val, str) else val)

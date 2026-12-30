@@ -807,27 +807,41 @@ def dashboard_overview(
     rec_q = db.query(Recording)
     alert_q = db.query(Alert)
     det_q = db.query(Detection).filter(Detection.category_code != "ROUTINE")
+    inc_q = db.query(Incident)
     if cutoff_start:
         rec_q = rec_q.filter(Recording.created_at >= cutoff_start)
         alert_q = alert_q.filter(Alert.created_at >= cutoff_start)
         det_q = det_q.filter(Detection.created_at >= cutoff_start)
+        inc_q = inc_q.filter(Incident.created_at >= cutoff_start)
     if cutoff_end:
         rec_q = rec_q.filter(Recording.created_at < cutoff_end)
         alert_q = alert_q.filter(Alert.created_at < cutoff_end)
         det_q = det_q.filter(Detection.created_at < cutoff_end)
+        inc_q = inc_q.filter(Incident.created_at < cutoff_end)
     if category and category.strip() and category.upper() != "ALL":
         cat_code = category.strip().upper()
         alert_q = alert_q.filter(Alert.category_code == cat_code)
         det_q = det_q.filter(Detection.category_code == cat_code)
+        inc_q = inc_q.filter(Incident.category_code == cat_code)
+
+    from app.services.call_hub import call_hub
 
     total_recordings = rec_q.count()
     analysed_recordings = rec_q.filter(Recording.processing_status == "COMPLETED").count()
-    active_live_rows = (
+    candidate_live_rows = (
         db.query(LiveSession)
-        .filter(LiveSession.status.in_(["CONNECTING", "RECEIVING", "PROCESSING"]))
+        .filter(LiveSession.status.in_(["WAITING", "CONNECTING", "RECEIVING", "PROCESSING"]))
         .order_by(LiveSession.started_at.desc())
         .all()
     )
+    active_live_rows: List[LiveSession] = []
+    for s in candidate_live_rows:
+        if s.status in ("CONNECTING", "RECEIVING", "PROCESSING"):
+            active_live_rows.append(s)
+        elif s.assignment_id:
+            pres = call_hub.get_presence(s.assignment_id)
+            if pres.get("prisoner_connected") or pres.get("visitor_connected"):
+                active_live_rows.append(s)
     active_live = len(active_live_rows)
 
     all_alerts = alert_q.order_by(Alert.created_at.desc()).all()
@@ -865,6 +879,13 @@ def dashboard_overview(
     category_distribution = [
         {"category_code": code, "category": name, "count": cnt}
         for (code, name), cnt in cat_counts.most_common()
+    ]
+
+    all_incidents = inc_q.order_by(Incident.created_at.desc()).all()
+    inc_cat_counts: Counter = Counter((i.category_code, i.category_name) for i in all_incidents)
+    incident_category_distribution = [
+        {"category_code": code, "category": name, "count": cnt}
+        for (code, name), cnt in inc_cat_counts.most_common()
     ]
 
     # Priority distribution from filtered Alert rows
@@ -955,6 +976,7 @@ def dashboard_overview(
         },
         "available_categories": available_categories,
         "category_distribution": category_distribution,
+        "incident_category_distribution": incident_category_distribution,
         "priority_distribution": priority_distribution,
         "daily_trends": daily_trends,
         "weekly_trends": weekly_trends,
@@ -2549,6 +2571,11 @@ def reports_analytics(
         .group_by(Detection.category_name)
         .all()
     )
+    inc_cat_rows = (
+        db.query(Incident.category_name, func.count(Incident.id))
+        .group_by(Incident.category_name)
+        .all()
+    )
     lang_rows = (
         db.query(TranscriptSegment.language_label, func.count(TranscriptSegment.id))
         .group_by(TranscriptSegment.language_label)
@@ -2575,6 +2602,7 @@ def reports_analytics(
             "avg_acknowledgement_time_sec": avg_ack_sec,
         },
         "category_distribution": [{"category": name, "count": cnt} for name, cnt in cat_rows],
+        "incident_category_distribution": [{"category": name, "count": cnt} for name, cnt in inc_cat_rows],
         "language_breakdown": [{"language": name, "segments": cnt} for name, cnt in lang_rows],
         "review_outcomes": [{"status": st, "count": cnt} for st, cnt in outcome_rows],
         "model_evaluation": {

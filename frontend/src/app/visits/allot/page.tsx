@@ -19,9 +19,19 @@ import { apiFetch } from "@/lib/api";
 interface PrisonerOpt {
   id: string;
   prisoner_code: string;
+  official_ref?: string;
   full_name: string;
+  age?: number | null;
+  gender?: string | null;
   block_ward: string;
   cell_number: string;
+  crime_category?: string;
+  ipc_sections?: string;
+  case_number?: string;
+  custody_type?: string;
+  risk_level?: string;
+  admin_notes?: string;
+  record_status?: string;
 }
 
 interface VisitorOpt {
@@ -97,10 +107,14 @@ export default function AllotVisitPage() {
   const [prisoners, setPrisoners] = useState<PrisonerOpt[]>([]);
   const [visitors, setVisitors] = useState<VisitorOpt[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(true);
+  const [seedingShowcase, setSeedingShowcase] = useState(false);
   const [recordsError, setRecordsError] = useState("");
 
   const [initialSlot] = useState(getDefaultIstSlot);
   const [prisonerId, setPrisonerId] = useState("");
+  const [lookupCode, setLookupCode] = useState("");
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupMsg, setLookupMsg] = useState("");
 
   // Visitor mode: manual walk-in entry (default) or pick an existing visitor
   const [visitorMode, setVisitorMode] = useState<"manual" | "existing">("manual");
@@ -162,29 +176,61 @@ export default function AllotVisitPage() {
     await runAutoRecommend(parsed.toISOString(), duration);
   }
 
-  useEffect(() => {
-    let cancelled = false;
+  async function loadBaseRecords() {
     setLoadingRecords(true);
     setRecordsError("");
-    Promise.all([
-      apiFetch<PrisonerOpt[]>("/visit-prisoners?active_only=true"),
-      apiFetch<VisitorOpt[]>("/visitors?active_only=true"),
-    ])
-      .then(([p, v]) => {
-        if (cancelled) return;
-        setPrisoners(Array.isArray(p) ? p : []);
-        setVisitors(Array.isArray(v) ? v : []);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setRecordsError(err instanceof Error ? err.message : "Failed to load prisoner records.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingRecords(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const [p, v] = await Promise.all([
+        apiFetch<PrisonerOpt[]>("/visit-prisoners?active_only=true"),
+        apiFetch<VisitorOpt[]>("/visitors?active_only=true"),
+      ]);
+      setPrisoners(Array.isArray(p) ? p : []);
+      setVisitors(Array.isArray(v) ? v : []);
+    } catch (err) {
+      setRecordsError(err instanceof Error ? err.message : "Failed to load prisoner records.");
+    } finally {
+      setLoadingRecords(false);
+    }
+  }
+
+  async function handleLoadSamplePrisoners() {
+    setSeedingShowcase(true);
+    setRecordsError("");
+    try {
+      await apiFetch("/visit-prisoners/load-showcase", { method: "POST" });
+      await loadBaseRecords();
+    } catch (err) {
+      setRecordsError(err instanceof Error ? err.message : "Could not load sample prisoners.");
+    } finally {
+      setSeedingShowcase(false);
+    }
+  }
+
+  async function handleFetchByCriminalId() {
+    const code = lookupCode.trim();
+    if (!code) return;
+    setLookupBusy(true);
+    setLookupMsg("");
+    try {
+      const found = await apiFetch<PrisonerOpt>(
+        `/visit-prisoners/by-code/${encodeURIComponent(code)}`
+      );
+      setPrisoners((prev) =>
+        prev.some((p) => p.id === found.id) ? prev.map((p) => (p.id === found.id ? found : p)) : [found, ...prev]
+      );
+      setPrisonerId(found.id);
+      setLookupCode(found.prisoner_code);
+      setLookupMsg(`Fetched ${found.prisoner_code} (${found.full_name}) and checked room/constable availability.`);
+      void handleAutoAllot();
+    } catch (err) {
+      setLookupMsg(err instanceof Error ? err.message : `No prisoner found for ID '${code}'.`);
+    } finally {
+      setLookupBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadBaseRecords();
   }, []);
 
   // Reload free rooms & constables and automatically pick best available whenever date/time changes
@@ -360,33 +406,126 @@ export default function AllotVisitPage() {
       )}
 
       <form onSubmit={handleConfirm} className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm p-6 space-y-5">
-        {/* 1. Prisoner */}
+        {/* 1. Prisoner — Lookup by Unique Criminal ID or Dropdown */}
         <div>
           <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">
-            1. Select Prisoner {loadingRecords && <span className="font-normal text-[#737373]">(loading…)</span>}
+            1. Criminal / Prisoner ID Lookup {loadingRecords && <span className="font-normal text-[#737373]">(loading…)</span>}
           </label>
-          <select
-            required
-            disabled={loadingRecords}
-            value={prisonerId}
-            onChange={(e) => setPrisonerId(e.target.value)}
-            className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0A0A0A]"
-          >
-            <option value="">{loadingRecords ? "Loading prisoners…" : "-- Choose Prisoner --"}</option>
-            {prisoners.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.prisoner_code} — {p.full_name} ({fmtPart("Block", p.block_ward)} / {fmtPart("Cell", p.cell_number)})
-              </option>
-            ))}
-          </select>
-          {!loadingRecords && !recordsError && prisoners.length === 0 && (
-            <p className="text-[11.5px] text-[#8A2424] mt-1">
-              No active prisoners found. Add prisoners in{" "}
-              <Link href="/visits/records" className="underline font-semibold">
-                Records &amp; Shifts
-              </Link>{" "}
-              first.
+          <div className="grid sm:grid-cols-12 gap-2">
+            <div className="sm:col-span-5 flex items-center gap-1.5">
+              <input
+                type="text"
+                value={lookupCode}
+                onChange={(e) => setLookupCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleFetchByCriminalId();
+                  }
+                }}
+                placeholder="Enter Unique Criminal ID (e.g. KPR-201)"
+                className="flex-1 min-w-0 px-3 py-2 bg-white border border-[#D4D4CE] rounded text-[13px] font-mono focus:outline-none focus:border-[#0A0A0A]"
+              />
+              <button
+                type="button"
+                disabled={lookupBusy || !lookupCode.trim()}
+                onClick={() => void handleFetchByCriminalId()}
+                className="px-3 py-2 bg-[#141619] hover:bg-[#252930] disabled:opacity-50 text-white text-[12px] font-semibold rounded shrink-0"
+              >
+                {lookupBusy ? "Fetching…" : "Fetch by ID"}
+              </button>
+            </div>
+            <select
+              required
+              disabled={loadingRecords}
+              value={prisonerId}
+              onChange={(e) => {
+                setPrisonerId(e.target.value);
+                const match = prisoners.find((p) => p.id === e.target.value);
+                if (match) setLookupCode(match.prisoner_code);
+                setLookupMsg("");
+              }}
+              className="sm:col-span-7 w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0A0A0A]"
+            >
+              <option value="">{loadingRecords ? "Loading prisoners…" : "-- Or Select Prisoner Record --"}</option>
+              {prisoners.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.prisoner_code} — {p.full_name} ({fmtPart("Block", p.block_ward)} / {fmtPart("Cell", p.cell_number)})
+                </option>
+              ))}
+            </select>
+          </div>
+          {lookupMsg && (
+            <p className={`text-[11.5px] mt-1 font-medium ${lookupMsg.startsWith("Fetched") ? "text-[#254C33]" : "text-[#8A2424]"}`}>
+              {lookupMsg}
             </p>
+          )}
+          {!loadingRecords && !recordsError && prisoners.length === 0 && (
+            <div className="mt-2 p-3 rounded border border-[#E5B84B]/50 bg-[#FEF9EA] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="text-[#8A4D09]">
+                No prisoners exist in this laptop&apos;s database yet. Load 10 sample prisoners or register in Records &amp; Shifts.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={seedingShowcase}
+                  onClick={handleLoadSamplePrisoners}
+                  className="px-3 py-1 bg-[#141619] text-white font-semibold rounded hover:bg-[#252930] disabled:opacity-50"
+                >
+                  {seedingShowcase ? "Loading…" : "Load 10 Sample Prisoners"}
+                </button>
+                <Link href="/visits/records" className="underline font-semibold text-[#141619]">
+                  Records &amp; Shifts
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {selectedPrisoner && (
+            <div className="mt-2.5 p-3.5 rounded-md bg-[#FAFAF8] border border-[#E0E0DA] text-[12.5px] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-mono font-semibold text-[#153523] mr-2">{selectedPrisoner.prisoner_code}</span>
+                  <span className="font-semibold text-[#141619]">{selectedPrisoner.full_name}</span>
+                  {(selectedPrisoner.age || selectedPrisoner.gender) && (
+                    <span className="text-[#575B62] ml-2">
+                      · {[selectedPrisoner.age ? `${selectedPrisoner.age} yrs` : null, selectedPrisoner.gender].filter(Boolean).join(", ")}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 text-[11.5px] font-medium">
+                  <Link href={`/prisoners/${selectedPrisoner.id}/360`} className="text-[#153523] hover:underline">
+                    Prisoner 360° →
+                  </Link>
+                  <Link href={`/recordings/visitor-history?prisoner_id=${selectedPrisoner.id}`} className="text-[#141619] hover:underline">
+                    Visitor &amp; Audio History →
+                  </Link>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11.5px] pt-1">
+                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                  <div className="text-[#7C8088]">Location</div>
+                  <div className="font-medium text-[#141619]">{fmtPart("Block", selectedPrisoner.block_ward)} / {fmtPart("Cell", selectedPrisoner.cell_number)}</div>
+                </div>
+                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                  <div className="text-[#7C8088]">Custody / Risk</div>
+                  <div className="font-medium text-[#141619]">{selectedPrisoner.custody_type || "Under-trial"} · {selectedPrisoner.risk_level || "STANDARD"}</div>
+                </div>
+                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                  <div className="text-[#7C8088]">IPC / Sections</div>
+                  <div className="font-mono font-medium text-[#141619]">{selectedPrisoner.ipc_sections || "—"}</div>
+                </div>
+                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                  <div className="text-[#7C8088]">Case Ref / Crime</div>
+                  <div className="font-medium text-[#141619] truncate">{selectedPrisoner.crime_category || selectedPrisoner.case_number || selectedPrisoner.official_ref || "—"}</div>
+                </div>
+              </div>
+              {selectedPrisoner.admin_notes && (
+                <div className="text-[12px] text-[#141619] bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                  <strong>Criminal / Case Notes:</strong> {selectedPrisoner.admin_notes}
+                </div>
+              )}
+            </div>
           )}
         </div>
 

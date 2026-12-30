@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, Info } from "lucide-react";
+import Link from "next/link";
+import { Download } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -25,6 +26,7 @@ interface AnalyticsData {
     avg_acknowledgement_time_sec: number | null;
   };
   category_distribution: { category: string; count: number }[];
+  incident_category_distribution?: { category: string; count: number }[];
   language_breakdown: { language: string; segments: number }[];
   review_outcomes: { status: string; count: number }[];
   model_evaluation: {
@@ -71,12 +73,20 @@ export default function ReportsPage() {
             Reports &amp; Analytics
           </h1>
         </div>
-        <button
-          onClick={downloadCsv}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm"
-        >
-          <Download className="w-4 h-4 text-amberx" /> Export Incidents CSV
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/admin?tab=audit"
+            className="px-3 py-2 bg-white border border-canvas-border hover:border-obsidian text-[13px] font-medium rounded-sm text-ink"
+          >
+            Audit Logs
+          </Link>
+          <button
+            onClick={downloadCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm"
+          >
+            <Download className="w-4 h-4 text-amberx" /> Export Incidents CSV
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-canvas-border divide-y lg:divide-y-0 lg:divide-x divide-canvas-border rounded-sm">
@@ -95,6 +105,36 @@ export default function ReportsPage() {
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
+        <section className="bg-white border border-canvas-border rounded-sm p-5">
+          <h2 className="text-[14px] font-semibold text-ink mb-4">Category-Wise Incident Reports</h2>
+          {(data.incident_category_distribution && data.incident_category_distribution.length > 0
+            ? data.incident_category_distribution
+            : data.category_distribution
+          ).length === 0 ? (
+            <div className="h-[240px] flex items-center justify-center text-sm text-ink-tertiary border border-dashed border-canvas-border rounded-sm">
+              Insufficient data — no flagged categories recorded yet.
+            </div>
+          ) : (
+            <div className="h-[240px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={
+                    data.incident_category_distribution && data.incident_category_distribution.length > 0
+                      ? data.incident_category_distribution
+                      : data.category_distribution
+                  }
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E0" />
+                  <XAxis dataKey="category" tick={{ fontSize: 10, fill: "#525E49" }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#525E49" }} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #E5E5E0", color: "#1D2418", fontSize: "12px" }} />
+                  <Bar dataKey="count" fill="#B42318" radius={[2, 2, 0, 0]} barSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
         <section className="bg-white border border-canvas-border rounded-sm p-5">
           <h2 className="text-[14px] font-semibold text-ink mb-4">Language-Wise Transcript Segments</h2>
           {data.language_breakdown.length === 0 ? (

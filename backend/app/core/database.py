@@ -68,6 +68,11 @@ def ensure_additive_columns() -> None:
             ("photo_url", "VARCHAR(500)"),
             ("age", "INTEGER"),
             ("gender", "VARCHAR(20)"),
+            ("crime_category", "VARCHAR(80) DEFAULT ''"),
+            ("ipc_sections", "VARCHAR(160) DEFAULT ''"),
+            ("case_number", "VARCHAR(100) DEFAULT ''"),
+            ("custody_type", "VARCHAR(40) DEFAULT 'Under-trial'"),
+            ("risk_level", "VARCHAR(20) DEFAULT 'STANDARD'"),
             ("is_active", "BOOLEAN DEFAULT TRUE"),
         ],
         "recordings": [

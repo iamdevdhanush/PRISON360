@@ -458,6 +458,12 @@ class PrisonerCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=160)
     prison_id: str
     block_ward: str = Field(default="", max_length=80)
+    cell_number: str = Field(default="", max_length=40)
+    crime_category: str = Field(default="", max_length=80)
+    ipc_sections: str = Field(default="", max_length=160)
+    case_number: str = Field(default="", max_length=100)
+    custody_type: str = Field(default="Under-trial", max_length=40)
+    risk_level: str = Field(default="STANDARD", max_length=20)
     admission_date: Optional[str] = Field(default=None, max_length=20)
     record_status: str = "ACTIVE"
     calling_allowed: bool = True
@@ -470,6 +476,12 @@ class PrisonerUpdate(BaseModel):
     full_name: Optional[str] = None
     prison_id: Optional[str] = None
     block_ward: Optional[str] = None
+    cell_number: Optional[str] = None
+    crime_category: Optional[str] = None
+    ipc_sections: Optional[str] = None
+    case_number: Optional[str] = None
+    custody_type: Optional[str] = None
+    risk_level: Optional[str] = None
     admission_date: Optional[str] = None
     record_status: Optional[str] = None
     calling_allowed: Optional[bool] = None
@@ -486,6 +498,12 @@ class PrisonerOut(ORMBase):
     prison_name: str = ""
     prison_code: str = ""
     block_ward: str
+    cell_number: str = ""
+    crime_category: str = ""
+    ipc_sections: str = ""
+    case_number: str = ""
+    custody_type: str = "Under-trial"
+    risk_level: str = "STANDARD"
     admission_date: Optional[str] = None
     record_status: str
     calling_allowed: bool
