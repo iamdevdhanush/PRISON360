@@ -375,8 +375,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {items.map((item) => {
                   const Icon = item.icon;
                   const isActive =
-                    item.href === "/" || item.href === "/recordings"
-                      ? pathname === item.href
+                    item.href === "/"
+                      ? pathname === "/"
+                      : item.href === "/recordings"
+                      ? pathname === "/recordings" ||
+                        (pathname.startsWith("/recordings/") && !pathname.startsWith("/recordings/visitor-history"))
                       : pathname.startsWith(item.href);
                   const showAlertBadge = item.href === "/alerts" && pendingAlerts > 0;
 
