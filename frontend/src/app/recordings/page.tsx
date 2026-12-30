@@ -65,6 +65,10 @@ export default function RecordingsIndexPage() {
     }
     const aid = params.get("assignment_id");
     if (aid) setLinkedAssignmentId(aid);
+    if (params.get("upload") === "1") {
+      setUploadError("");
+      setUploadOpen(true);
+    }
   }, [router]);
 
   const loadList = useCallback(async () => {

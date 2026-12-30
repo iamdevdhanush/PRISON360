@@ -175,7 +175,7 @@ export default function IntelligencePage() {
 
       {/* Engine Status Cards */}
       <div className="grid md:grid-cols-3 gap-5">
-        <div className="bg-white border border-canvas-border rounded-sm p-5">
+        <div className="bg-white border border-canvas-border rounded-lg p-5">
           <div className="text-[11px] uppercase tracking-wider font-semibold text-ink-secondary">
             Speech Recognition Adapter (ASR)
           </div>
@@ -183,7 +183,7 @@ export default function IntelligencePage() {
             {String(status?.asr?.provider || "Loading…")} ({String(status?.asr?.model_size || "auto")})
           </div>
           {status?.asr?.is_cloud_api ? (
-            <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-sm bg-[#F5F5F3] border border-[#D49A45]/40 text-[#0A0A0A]">
+            <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-lg bg-[#F1F5F9] border border-[#D49A45]/40 text-[#0F172A]">
               Cloud API · Key {status.asr.api_key_configured ? "configured" : "missing"}
               {status.asr.fallback_provider ? ` · Fallback: ${String(status.asr.fallback_provider)}` : ""}
             </div>
@@ -192,17 +192,17 @@ export default function IntelligencePage() {
             {String(status?.asr?.note || "")}
           </p>
           {Boolean(status?.asr?.privacy_notice) && (
-            <p className="text-[11px] text-[#7A5218] bg-[#FDF6E9] border border-[#D49A45]/35 rounded-sm p-2 mt-2">
+            <p className="text-[11px] text-[#7A5218] bg-[#FDF6E9] border border-[#D49A45]/35 rounded-lg p-2 mt-2">
               {String(status?.asr?.privacy_notice)}
             </p>
           )}
           {Boolean(status?.asr?.multilingual_strategy) && (
-            <p className="text-[11.5px] text-[#0A0A0A] bg-[#F5F5F3] border border-canvas-border rounded-sm p-2 mt-2">
+            <p className="text-[11.5px] text-[#0F172A] bg-[#F1F5F9] border border-canvas-border rounded-lg p-2 mt-2">
               {String(status?.asr?.multilingual_strategy)}
             </p>
           )}
         </div>
-        <div className="bg-white border border-canvas-border rounded-sm p-5">
+        <div className="bg-white border border-canvas-border rounded-lg p-5">
           <div className="text-[11px] uppercase tracking-wider font-semibold text-ink-secondary">
             Contextual Classification Engine
           </div>
@@ -213,13 +213,13 @@ export default function IntelligencePage() {
             {status?.classifier?.note}
           </p>
           {status?.classifier?.auxiliary_ml_model && (
-            <div className="text-[11.5px] text-[#0A0A0A] bg-[#F5F5F3] border border-canvas-border rounded-sm p-2 mt-2">
+            <div className="text-[11.5px] text-[#0F172A] bg-[#F1F5F9] border border-canvas-border rounded-lg p-2 mt-2">
               <strong>Aux ML:</strong> {status.classifier.auxiliary_ml_model.model_id} (
               {status.classifier.auxiliary_ml_model.available ? "Loaded" : "Unavailable"}) — {status.classifier.auxiliary_ml_model.scope}
             </div>
           )}
         </div>
-        <div className="bg-white border border-canvas-border rounded-sm p-5">
+        <div className="bg-white border border-canvas-border rounded-lg p-5">
           <div className="text-[11px] uppercase tracking-wider font-semibold text-ink-secondary">
             Speaker Handling / Diarization
           </div>
@@ -233,7 +233,7 @@ export default function IntelligencePage() {
       </div>
 
       {/* Interactive Contextual Evaluation Sandbox */}
-      <section className="bg-white border border-canvas-border rounded-sm p-6">
+      <section className="bg-white border border-canvas-border rounded-lg p-6">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amberx" />
           <h2 className="text-[15px] font-semibold text-ink">
@@ -249,27 +249,27 @@ export default function IntelligencePage() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={2}
-            className="flex-1 px-3.5 py-2.5 bg-canvas border border-canvas-border rounded-sm text-sm focus:outline-none focus:border-obsidian"
+            className="flex-1 px-3.5 py-2.5 bg-canvas border border-canvas-border rounded-lg text-sm focus:outline-none focus:border-obsidian"
             placeholder="Enter a statement in English, ಕನ್ನಡ, हिन्दी, or mixed language…"
           />
           <button
             type="button"
             disabled={loading}
             onClick={() => evaluate()}
-            className="px-5 py-2.5 bg-obsidian hover:bg-obsidian-soft text-white text-sm font-medium rounded-sm shrink-0"
+            className="px-5 py-2.5 bg-obsidian hover:bg-obsidian-soft text-white text-sm font-medium rounded-lg shrink-0"
           >
             {loading ? "Analysing…" : "Evaluate Context"}
           </button>
         </div>
 
         {evalError && (
-          <div className="mt-3 p-3 bg-critical-soft border border-critical/35 rounded-sm text-[12.5px] text-critical-dark">
+          <div className="mt-3 p-3 bg-critical-soft border border-critical/35 rounded-lg text-[12.5px] text-critical-dark">
             {evalError}
           </div>
         )}
 
         {result && (
-          <div className="mt-5 p-4 bg-canvas border border-canvas-border rounded-sm grid md:grid-cols-12 gap-4">
+          <div className="mt-5 p-4 bg-canvas border border-canvas-border rounded-lg grid md:grid-cols-12 gap-4">
             <div className="md:col-span-4 space-y-2 border-b md:border-b-0 md:border-r border-canvas-border pb-3 md:pb-0 md:pr-4">
               <div className="text-[11px] uppercase tracking-wider text-ink-secondary font-semibold">
                 Detected Language
@@ -315,7 +315,7 @@ export default function IntelligencePage() {
             <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink">
               View standardized Module 3 JSON output
             </summary>
-            <pre className="mt-2 p-3 bg-[#15241B] text-[#E6ECE7] rounded-sm overflow-x-auto text-[11px] font-mono">
+            <pre className="mt-2 p-3 bg-[#15241B] text-[#E6ECE7] rounded-lg overflow-x-auto text-[11px] font-mono">
               {JSON.stringify(stdJson, null, 2)}
             </pre>
           </details>
@@ -323,7 +323,7 @@ export default function IntelligencePage() {
       </section>
 
       {/* Officer Human Review Queue (Confirm / Dismiss / Correct) */}
-      <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
+      <section className="bg-white border border-canvas-border rounded-lg overflow-hidden">
         <div className="px-5 py-3.5 border-b border-canvas-border flex items-center justify-between gap-2">
           <div>
             <h2 className="text-[14.5px] font-semibold text-ink">
@@ -389,14 +389,14 @@ export default function IntelligencePage() {
                       <button
                         type="button"
                         onClick={() => submitReview(d.id, "CONFIRM")}
-                        className="px-2 py-1 rounded-sm bg-[#EAF3ED] text-[#254C33] hover:bg-[#D5E9DC] text-[11.5px] font-semibold inline-flex items-center gap-1"
+                        className="px-2 py-1 rounded-lg bg-[#EAF3ED] text-[#254C33] hover:bg-[#D5E9DC] text-[11.5px] font-semibold inline-flex items-center gap-1"
                       >
                         <Check className="w-3 h-3" /> Confirm
                       </button>
                       <button
                         type="button"
                         onClick={() => submitReview(d.id, "DISMISS")}
-                        className="px-2 py-1 rounded-sm bg-[#FCECEC] text-[#8A2424] hover:bg-[#F7D7D7] text-[11.5px] font-semibold inline-flex items-center gap-1"
+                        className="px-2 py-1 rounded-lg bg-[#FCECEC] text-[#8A2424] hover:bg-[#F7D7D7] text-[11.5px] font-semibold inline-flex items-center gap-1"
                       >
                         <X className="w-3 h-3" /> Dismiss
                       </button>
@@ -407,7 +407,7 @@ export default function IntelligencePage() {
                           setCorrPrio(d.priority || "MEDIUM");
                           setCorrNotes("");
                         }}
-                        className="px-2 py-1 rounded-sm bg-[#FAF6E6] border border-[#E2DCC5] text-[#36462E] text-[11.5px] font-semibold inline-flex items-center gap-1"
+                        className="px-2 py-1 rounded-lg bg-[#FAF6E6] border border-[#E2DCC5] text-[#36462E] text-[11.5px] font-semibold inline-flex items-center gap-1"
                       >
                         <Edit3 className="w-3 h-3" /> Correct
                       </button>
@@ -422,7 +422,7 @@ export default function IntelligencePage() {
 
       {correctTarget && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-canvas-border rounded-sm shadow-xl w-full max-w-md p-5 space-y-3 text-[13px]">
+          <div className="bg-white border border-canvas-border rounded-lg shadow-xl w-full max-w-md p-5 space-y-3 text-[13px]">
             <div className="flex items-center justify-between font-semibold text-ink">
               <span>Correct Flagged Classification</span>
               <button type="button" onClick={() => setCorrectTarget(null)}>
@@ -435,7 +435,7 @@ export default function IntelligencePage() {
               <select
                 value={corrCat}
                 onChange={(e) => setCorrCat(e.target.value)}
-                className="w-full px-2.5 py-2 border border-canvas-border rounded-sm bg-canvas"
+                className="w-full px-2.5 py-2 border border-canvas-border rounded-lg bg-canvas"
               >
                 {MODULE3_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{c}</option>
@@ -447,7 +447,7 @@ export default function IntelligencePage() {
               <select
                 value={corrPrio}
                 onChange={(e) => setCorrPrio(e.target.value)}
-                className="w-full px-2.5 py-2 border border-canvas-border rounded-sm bg-canvas"
+                className="w-full px-2.5 py-2 border border-canvas-border rounded-lg bg-canvas"
               >
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
@@ -462,11 +462,11 @@ export default function IntelligencePage() {
                 value={corrNotes}
                 onChange={(e) => setCorrNotes(e.target.value)}
                 placeholder="Reason for correction…"
-                className="w-full px-2.5 py-2 border border-canvas-border rounded-sm bg-canvas"
+                className="w-full px-2.5 py-2 border border-canvas-border rounded-lg bg-canvas"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setCorrectTarget(null)} className="px-3 py-1.5 border rounded-sm">Cancel</button>
+              <button type="button" onClick={() => setCorrectTarget(null)} className="px-3 py-1.5 border rounded-lg">Cancel</button>
               <button
                 type="button"
                 onClick={() =>
@@ -476,7 +476,7 @@ export default function IntelligencePage() {
                     officer_remarks: corrNotes,
                   })
                 }
-                className="px-4 py-1.5 bg-obsidian text-white font-semibold rounded-sm"
+                className="px-4 py-1.5 bg-obsidian text-white font-semibold rounded-lg"
               >
                 Save Correction
               </button>
@@ -486,11 +486,11 @@ export default function IntelligencePage() {
       )}
 
       {/* Ethical Guardrails & ML Training Readiness */}
-      <div className="bg-[#F5F5F3] text-[#1D2418] p-5 rounded-sm border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#F1F5F9] text-[#1D2418] p-5 rounded-lg border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 text-[#0A0A0A] shrink-0 mt-0.5" />
+          <ShieldCheck className="w-5 h-5 text-[#0F172A] shrink-0 mt-0.5" />
           <div className="text-[12.5px] leading-relaxed">
-            <div className="font-semibold text-[#0A0A0A]">Training Readiness</div>
+            <div className="font-semibold text-[#0F172A]">Training Readiness</div>
             {status?.training_readiness && (
               <div className="mt-0.5 font-mono text-[11px] text-[#525E49]">
                 Reviewed Detections: {status.training_readiness.human_reviewed_detections} · Annotation Studio Items:{" "}
@@ -501,7 +501,7 @@ export default function IntelligencePage() {
         </div>
         <a
           href="/annotations"
-          className="px-3.5 py-2 bg-[#153523] hover:bg-[#0F2619] text-white text-[12px] font-semibold rounded-sm shrink-0 text-center"
+          className="px-3.5 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold rounded-lg shrink-0 text-center transition-colors"
         >
           Open Annotation Studio →
         </a>

@@ -161,10 +161,10 @@ interface HistoryResponse {
 
 function reviewBadge(status?: string) {
   const s = (status || "NONE").toUpperCase();
-  if (s === "PENDING_REVIEW") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-[#FCECEC] text-[#8A2424]">Pending Review</span>;
-  if (s === "IN_REVIEW") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-[#FEF2DA] text-[#8A4D09]">In Review</span>;
-  if (s === "REVIEWED") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-[#EAF3ED] text-[#254C33]">Reviewed</span>;
-  return <span className="px-2 py-0.5 text-[11px] font-medium rounded-sm bg-[#F3F2EC] text-[#66766B]">No Flags</span>;
+  if (s === "PENDING_REVIEW") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-lg bg-[#FCECEC] text-[#8A2424]">Pending Review</span>;
+  if (s === "IN_REVIEW") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-lg bg-[#FEF2DA] text-[#8A4D09]">In Review</span>;
+  if (s === "REVIEWED") return <span className="px-2 py-0.5 text-[11px] font-semibold rounded-lg bg-[#EAF3ED] text-[#254C33]">Reviewed</span>;
+  return <span className="px-2 py-0.5 text-[11px] font-medium rounded-lg bg-[#F3F2EC] text-[#66766B]">No Flags</span>;
 }
 
 export default function VisitorHistoryPage() {
@@ -358,7 +358,7 @@ export default function VisitorHistoryPage() {
               type="button"
               disabled={seedingDemo}
               onClick={handleSeedDemo}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF6E6] border border-[#3B82F6] hover:bg-[#F3EBD0] text-[#36462E] text-[12px] font-semibold rounded-sm disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF6E6] border border-[#3B82F6] hover:bg-[#F3EBD0] text-[#36462E] text-[12px] font-semibold rounded-lg disabled:opacity-50"
             >
               {seedingDemo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[#B88C28]" />}
               {seedingDemo ? "Loading 5-Visit Demo…" : "Load 5-Visit Jury Demo"}
@@ -366,7 +366,7 @@ export default function VisitorHistoryPage() {
           )}
           <Link
             href="/recordings"
-            className="px-3 py-1.5 bg-white border border-canvas-border hover:border-obsidian rounded-sm text-[12.5px] font-medium text-ink"
+            className="px-3 py-1.5 bg-white border border-canvas-border hover:border-obsidian rounded-lg text-[12.5px] font-medium text-ink"
           >
             Recorded Audio Analysis
           </Link>
@@ -374,20 +374,20 @@ export default function VisitorHistoryPage() {
       </div>
 
       {demoNotice && (
-        <div className="p-3 bg-[#EAF3ED] border border-[#B6D6C1] text-[12.5px] text-[#254C33] rounded-sm">
+        <div className="p-3 bg-[#EAF3ED] border border-[#B6D6C1] text-[12.5px] text-[#254C33] rounded-lg">
           {demoNotice}
         </div>
       )}
 
       {error && (
-        <div className="p-3 bg-critical-soft border border-critical/30 text-[12.5px] text-critical-dark rounded-sm flex items-center gap-2">
+        <div className="p-3 bg-critical-soft border border-critical/30 text-[12.5px] text-critical-dark rounded-lg flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* 1. Prisoner Search & Selection */}
-      <section className="bg-white border border-canvas-border rounded-sm p-4 space-y-3">
+      <section className="bg-white border border-canvas-border rounded-lg p-4 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="text-[12px] font-semibold uppercase tracking-wider text-ink-secondary">
             1. Select Prisoner (Search by Name or Prisoner ID)
@@ -398,7 +398,7 @@ export default function VisitorHistoryPage() {
               value={prisonerSearch}
               onChange={(e) => setPrisonerSearch(e.target.value)}
               placeholder="Search name or ID (e.g. KPR-DEMO-501)…"
-              className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-canvas-border rounded-sm text-[13px] focus:outline-none focus:border-obsidian"
+              className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-canvas-border rounded-lg text-[13px] focus:outline-none focus:border-obsidian"
             />
           </div>
         </div>
@@ -408,7 +408,7 @@ export default function VisitorHistoryPage() {
             <Loader2 className="w-3.5 h-3.5 animate-spin" /> Searching prisoner records…
           </div>
         ) : prisoners.length === 0 ? (
-          <div className="p-4 bg-canvas border border-canvas-border rounded-sm text-[12.5px] text-ink-secondary">
+          <div className="p-4 bg-canvas border border-canvas-border rounded-lg text-[12.5px] text-ink-secondary">
             No matching prisoners found. {isAdmin ? "Click 'Load 5-Visit Jury Demo' above or register prisoners first." : ""}
           </div>
         ) : (
@@ -425,7 +425,7 @@ export default function VisitorHistoryPage() {
                     setSelectedVisitId("");
                     setPlaying(false);
                   }}
-                  className={`text-left p-3 rounded-sm border transition-colors ${
+                  className={`text-left p-3 rounded-lg border transition-colors ${
                     active
                       ? "bg-[#FAF6E6] border-[#4A5D3F] ring-1 ring-[#4A5D3F]"
                       : "bg-canvas border-canvas-border hover:border-obsidian/40"
@@ -433,7 +433,7 @@ export default function VisitorHistoryPage() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11.5px] font-semibold text-[#36462E]">{p.prisoner_code}</span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-sm bg-white border border-canvas-border text-ink-secondary">
+                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-lg bg-white border border-canvas-border text-ink-secondary">
                       {p.visit_count} visit{p.visit_count !== 1 ? "s" : ""}
                     </span>
                   </div>
@@ -451,7 +451,7 @@ export default function VisitorHistoryPage() {
       {history && (
         <>
           {/* 2. Date Range & Transcript Search Filters */}
-          <section className="bg-white border border-canvas-border rounded-sm p-4 space-y-3">
+          <section className="bg-white border border-canvas-border rounded-lg p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-secondary mr-1 inline-flex items-center gap-1">
@@ -467,7 +467,7 @@ export default function VisitorHistoryPage() {
                     key={opt.key}
                     type="button"
                     onClick={() => setRangePreset(opt.key)}
-                    className={`px-3 py-1.5 rounded-sm text-[12.5px] font-medium border transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg text-[12.5px] font-medium border transition-colors ${
                       rangePreset === opt.key
                         ? "bg-obsidian text-white border-obsidian"
                         : "bg-canvas text-ink border-canvas-border hover:border-obsidian/40"
@@ -492,12 +492,12 @@ export default function VisitorHistoryPage() {
                     value={transcriptInput}
                     onChange={(e) => setTranscriptInput(e.target.value)}
                     placeholder="Search transcript text (English or ಕನ್ನಡ)…"
-                    className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-canvas-border rounded-sm text-[12.5px] focus:outline-none focus:border-obsidian"
+                    className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-canvas-border rounded-lg text-[12.5px] focus:outline-none focus:border-obsidian"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-3 py-1.5 bg-[#153523] hover:bg-[#1E4A31] text-white text-[12px] font-medium rounded-sm"
+                  className="px-3 py-1.5 bg-[#153523] hover:bg-[#1E4A31] text-white text-[12px] font-medium rounded-lg"
                 >
                   Search
                 </button>
@@ -508,7 +508,7 @@ export default function VisitorHistoryPage() {
                       setTranscriptInput("");
                       setActiveTranscriptQuery("");
                     }}
-                    className="px-2.5 py-1.5 bg-canvas border border-canvas-border text-[12px] rounded-sm"
+                    className="px-2.5 py-1.5 bg-canvas border border-canvas-border text-[12px] rounded-lg"
                   >
                     Clear
                   </button>
@@ -523,14 +523,14 @@ export default function VisitorHistoryPage() {
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="px-2.5 py-1 bg-canvas border border-canvas-border rounded-sm"
+                  className="px-2.5 py-1 bg-canvas border border-canvas-border rounded-lg"
                 />
                 <label className="text-ink-secondary font-medium ml-2">To (IST):</label>
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="px-2.5 py-1 bg-canvas border border-canvas-border rounded-sm"
+                  className="px-2.5 py-1 bg-canvas border border-canvas-border rounded-lg"
                 />
               </div>
             )}
@@ -543,7 +543,7 @@ export default function VisitorHistoryPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedVisitorId("")}
-                  className={`px-2.5 py-1 rounded-sm text-[12px] font-medium border ${
+                  className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border ${
                     !selectedVisitorId
                       ? "bg-[#153523] text-white border-[#153523]"
                       : "bg-canvas text-ink border-canvas-border hover:border-obsidian/40"
@@ -556,7 +556,7 @@ export default function VisitorHistoryPage() {
                     key={vs.visitor_id}
                     type="button"
                     onClick={() => setSelectedVisitorId(vs.visitor_id)}
-                    className={`px-2.5 py-1 rounded-sm text-[12px] font-medium border ${
+                    className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border ${
                       selectedVisitorId === vs.visitor_id
                         ? "bg-[#153523] text-white border-[#153523]"
                         : "bg-canvas text-ink border-canvas-border hover:border-obsidian/40"
@@ -571,7 +571,7 @@ export default function VisitorHistoryPage() {
 
           {/* 3. Dynamic Summary Metrics */}
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white border border-canvas-border rounded-sm p-4 flex items-center justify-between">
+            <div className="bg-white border border-canvas-border rounded-lg p-4 flex items-center justify-between">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                   Unique Visitors
@@ -583,12 +583,12 @@ export default function VisitorHistoryPage() {
                   Each Visitor ID counted once
                 </div>
               </div>
-              <div className="w-10 h-10 rounded-sm bg-[#FAF6E6] border border-[#E2DCC5] flex items-center justify-center text-[#36462E]">
+              <div className="w-10 h-10 rounded-lg bg-[#FAF6E6] border border-[#E2DCC5] flex items-center justify-center text-[#36462E]">
                 <UserCheck className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="bg-white border border-canvas-border rounded-sm p-4 flex items-center justify-between">
+            <div className="bg-white border border-canvas-border rounded-lg p-4 flex items-center justify-between">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                   Total Visits
@@ -600,12 +600,12 @@ export default function VisitorHistoryPage() {
                   Each visit counted separately
                 </div>
               </div>
-              <div className="w-10 h-10 rounded-sm bg-[#FAF6E6] border border-[#E2DCC5] flex items-center justify-center text-[#36462E]">
+              <div className="w-10 h-10 rounded-lg bg-[#FAF6E6] border border-[#E2DCC5] flex items-center justify-center text-[#36462E]">
                 <Users className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="bg-white border border-canvas-border rounded-sm p-4 flex items-center justify-between">
+            <div className="bg-white border border-canvas-border rounded-lg p-4 flex items-center justify-between">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                   Available Recordings
@@ -617,7 +617,7 @@ export default function VisitorHistoryPage() {
                   Authorised conversation audio
                 </div>
               </div>
-              <div className="w-10 h-10 rounded-sm bg-[#FAF6E6] border border-[#E2DCC5] flex items-center justify-center text-[#36462E]">
+              <div className="w-10 h-10 rounded-lg bg-[#FAF6E6] border border-[#E2DCC5] flex items-center justify-center text-[#36462E]">
                 <FileAudio className="w-5 h-5" />
               </div>
             </div>
@@ -625,7 +625,7 @@ export default function VisitorHistoryPage() {
 
           {/* 4. Transcript Search Matches across Visits */}
           {activeTranscriptQuery && (
-            <section className="bg-white border border-[#3B82F6] rounded-sm overflow-hidden">
+            <section className="bg-white border border-[#3B82F6] rounded-lg overflow-hidden">
               <div className="px-4 py-2.5 bg-[#FAF6E6] border-b border-[#E2DCC5] flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-[#36462E]">
                   Transcript Search Results for “{activeTranscriptQuery}” ({history.transcript_matches.length})
@@ -664,7 +664,7 @@ export default function VisitorHistoryPage() {
                             e.stopPropagation();
                             handleOpenMatch(m);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-obsidian text-white rounded-sm text-[11.5px] font-mono"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-obsidian text-white rounded-lg text-[11.5px] font-mono"
                         >
                           <Play className="w-3 h-3" /> {formatDuration(m.start_time_sec)}
                         </button>
@@ -679,7 +679,7 @@ export default function VisitorHistoryPage() {
           {/* 5. Visit List & Selected Visit Conversation Detail */}
           <div className="grid lg:grid-cols-12 gap-6">
             {/* Visit List */}
-            <div className="lg:col-span-5 bg-white border border-canvas-border rounded-sm overflow-hidden">
+            <div className="lg:col-span-5 bg-white border border-canvas-border rounded-lg overflow-hidden">
               <div className="px-4 py-3 bg-[#FAF6E6] border-b border-canvas-border flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-[#36462E]">
                   Visits for {history.prisoner.full_name} ({history.visits.length})
@@ -716,7 +716,7 @@ export default function VisitorHistoryPage() {
                               {v.assignment_code}
                             </span>
                             {v.is_demo_data && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#FEF2DA] text-[#8A4D09] rounded-sm">
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#FEF2DA] text-[#8A4D09] rounded-lg">
                                 DEMO
                               </span>
                             )}
@@ -736,7 +736,7 @@ export default function VisitorHistoryPage() {
                         <div className="mt-2 flex items-center gap-2 flex-wrap">
                           {v.recording ? (
                             <>
-                              <span className="text-[11px] font-mono px-1.5 py-0.5 bg-[#EAF3ED] text-[#254C33] rounded-sm">
+                              <span className="text-[11px] font-mono px-1.5 py-0.5 bg-[#EAF3ED] text-[#254C33] rounded-lg">
                                 Audio {formatDuration(v.recording.duration_seconds)}
                               </span>
                               {v.recording.highest_priority && (
@@ -758,11 +758,11 @@ export default function VisitorHistoryPage() {
             {/* Selected Visit Detail + Audio Player + Transcript */}
             <div className="lg:col-span-7">
               {!selectedVisit ? (
-                <div className="bg-white border border-canvas-border rounded-sm p-10 text-center text-sm text-ink-secondary">
+                <div className="bg-white border border-canvas-border rounded-lg p-10 text-center text-sm text-ink-secondary">
                   Select a visit from the list to inspect the visitor details, audio recording, and timestamped transcript.
                 </div>
               ) : (
-                <div className="bg-white border border-canvas-border rounded-sm p-5 space-y-5">
+                <div className="bg-white border border-canvas-border rounded-lg p-5 space-y-5">
                   <div className="border-b border-canvas-border pb-4 flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -771,7 +771,7 @@ export default function VisitorHistoryPage() {
                         </span>
                         <StatusBadge status={selectedVisit.status} />
                         {selectedVisit.is_demo_data && (
-                          <span className="px-2 py-0.5 text-[10.5px] font-bold bg-[#FEF2DA] text-[#8A4D09] rounded-sm">
+                          <span className="px-2 py-0.5 text-[10.5px] font-bold bg-[#FEF2DA] text-[#8A4D09] rounded-lg">
                             SYNTHETIC DEMO RECORD
                           </span>
                         )}
@@ -791,7 +791,7 @@ export default function VisitorHistoryPage() {
                   </div>
 
                   {!selectedRec ? (
-                    <div className="p-8 bg-canvas border border-canvas-border rounded-sm text-center text-sm text-ink-secondary">
+                    <div className="p-8 bg-canvas border border-canvas-border rounded-lg text-center text-sm text-ink-secondary">
                       No authorised conversation recording is attached to this visit.
                     </div>
                   ) : (
@@ -823,7 +823,7 @@ export default function VisitorHistoryPage() {
                       </div>
 
                       {/* Protected Audio Player */}
-                      <div className="bg-[#FAF6E6] border border-[#E2DCC5] rounded-sm p-4">
+                      <div className="bg-[#FAF6E6] border border-[#E2DCC5] rounded-lg p-4">
                         {selectedRec.has_audio_file && (
                           <audio
                             key={selectedRec.id}
@@ -869,7 +869,7 @@ export default function VisitorHistoryPage() {
                                 setPlaying(true);
                               }
                             }}
-                            className="w-9 h-9 rounded-sm bg-obsidian text-white flex items-center justify-center shrink-0 disabled:opacity-40"
+                            className="w-9 h-9 rounded-lg bg-obsidian text-white flex items-center justify-center shrink-0 disabled:opacity-40"
                             aria-label={playing ? "Pause audio" : "Play audio"}
                           >
                             {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
@@ -911,7 +911,7 @@ export default function VisitorHistoryPage() {
                       </div>
 
                       {/* Timestamped Transcript */}
-                      <div className="border border-canvas-border rounded-sm overflow-hidden">
+                      <div className="border border-canvas-border rounded-lg overflow-hidden">
                         <div className="px-4 py-2.5 bg-canvas border-b border-canvas-border flex items-center justify-between">
                           <span className="text-[12.5px] font-semibold text-ink">
                             Timestamped Transcript ({selectedRec.segments.length})
@@ -963,7 +963,7 @@ export default function VisitorHistoryPage() {
                                 <p className="mt-1.5 text-[14px] leading-relaxed text-ink">{seg.text}</p>
 
                                 {seg.detection && seg.detection.category_code !== "ROUTINE" && (
-                                  <div className="mt-2 p-2.5 bg-white border border-canvas-border rounded-sm text-[12px] space-y-1">
+                                  <div className="mt-2 p-2.5 bg-white border border-canvas-border rounded-lg text-[12px] space-y-1">
                                     <div className="font-semibold text-critical-dark">
                                       AI Flag: {seg.detection.category_name} ({seg.detection.priority})
                                     </div>

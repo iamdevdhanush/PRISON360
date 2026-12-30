@@ -98,8 +98,8 @@ function GateCheckinInner() {
 
   return (
     <div className="min-h-screen bg-[#F6F6F4] flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white border border-[#E0E0DA] rounded-lg shadow-lg overflow-hidden">
-        <div className="bg-[#0A0A0A] text-white px-5 py-4 flex items-center gap-3">
+      <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-lg shadow-lg overflow-hidden">
+        <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center gap-3">
           <div className="w-9 h-9 rounded bg-[#141414] border border-[#3B82F6]/50 flex items-center justify-center shrink-0">
             <Shield className="w-5 h-5 text-[#3B82F6]" />
           </div>
@@ -125,13 +125,13 @@ function GateCheckinInner() {
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="Paste or scan Gate Pass token (GP-...)"
-                className="w-full pl-9 pr-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] font-mono focus:outline-none focus:border-[#0A0A0A]"
+                className="w-full pl-9 pr-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[13px] font-mono focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
             <button
               type="submit"
               disabled={loading || !token.trim()}
-              className="px-3.5 py-2 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-white text-[13px] font-semibold rounded disabled:opacity-50"
+              className="px-3.5 py-2 bg-[#0F172A] hover:bg-[#1A1A1A] text-white text-[13px] font-semibold rounded disabled:opacity-50"
             >
               Verify
             </button>
@@ -160,30 +160,30 @@ function GateCheckinInner() {
           {info && (
             <div className="space-y-3 border border-[#E5E5E0] bg-[#FAF9F5] rounded-lg p-4 text-[13px]">
               <div className="flex items-center justify-between border-b border-[#E5E5E0] pb-2">
-                <span className="font-mono font-bold text-[#0A0A0A]">{info.assignment_code}</span>
-                <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-[#0A0A0A] text-white">
+                <span className="font-mono font-bold text-[#0F172A]">{info.assignment_code}</span>
+                <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-[#0F172A] text-white">
                   {info.status}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2.5 text-[12.5px]">
                 <div>
                   <div className="text-[10.5px] uppercase tracking-wider text-[#737373] font-semibold">Visitor</div>
-                  <div className="font-semibold text-[#0A0A0A]">{info.visitor_name}</div>
+                  <div className="font-semibold text-[#0F172A]">{info.visitor_name}</div>
                   <div className="text-[11px] text-[#525252]">ID: {info.visitor_id_proof_type}</div>
                 </div>
                 <div>
                   <div className="text-[10.5px] uppercase tracking-wider text-[#737373] font-semibold">Prisoner</div>
-                  <div className="font-semibold text-[#0A0A0A]">{info.prisoner_name}</div>
+                  <div className="font-semibold text-[#0F172A]">{info.prisoner_name}</div>
                   <div className="text-[11px] font-mono text-[#525252]">{info.prisoner_code}</div>
                 </div>
                 <div>
                   <div className="text-[10.5px] uppercase tracking-wider text-[#737373] font-semibold">Booth / Room</div>
-                  <div className="font-semibold text-[#0A0A0A]">Room {info.room_number}</div>
+                  <div className="font-semibold text-[#0F172A]">Room {info.room_number}</div>
                   <div className="text-[11px] text-[#525252]">{info.room_location}</div>
                 </div>
                 <div>
                   <div className="text-[10.5px] uppercase tracking-wider text-[#737373] font-semibold">Escort Constable</div>
-                  <div className="font-semibold text-[#0A0A0A]">{info.constable_name}</div>
+                  <div className="font-semibold text-[#0F172A]">{info.constable_name}</div>
                 </div>
               </div>
               <div className="pt-2 border-t border-[#E5E5E0] text-[12px] text-[#525252]">
@@ -206,7 +206,7 @@ function GateCheckinInner() {
                   type="button"
                   disabled={checkingIn || closed}
                   onClick={handleCheckin}
-                  className="w-full py-2.5 px-4 bg-[#153523] hover:bg-[#1E4A31] disabled:opacity-50 text-white font-semibold rounded flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white font-semibold rounded-lg flex items-center justify-center gap-2 transition-colors"
                 >
                   {checkingIn ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

@@ -145,7 +145,7 @@ export default function PrisonersPage() {
           {isGlobalAdmin && (
             <button
               onClick={() => setShowPrisonModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium bg-white border border-canvas-border hover:border-obsidian text-ink rounded-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium bg-white border border-canvas-border hover:border-obsidian text-ink rounded-lg"
             >
               <Building2 className="w-4 h-4" /> Manage Prisons
             </button>
@@ -160,7 +160,7 @@ export default function PrisonersPage() {
                   setShowRegisterModal(true);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-obsidian hover:bg-obsidian-soft text-white text-[13px] font-medium rounded-sm"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-obsidian hover:bg-obsidian-soft text-white text-[13px] font-medium rounded-lg"
             >
               <Plus className="w-4 h-4 text-amberx" /> Register Prisoner
             </button>
@@ -169,7 +169,7 @@ export default function PrisonersPage() {
       </div>
 
       {feedback && (
-        <div className={`px-4 py-2.5 rounded-sm border text-[13px] flex items-center gap-2 ${
+        <div className={`px-4 py-2.5 rounded-lg border text-[13px] flex items-center gap-2 ${
           feedback.type === "ok"
             ? "bg-success-soft border-success/30 text-success-dark"
             : "bg-critical-soft border-critical/30 text-critical-dark"
@@ -187,14 +187,14 @@ export default function PrisonersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, Prisoner ID, reference, or block…"
-            className="w-full pl-8 pr-3 py-2 bg-white border border-canvas-border rounded-sm text-[13px] focus:outline-none focus:border-obsidian"
+            className="w-full pl-8 pr-3 py-2 bg-white border border-canvas-border rounded-lg text-[13px] focus:outline-none focus:border-obsidian"
           />
         </div>
         {prisons.length > 1 && (
           <select
             value={prisonFilter}
             onChange={(e) => setPrisonFilter(e.target.value)}
-            className="px-3 py-2 bg-white border border-canvas-border rounded-sm text-[13px]"
+            className="px-3 py-2 bg-white border border-canvas-border rounded-lg text-[13px]"
           >
             <option value="">All Prisons</option>
             {prisons.map((p) => (
@@ -205,7 +205,7 @@ export default function PrisonersPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 bg-white border border-canvas-border rounded-sm text-[13px]"
+          className="px-3 py-2 bg-white border border-canvas-border rounded-lg text-[13px]"
         >
           <option value="">All Statuses</option>
           <option value="ACTIVE">Active</option>
@@ -216,7 +216,7 @@ export default function PrisonersPage() {
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white border border-canvas-border rounded-sm overflow-x-auto">
+      <div className="bg-white border border-canvas-border rounded-lg overflow-x-auto">
         {loading ? (
           <div className="p-10 text-center text-sm text-ink-secondary">Loading directory…</div>
         ) : prisoners.length === 0 ? (
@@ -269,7 +269,7 @@ export default function PrisonersPage() {
                     {p.approved_contact_count} / {p.contact_count} approved
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`text-[11px] font-medium px-2 py-0.5 rounded-sm border ${
+                    <span className={`text-[11px] font-medium px-2 py-0.5 rounded-lg border ${
                       p.calling_allowed
                         ? "bg-success-soft text-success-dark border-success/30"
                         : "bg-critical-soft text-critical-dark border-critical/30"
@@ -280,7 +280,7 @@ export default function PrisonersPage() {
                   <td className="px-5 py-3 text-right whitespace-nowrap space-x-2">
                     <Link
                       href={`/prisoners/${p.id}/360`}
-                      className="text-[11.5px] font-semibold text-[#153523] hover:underline"
+                      className="text-[11.5px] font-semibold text-[#1D4ED8] hover:underline"
                     >
                       360°
                     </Link>
@@ -296,29 +296,29 @@ export default function PrisonersPage() {
       {/* Register Prisoner Modal */}
       {showRegisterModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleRegisterPrisoner} className="w-full max-w-lg bg-white border border-canvas-border rounded-sm shadow-xl p-6 space-y-4">
+          <form onSubmit={handleRegisterPrisoner} className="w-full max-w-lg bg-white border border-canvas-border rounded-lg shadow-xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-ink">Register Prisoner</h2>
               <button type="button" onClick={() => setShowRegisterModal(false)} className="text-ink-secondary hover:text-ink"><X className="w-4 h-4" /></button>
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
-              <input required value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Full name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <input required value={rRef} onChange={(e) => setRRef(e.target.value)} placeholder="Official reference number" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] font-mono" />
-              <select required value={rPrisonId} onChange={(e) => setRPrisonId(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
+              <input required value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Full name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <input required value={rRef} onChange={(e) => setRRef(e.target.value)} placeholder="Official reference number" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] font-mono" />
+              <select required value={rPrisonId} onChange={(e) => setRPrisonId(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]">
                 {prisons.map((p) => (
                   <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
                 ))}
               </select>
-              <input value={rBlock} onChange={(e) => setRBlock(e.target.value)} placeholder="Block / Ward" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
+              <input value={rBlock} onChange={(e) => setRBlock(e.target.value)} placeholder="Block / Ward" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
               <div className="sm:col-span-2">
                 <label className="block text-[11.5px] text-ink-secondary mb-1">Admission Date (optional)</label>
-                <input type="date" value={rAdmission} onChange={(e) => setRAdmission(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
+                <input type="date" value={rAdmission} onChange={(e) => setRAdmission(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
               </div>
-              <textarea value={rNotes} onChange={(e) => setRNotes(e.target.value)} rows={2} placeholder="Administrative notes (avoid unnecessary personal data)" className="sm:col-span-2 px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
+              <textarea value={rNotes} onChange={(e) => setRNotes(e.target.value)} rows={2} placeholder="Administrative notes (avoid unnecessary personal data)" className="sm:col-span-2 px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
             </div>
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setShowRegisterModal(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-sm">Cancel</button>
-              <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">Save Record</button>
+              <button type="button" onClick={() => setShowRegisterModal(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-lg">Cancel</button>
+              <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg">Save Record</button>
             </div>
           </form>
         </div>
@@ -327,14 +327,14 @@ export default function PrisonersPage() {
       {/* Manage Prisons Modal */}
       {showPrisonModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg bg-white border border-canvas-border rounded-sm shadow-xl p-6 space-y-4">
+          <div className="w-full max-w-lg bg-white border border-canvas-border rounded-lg shadow-xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-ink">Prisons</h2>
               <button type="button" onClick={() => setShowPrisonModal(false)} className="text-ink-secondary hover:text-ink"><X className="w-4 h-4" /></button>
             </div>
 
             {prisons.length > 0 && (
-              <div className="divide-y divide-canvas-border border border-canvas-border rounded-sm max-h-48 overflow-y-auto">
+              <div className="divide-y divide-canvas-border border border-canvas-border rounded-lg max-h-48 overflow-y-auto">
                 {prisons.map((p) => (
                   <div key={p.id} className="px-3.5 py-2.5 flex items-center justify-between text-[13px]">
                     <div>
@@ -350,13 +350,13 @@ export default function PrisonersPage() {
             <form onSubmit={handleCreatePrison} className="space-y-3 pt-2 border-t border-canvas-border">
               <div className="text-[12px] font-semibold uppercase tracking-wider text-ink-secondary">Register New Prison</div>
               <div className="grid sm:grid-cols-2 gap-3">
-                <input required value={pCode} onChange={(e) => setPCode(e.target.value)} placeholder="Code (e.g. KP-BLR)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] font-mono" />
-                <input required value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Official prison name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
+                <input required value={pCode} onChange={(e) => setPCode(e.target.value)} placeholder="Code (e.g. KP-BLR)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] font-mono" />
+                <input required value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Official prison name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
               </div>
-              <input value={pLocation} onChange={(e) => setPLocation(e.target.value)} placeholder="City / District location" className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
+              <input value={pLocation} onChange={(e) => setPLocation(e.target.value)} placeholder="City / District location" className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setShowPrisonModal(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-sm">Close</button>
-                <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">Add Prison</button>
+                <button type="button" onClick={() => setShowPrisonModal(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-lg">Close</button>
+                <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg">Add Prison</button>
               </div>
             </form>
           </div>

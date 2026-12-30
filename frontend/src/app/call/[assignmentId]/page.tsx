@@ -440,7 +440,7 @@ export default function MobileVisitCallPage() {
   const isPrisoner = roleParam === "prisoner";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#05070B] via-[#0B1222] to-[#111111] text-white flex flex-col justify-between p-5">
+    <div className="min-h-screen bg-gradient-to-br from-[#05070B] via-[#0B1222] to-[#0F172A] text-white flex flex-col justify-between p-5">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       {/* Top Header */}

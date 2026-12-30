@@ -187,11 +187,11 @@ export default function PrisonerProfilePage() {
           <div className="flex items-center gap-2">
             <Link
               href={`/prisoners/${p.id}/360`}
-              className="text-[12px] font-semibold px-3 py-1.5 rounded-sm bg-[#153523] hover:bg-[#1E4A31] text-white"
+              className="text-[12px] font-semibold px-3 py-1.5 rounded-lg bg-[#153523] hover:bg-[#1E4A31] text-white"
             >
               Open 360° Dossier
             </Link>
-            <span className={`text-[12px] font-medium px-3 py-1.5 rounded-sm border ${
+            <span className={`text-[12px] font-medium px-3 py-1.5 rounded-lg border ${
               p.calling_allowed ? "bg-success-soft text-success-dark border-success/30" : "bg-critical-soft text-critical-dark border-critical/30"
             }`}>
               Calling: {p.calling_allowed ? "ALLOWED" : "RESTRICTED"}
@@ -201,7 +201,7 @@ export default function PrisonerProfilePage() {
       </div>
 
       {feedback && (
-        <div className={`px-4 py-2.5 rounded-sm border text-[13px] flex items-center gap-2 ${
+        <div className={`px-4 py-2.5 rounded-lg border text-[13px] flex items-center gap-2 ${
           feedback.type === "ok" ? "bg-success-soft border-success/30 text-success-dark" : "bg-critical-soft border-critical/30 text-critical-dark"
         }`}>
           {feedback.type === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
@@ -225,15 +225,15 @@ export default function PrisonerProfilePage() {
 
       {/* OVERVIEW */}
       {tab === "overview" && (
-        <form onSubmit={saveOverview} className="bg-white border border-canvas-border rounded-sm p-6 space-y-4">
+        <form onSubmit={saveOverview} className="bg-white border border-canvas-border rounded-lg p-6 space-y-4">
           <div className="grid sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-[11.5px] font-medium text-ink-secondary mb-1">Block / Ward</label>
-              <input disabled={!canManagePrisoner} value={blockEdit} onChange={(e) => setBlockEdit(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] disabled:opacity-70" />
+              <input disabled={!canManagePrisoner} value={blockEdit} onChange={(e) => setBlockEdit(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] disabled:opacity-70" />
             </div>
             <div>
               <label className="block text-[11.5px] font-medium text-ink-secondary mb-1">Record Status</label>
-              <select disabled={!canManagePrisoner} value={statusEdit} onChange={(e) => setStatusEdit(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] disabled:opacity-70">
+              <select disabled={!canManagePrisoner} value={statusEdit} onChange={(e) => setStatusEdit(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] disabled:opacity-70">
                 <option value="ACTIVE">Active</option>
                 <option value="TRANSFERRED">Transferred</option>
                 <option value="RELEASED">Released</option>
@@ -242,16 +242,16 @@ export default function PrisonerProfilePage() {
             </div>
             <div>
               <label className="block text-[11.5px] font-medium text-ink-secondary mb-1">Admission Date</label>
-              <div className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] text-ink-secondary">{p.admission_date || "Not recorded"}</div>
+              <div className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] text-ink-secondary">{p.admission_date || "Not recorded"}</div>
             </div>
           </div>
           <div>
             <label className="block text-[11.5px] font-medium text-ink-secondary mb-1">Administrative Notes</label>
-            <textarea disabled={!canManagePrisoner} rows={3} value={notesEdit} onChange={(e) => setNotesEdit(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] disabled:opacity-70" />
+            <textarea disabled={!canManagePrisoner} rows={3} value={notesEdit} onChange={(e) => setNotesEdit(e.target.value)} className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] disabled:opacity-70" />
           </div>
           {canManagePrisoner && (
             <div className="flex justify-end">
-              <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">Save Changes</button>
+              <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg">Save Changes</button>
             </div>
           )}
         </form>
@@ -261,7 +261,7 @@ export default function PrisonerProfilePage() {
       {tab === "contacts" && (
         <div className="space-y-4">
           {data.contacts_restricted ? (
-            <div className="bg-white border border-canvas-border rounded-sm p-8 text-center text-sm text-ink-secondary">
+            <div className="bg-white border border-canvas-border rounded-lg p-8 text-center text-sm text-ink-secondary">
               Your role does not have permission to view external contact details.
             </div>
           ) : (
@@ -271,29 +271,29 @@ export default function PrisonerProfilePage() {
                   Contacts marked <strong>Privileged Legal</strong> are protected and blocked from monitoring sessions.
                 </p>
                 {canManageContacts && (
-                  <button onClick={() => setShowAddContact((v) => !v)} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">
+                  <button onClick={() => setShowAddContact((v) => !v)} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg">
                     <Plus className="w-4 h-4 text-amberx" /> Add Contact
                   </button>
                 )}
               </div>
 
               {showAddContact && (
-                <form onSubmit={addContact} className="bg-white border border-canvas-border rounded-sm p-5 grid sm:grid-cols-3 gap-3">
-                  <input required value={cName} onChange={(e) => setCName(e.target.value)} placeholder="Contact name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-                  <input required value={cRel} onChange={(e) => setCRel(e.target.value)} placeholder="Relationship (e.g. Spouse, Counsel)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-                  <input value={cRef} onChange={(e) => setCRef(e.target.value)} placeholder="Verified contact reference" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] font-mono" />
+                <form onSubmit={addContact} className="bg-white border border-canvas-border rounded-lg p-5 grid sm:grid-cols-3 gap-3">
+                  <input required value={cName} onChange={(e) => setCName(e.target.value)} placeholder="Contact name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+                  <input required value={cRel} onChange={(e) => setCRel(e.target.value)} placeholder="Relationship (e.g. Spouse, Counsel)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+                  <input value={cRef} onChange={(e) => setCRef(e.target.value)} placeholder="Verified contact reference" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] font-mono" />
                   <label className="sm:col-span-2 flex items-center gap-2 text-[12.5px] text-ink-secondary cursor-pointer">
                     <input type="checkbox" checked={cLegal} onChange={(e) => setCLegal(e.target.checked)} />
                     Privileged Legal Communication (Exempt from monitoring)
                   </label>
                   <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setShowAddContact(false)} className="px-3 py-1.5 text-[12.5px] border border-canvas-border rounded-sm">Cancel</button>
-                    <button type="submit" className="px-3.5 py-1.5 bg-obsidian text-white text-[12.5px] font-medium rounded-sm">Save</button>
+                    <button type="button" onClick={() => setShowAddContact(false)} className="px-3 py-1.5 text-[12.5px] border border-canvas-border rounded-lg">Cancel</button>
+                    <button type="submit" className="px-3.5 py-1.5 bg-obsidian text-white text-[12.5px] font-medium rounded-lg">Save</button>
                   </div>
                 </form>
               )}
 
-              <div className="bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+              <div className="bg-white border border-canvas-border rounded-lg divide-y divide-canvas-border">
                 {data.contacts.length === 0 ? (
                   <EmptyState icon={UserCheck} title="No approved contacts" description="Add external contacts to track approval status, verification date, and calling permissions." />
                 ) : (
@@ -304,7 +304,7 @@ export default function PrisonerProfilePage() {
                           <span className="font-semibold text-ink">{c.contact_name}</span>
                           <span className="text-[12px] text-ink-secondary">({c.relationship_type})</span>
                           {c.is_legal_privileged && (
-                            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase px-1.5 py-0.5 bg-[#FAF3D6] border border-[#D9D3B8] text-[#0A0A0A] rounded-sm">
+                            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase px-1.5 py-0.5 bg-[#FAF3D6] border border-[#D9D3B8] text-[#0F172A] rounded-lg">
                               <Shield className="w-3 h-3" /> Privileged Legal
                             </span>
                           )}
@@ -316,10 +316,10 @@ export default function PrisonerProfilePage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <StatusBadge status={c.approval_status} />
                         {canManageContacts && c.approval_status !== "APPROVED" && (
-                          <button onClick={() => updateContact(c.id, { approval_status: "APPROVED", calling_permission_status: "ALLOWED" })} className="px-2.5 py-1 text-[12px] bg-success text-white rounded-sm">Approve</button>
+                          <button onClick={() => updateContact(c.id, { approval_status: "APPROVED", calling_permission_status: "ALLOWED" })} className="px-2.5 py-1 text-[12px] bg-success text-white rounded-lg">Approve</button>
                         )}
                         {canManageContacts && c.approval_status === "APPROVED" && (
-                          <button onClick={() => updateContact(c.id, { approval_status: "SUSPENDED", calling_permission_status: "BLOCKED" })} className="px-2.5 py-1 text-[12px] bg-critical-soft border border-critical/30 text-critical-dark rounded-sm">Suspend</button>
+                          <button onClick={() => updateContact(c.id, { approval_status: "SUSPENDED", calling_permission_status: "BLOCKED" })} className="px-2.5 py-1 text-[12px] bg-critical-soft border border-critical/30 text-critical-dark rounded-lg">Suspend</button>
                         )}
                       </div>
                     </div>
@@ -333,7 +333,7 @@ export default function PrisonerProfilePage() {
 
       {/* CALLING PERMISSIONS */}
       {tab === "calling" && (
-        <div className="bg-white border border-canvas-border rounded-sm p-6 space-y-4">
+        <div className="bg-white border border-canvas-border rounded-lg p-6 space-y-4">
           <div className="flex items-center gap-2.5">
             <Phone className="w-4 h-4 text-amberx" />
             <h2 className="text-[15px] text-ink">Current Status: {p.calling_allowed ? "Calling Allowed" : "Calling Restricted"}</h2>
@@ -344,12 +344,12 @@ export default function PrisonerProfilePage() {
             value={callReason}
             onChange={(e) => setCallReason(e.target.value)}
             placeholder="Reason for calling permission change (recorded in audit trail)…"
-            className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] disabled:opacity-70"
+            className="w-full px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] disabled:opacity-70"
           />
           {canManagePrisoner && (
             <div className="flex gap-2">
-              <button onClick={() => toggleCalling(true)} className="px-4 py-2 bg-success text-white text-[13px] font-medium rounded-sm">Allow Calling</button>
-              <button onClick={() => toggleCalling(false)} className="px-4 py-2 bg-critical text-white text-[13px] font-medium rounded-sm">Restrict Calling</button>
+              <button onClick={() => toggleCalling(true)} className="px-4 py-2 bg-success text-white text-[13px] font-medium rounded-lg">Allow Calling</button>
+              <button onClick={() => toggleCalling(false)} className="px-4 py-2 bg-critical text-white text-[13px] font-medium rounded-lg">Restrict Calling</button>
             </div>
           )}
         </div>
@@ -361,7 +361,7 @@ export default function PrisonerProfilePage() {
           <p className="text-[12px] text-ink-secondary">
             Associations are provided by calling-system references only. Speaker diarization is never treated as verified identity.
           </p>
-          <div className="bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+          <div className="bg-white border border-canvas-border rounded-lg divide-y divide-canvas-border">
             {data.sessions.length === 0 && data.recordings.length === 0 ? (
               <EmptyState icon={Radio} title="No linked sessions or recordings" description="When an authorised audio session or recording references this prisoner ID, it will appear here." />
             ) : (
@@ -394,7 +394,7 @@ export default function PrisonerProfilePage() {
 
       {/* ADMINISTRATIVE HISTORY */}
       {tab === "history" && (
-        <div className="bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+        <div className="bg-white border border-canvas-border rounded-lg divide-y divide-canvas-border">
           {data.history.length === 0 ? (
             <EmptyState icon={History} title="No history events recorded" description="All changes to this prisoner record, contacts, and calling permissions appear here." />
           ) : (
@@ -407,7 +407,7 @@ export default function PrisonerProfilePage() {
                 <p className="text-[13px] text-ink">{h.summary}</p>
                 <div className="text-[11.5px] text-ink-secondary">{h.actor_email} ({h.actor_role})</div>
                 {(Object.keys(h.previous_values || {}).length > 0 || Object.keys(h.new_values || {}).length > 0) && (
-                  <pre className="text-[11px] font-mono bg-canvas p-2 border border-canvas-border rounded-sm overflow-x-auto">
+                  <pre className="text-[11px] font-mono bg-canvas p-2 border border-canvas-border rounded-lg overflow-x-auto">
                     {JSON.stringify({ previous: h.previous_values, new: h.new_values })}
                   </pre>
                 )}

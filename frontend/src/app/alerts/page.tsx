@@ -41,9 +41,9 @@ function shortSourceRef(raw?: string | null): string {
 
 function priorityDot(priority: string): string {
   const p = (priority || "").toUpperCase();
-  if (p === "CRITICAL") return "bg-[#C83E2B]";
-  if (p === "HIGH") return "bg-[#B54708]";
-  return "bg-[#757068]";
+  if (p === "CRITICAL") return "bg-[#DC2626]";
+  if (p === "HIGH") return "bg-[#D97706]";
+  return "bg-[#64748B]";
 }
 
 function humanSpeaker(raw: string): string {
@@ -228,10 +228,10 @@ export default function AlertsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#111111]">
+          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#0F172A]">
             AI Alerts
           </h1>
-          <p className="text-[13px] text-[#4A4742] mt-0.5">
+          <p className="text-[13px] text-[#475569] mt-0.5">
             Listen to the flagged moment, check the surrounding lines, and confirm or dismiss.
           </p>
         </div>
@@ -239,8 +239,8 @@ export default function AlertsPage() {
         <span
           className={`px-2.5 py-1 rounded-full border text-[11.5px] font-medium inline-flex items-center gap-1.5 w-fit ${
             wsStatus === "connected"
-              ? "bg-[#E7F2EC] border-[#B5D6C5] text-[#1B6A4B]"
-              : "bg-[#F9EBE8] border-[#E6B8B0] text-[#C83E2B]"
+              ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#059669]"
+              : "bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]"
           }`}
         >
           {wsStatus === "connected" ? <Activity className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
@@ -249,29 +249,29 @@ export default function AlertsPage() {
       </div>
 
       {/* Clickable Summary Bar */}
-      <section className="bg-white border border-[#D6D3CB] rounded-xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#D6D3CB]">
+      <section className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
         {[
-          { label: "Needs Review", value: counts.needs, sub: "Waiting for decision", cls: "text-[#111111]", onClick: () => { setTab("NEEDS_REVIEW"); setPriorityFilter(""); } },
-          { label: "Critical", value: counts.critical, sub: "Check first", cls: counts.critical > 0 ? "text-[#C83E2B]" : "text-[#111111]", onClick: () => { setTab("NEEDS_REVIEW"); setPriorityFilter("CRITICAL"); } },
-          { label: "High", value: counts.high, sub: "Important flags", cls: counts.high > 0 ? "text-[#B54708]" : "text-[#111111]", onClick: () => { setTab("NEEDS_REVIEW"); setPriorityFilter("HIGH"); } },
-          { label: "Reviewed", value: counts.reviewed, sub: "Confirmed or dismissed", cls: "text-[#1B6A4B]", onClick: () => { setTab("CONFIRMED"); setPriorityFilter(""); } },
+          { label: "Needs Review", value: counts.needs, sub: "Waiting for decision", cls: "text-[#0F172A]", onClick: () => { setTab("NEEDS_REVIEW"); setPriorityFilter(""); } },
+          { label: "Critical", value: counts.critical, sub: "Check first", cls: counts.critical > 0 ? "text-[#DC2626]" : "text-[#0F172A]", onClick: () => { setTab("NEEDS_REVIEW"); setPriorityFilter("CRITICAL"); } },
+          { label: "High", value: counts.high, sub: "Important flags", cls: counts.high > 0 ? "text-[#D97706]" : "text-[#0F172A]", onClick: () => { setTab("NEEDS_REVIEW"); setPriorityFilter("HIGH"); } },
+          { label: "Reviewed", value: counts.reviewed, sub: "Confirmed or dismissed", cls: "text-[#059669]", onClick: () => { setTab("CONFIRMED"); setPriorityFilter(""); } },
         ].map((k) => (
           <button
             key={k.label}
             type="button"
             onClick={k.onClick}
-            className="text-left px-5 py-4 hover:bg-[#F7F5F0] transition cursor-pointer"
+            className="text-left px-5 py-4 hover:bg-[#F8FAFC] transition cursor-pointer"
           >
-            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#757068]">{k.label}</div>
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#64748B]">{k.label}</div>
             <div className={`font-display text-[28px] font-semibold tabular-nums leading-none mt-2 ${k.cls}`}>{k.value}</div>
-            <div className="text-[11.5px] text-[#757068] mt-1.5">{k.sub}</div>
+            <div className="text-[11.5px] text-[#64748B] mt-1.5">{k.sub}</div>
           </button>
         ))}
       </section>
 
       {/* Clean Filter & Search Bar */}
       <div className="p360-card p-3 flex flex-wrap items-center gap-2.5">
-        <div className="inline-flex items-center bg-[#EAE7E0] p-0.5 rounded-md border border-[#E6E6DE] flex-wrap">
+        <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-md border border-[#E2E8F0] flex-wrap">
           {([
             { key: "NEEDS_REVIEW", label: `Needs Review (${counts.needs})` },
             { key: "ESCALATED", label: "Escalated" },
@@ -284,7 +284,7 @@ export default function AlertsPage() {
               type="button"
               onClick={() => setTab(t.key)}
               className={`px-2.5 py-1 text-[12px] font-medium rounded transition cursor-pointer ${
-                tab === t.key ? "bg-white text-[#111111] shadow-sm" : "text-[#4A4742] hover:text-[#111111]"
+                tab === t.key ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569] hover:text-[#0F172A]"
               }`}
             >
               {t.label}
@@ -296,7 +296,7 @@ export default function AlertsPage() {
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
           aria-label="Filter by priority"
-          className="h-8 px-2.5 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12px] text-[#33312E]"
+          className="h-8 px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-[12px] text-[#334155]"
         >
           <option value="">All priorities</option>
           <option value="CRITICAL">Critical only</option>
@@ -306,18 +306,18 @@ export default function AlertsPage() {
         </select>
 
         <div className="relative flex-1 min-w-[180px]">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#757068]" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search alerts or spoken words…"
-            className="w-full h-8 pl-8 pr-7 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#111111]"
+            className="w-full h-8 pl-8 pr-7 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#0F172A]"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#757068] hover:text-[#111111]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A]"
               aria-label="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -330,12 +330,12 @@ export default function AlertsPage() {
       <div className="grid lg:grid-cols-12 gap-5 items-start">
         {/* Left: Calm Scannable Queue */}
         <div className="lg:col-span-5 p360-card overflow-hidden">
-          <div className="divide-y divide-[#EAE7E0] max-h-[calc(100vh-300px)] min-h-[340px] overflow-y-auto">
+          <div className="divide-y divide-[#F1F5F9] max-h-[calc(100vh-300px)] min-h-[340px] overflow-y-auto">
             {visibleAlerts.length === 0 ? (
               <div className="p-10 text-center space-y-1.5">
                 <ShieldAlert className="w-6 h-6 text-[#B0B3B8] mx-auto" />
-                <div className="text-[13px] font-medium text-[#33312E]">No alerts in this queue</div>
-                <p className="text-[12px] text-[#757068]">Try switching tabs or clearing your filter.</p>
+                <div className="text-[13px] font-medium text-[#334155]">No alerts in this queue</div>
+                <p className="text-[12px] text-[#64748B]">Try switching tabs or clearing your filter.</p>
               </div>
             ) : (
               visibleAlerts.map((a) => {
@@ -352,26 +352,26 @@ export default function AlertsPage() {
                       setShowWhy(false);
                     }}
                     className={`relative w-full text-left px-4 py-3.5 transition-colors cursor-pointer ${
-                      active ? "bg-[#F6F6F2]" : "hover:bg-[#F7F5F0]"
+                      active ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
                     }`}
                   >
                     {active && (
-                      <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#111111]" />
+                      <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#0F172A]" />
                     )}
 
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className={`w-2 h-2 rounded-full shrink-0 ${priorityDot(a.priority)}`} />
-                        <span className={`text-[13px] truncate ${active ? "font-semibold text-[#111111]" : "font-medium text-[#2A2D32]"}`}>
+                        <span className={`text-[13px] truncate ${active ? "font-semibold text-[#0F172A]" : "font-medium text-[#1E293B]"}`}>
                           {cleanAlertTitle(a.summary, a.category_name)}
                         </span>
                       </div>
                       <StatusBadge status={a.status} />
                     </div>
 
-                    <p className="mt-1 pl-4 text-[12.5px] text-[#4A4742] line-clamp-1">“{a.excerpt}”</p>
+                    <p className="mt-1 pl-4 text-[12.5px] text-[#475569] line-clamp-1">“{a.excerpt}”</p>
 
-                    <div className="mt-1.5 pl-4 flex items-center justify-between gap-2 text-[11px] text-[#757068] font-mono tabular-nums">
+                    <div className="mt-1.5 pl-4 flex items-center justify-between gap-2 text-[11px] text-[#64748B] font-mono tabular-nums">
                       <span className="truncate">{shortSourceRef(a.call_id || a.conversation_id)}</span>
                       <span className="shrink-0">{formatDuration(a.timestamp_sec)}</span>
                     </div>
@@ -385,25 +385,25 @@ export default function AlertsPage() {
         {/* Right: Clear 3-Step Jailer Review Panel */}
         <div className="lg:col-span-7">
           {!selected ? (
-            <div className="p360-card p-14 text-center text-[13px] text-[#757068]">
+            <div className="p360-card p-14 text-center text-[13px] text-[#64748B]">
               Select an alert from the list to inspect and record your decision.
             </div>
           ) : (
             <div className="p360-card p-5 sm:p-6 space-y-5">
               {/* Header */}
-              <div className="flex items-start justify-between gap-3 flex-wrap border-b border-[#D6D3CB] pb-4">
+              <div className="flex items-start justify-between gap-3 flex-wrap border-b border-[#E2E8F0] pb-4">
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[11px] text-[#4A4742] bg-[#EAE7E0] px-2 py-0.5 rounded">
+                    <span className="font-mono text-[11px] text-[#475569] bg-[#F1F5F9] px-2 py-0.5 rounded">
                       {selected.alert_code}
                     </span>
                     <PriorityBadge priority={selected.priority} />
                     <StatusBadge status={selected.status} />
                   </div>
-                  <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#111111]">
+                  <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#0F172A]">
                     {cleanAlertTitle(selected.summary, selected.category_name)}
                   </h2>
-                  <div className="text-[12px] text-[#757068] flex flex-wrap items-center gap-2 tabular-nums">
+                  <div className="text-[12px] text-[#64748B] flex flex-wrap items-center gap-2 tabular-nums">
                     <span className="font-mono">{shortSourceRef(selected.call_id || selected.conversation_id)}</span>
                     <span>·</span>
                     <span>at {formatDuration(selected.timestamp_sec)}</span>
@@ -416,7 +416,7 @@ export default function AlertsPage() {
                   {selected.recording_id && (
                     <Link
                       href={`/recordings?id=${selected.recording_id}&t=${selected.timestamp_sec}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold bg-[#111111] hover:bg-[#252930] text-white rounded-md"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold bg-[#0F172A] hover:bg-[#252930] text-white rounded-md"
                     >
                       Open Recording <ExternalLink className="w-3 h-3 opacity-70" />
                     </Link>
@@ -424,7 +424,7 @@ export default function AlertsPage() {
                   {selected.live_session_id && !selected.recording_id && (
                     <Link
                       href="/live"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium bg-white border border-[#D6D3CB] hover:bg-[#F7F5F0] text-[#111111] rounded-md"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] rounded-md"
                     >
                       Open Live Monitor
                     </Link>
@@ -433,7 +433,7 @@ export default function AlertsPage() {
               </div>
 
               {feedback && (
-                <div className="px-3.5 py-2 rounded-md border border-[#B5D6C5] bg-[#E7F2EC] text-[#1B6A4B] text-[12.5px] flex items-center gap-2">
+                <div className="px-3.5 py-2 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] text-[#059669] text-[12.5px] flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{feedback}</span>
                 </div>
@@ -441,15 +441,15 @@ export default function AlertsPage() {
 
               {/* Step 1: Flagged Quote + Audio */}
               <div className="space-y-2.5">
-                <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
+                <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#64748B]">
                   1 · Flagged Statement
                 </div>
-                <blockquote className="p-4 rounded-lg bg-[#F9EBE8]/40 border border-[#E6B8B0]/70 border-l-[3px] border-l-[#C83E2B] text-[15px] leading-relaxed font-medium text-[#111111]">
+                <blockquote className="p-4 rounded-lg bg-[#FEF2F2]/40 border border-[#FECACA]/70 border-l-[3px] border-l-[#DC2626] text-[15px] leading-relaxed font-medium text-[#0F172A]">
                   “{selected.excerpt}”
                 </blockquote>
 
                 {audioRecId && (
-                  <div className="p-3 rounded-lg bg-[#F7F5F0] border border-[#D6D3CB] space-y-2">
+                  <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <button
                         type="button"
@@ -459,15 +459,15 @@ export default function AlertsPage() {
                             audioRef.current.play().catch(() => {});
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#111111] text-white rounded-md text-[11.5px] font-medium cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0F172A] text-white rounded-md text-[11.5px] font-medium cursor-pointer"
                       >
                         <Play className="w-3 h-3 fill-current" /> Play from {formatDuration(selected.timestamp_sec)}
                       </button>
-                      <div className="flex items-center gap-3 text-[11.5px] font-medium text-[#4A4742]">
-                        <Link href={`/recordings?id=${audioRecId}&t=${selected.timestamp_sec}`} className="hover:text-[#111111] hover:underline">
+                      <div className="flex items-center gap-3 text-[11.5px] font-medium text-[#475569]">
+                        <Link href={`/recordings?id=${audioRecId}&t=${selected.timestamp_sec}`} className="hover:text-[#0F172A] hover:underline">
                           Verify hash →
                         </Link>
-                        <Link href="/incidents" className="hover:text-[#111111] hover:underline">
+                        <Link href="/incidents" className="hover:text-[#0F172A] hover:underline">
                           View case →
                         </Link>
                       </div>
@@ -478,9 +478,9 @@ export default function AlertsPage() {
               </div>
 
               {/* Step 2: Officer Decision (Kept Above the Fold!) */}
-              <div className="space-y-3 p-4 rounded-lg bg-[#F7F5F0] border border-[#D6D3CB]">
+              <div className="space-y-3 p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
+                  <label className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#64748B]">
                     2 · Your Decision (Reason Required)
                   </label>
                   <VoiceMemoButton
@@ -497,31 +497,31 @@ export default function AlertsPage() {
                     if (actionError) setActionError("");
                   }}
                   rows={2}
-                  className="w-full px-3 py-2 bg-white border border-[#D6D3CB] rounded-md text-[13px] focus:outline-none focus:border-[#111111]"
+                  className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-md text-[13px] focus:outline-none focus:border-[#0F172A]"
                   placeholder="Write a short note (min 3 chars), or tap Voice Memo…"
                 />
 
-                {actionError && <p className="text-[12px] font-medium text-[#C83E2B]">{actionError}</p>}
+                {actionError && <p className="text-[12px] font-medium text-[#DC2626]">{actionError}</p>}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     disabled={saving}
                     onClick={() => applyAction("CONFIRMED")}
-                    className="px-4 py-2 text-[12.5px] font-semibold bg-[#1B6A4B] hover:bg-[#05603A] text-white rounded-md disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 text-[12.5px] font-semibold bg-[#059669] hover:bg-[#05603A] text-white rounded-md disabled:opacity-50 cursor-pointer"
                   >
                     Confirm Flag
                   </button>
                   <button
                     disabled={saving}
                     onClick={() => applyAction("ESCALATED")}
-                    className="px-4 py-2 text-[12.5px] font-semibold bg-[#B54708] hover:bg-[#93370D] text-white rounded-md disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 text-[12.5px] font-semibold bg-[#D97706] hover:bg-[#93370D] text-white rounded-md disabled:opacity-50 cursor-pointer"
                   >
                     Escalate
                   </button>
                   <button
                     disabled={saving}
                     onClick={() => applyAction("DISMISSED")}
-                    className="px-4 py-2 text-[12.5px] font-medium bg-[#F9EBE8] border border-[#E6B8B0] hover:bg-[#FEE4E2] text-[#C83E2B] rounded-md disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 text-[12.5px] font-medium bg-[#FEF2F2] border border-[#FECACA] hover:bg-[#FEE4E2] text-[#DC2626] rounded-md disabled:opacity-50 cursor-pointer"
                   >
                     Dismiss
                   </button>
@@ -532,7 +532,7 @@ export default function AlertsPage() {
                       disabled={saving}
                       onChange={(e) => assignOfficer(e.target.value)}
                       aria-label="Assign officer"
-                      className="ml-auto h-9 px-2.5 bg-white border border-[#D6D3CB] rounded-md text-[12px] text-[#33312E]"
+                      className="ml-auto h-9 px-2.5 bg-white border border-[#E2E8F0] rounded-md text-[12px] text-[#334155]"
                     >
                       <option value="">Assign officer…</option>
                       {officers.map((u) => (
@@ -549,16 +549,16 @@ export default function AlertsPage() {
               {(selected.surrounding_segments?.length || selected.surrounding_context || selected.ai_explanation) && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
+                    <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#64748B]">
                       3 · Nearby Conversation
                     </span>
                     {selected.ai_explanation && (
                       <button
                         type="button"
                         onClick={() => setShowWhy((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#4A4742] hover:text-[#111111] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
                       >
-                        <Info className="w-3.5 h-3.5 text-[#111111]" />
+                        <Info className="w-3.5 h-3.5 text-[#0F172A]" />
                         {showWhy ? "Hide AI note" : "Why AI flagged this"}
                         {showWhy ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                       </button>
@@ -566,27 +566,27 @@ export default function AlertsPage() {
                   </div>
 
                   {showWhy && selected.ai_explanation && (
-                    <div className="p-3 rounded-md bg-[#FAFAF6] border border-[#D6D3CB] text-[12px] text-[#4A4742] leading-relaxed">
+                    <div className="p-3 rounded-md bg-[#FAFAF6] border border-[#E2E8F0] text-[12px] text-[#475569] leading-relaxed">
                       {selected.ai_explanation}
                     </div>
                   )}
 
                   {selected.surrounding_segments && selected.surrounding_segments.length > 0 ? (
-                    <div className="border border-[#D6D3CB] rounded-lg divide-y divide-[#EAE7E0] overflow-hidden">
+                    <div className="border border-[#E2E8F0] rounded-lg divide-y divide-[#F1F5F9] overflow-hidden">
                       {selected.surrounding_segments.map((seg) => (
                         <div
                           key={seg.id}
                           className={`px-3.5 py-2.5 text-[13px] flex items-start gap-3 ${
                             seg.is_target
-                              ? "bg-[#F9EBE8]/50 border-l-[2.5px] border-l-[#C83E2B] font-medium text-[#111111]"
-                              : "bg-white text-[#4A4742]"
+                              ? "bg-[#FEF2F2]/50 border-l-[2.5px] border-l-[#DC2626] font-medium text-[#0F172A]"
+                              : "bg-white text-[#475569]"
                           }`}
                         >
-                          <span className="font-mono text-[11px] text-[#757068] pt-0.5 tabular-nums shrink-0">
+                          <span className="font-mono text-[11px] text-[#64748B] pt-0.5 tabular-nums shrink-0">
                             {formatDuration(seg.start_time_sec)}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <span className="text-[11.5px] font-semibold text-[#111111] mr-2">
+                            <span className="text-[11.5px] font-semibold text-[#0F172A] mr-2">
                               {humanSpeaker(seg.speaker_label)}
                             </span>
                             <span>{seg.text}</span>
@@ -595,7 +595,7 @@ export default function AlertsPage() {
                       ))}
                     </div>
                   ) : selected.surrounding_context ? (
-                    <p className="p-3 rounded-lg bg-[#F7F5F0] border border-[#D6D3CB] text-[12.5px] text-[#4A4742] italic">
+                    <p className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] text-[#475569] italic">
                       “{selected.surrounding_context}”
                     </p>
                   ) : null}
@@ -604,20 +604,20 @@ export default function AlertsPage() {
 
               {/* Clean Review History */}
               {selected.history.length > 0 && (
-                <div className="pt-4 border-t border-[#D6D3CB] space-y-2">
-                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
+                <div className="pt-4 border-t border-[#E2E8F0] space-y-2">
+                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-[#64748B]">
                     <Clock className="w-3.5 h-3.5" />
                     History
                   </div>
                   <div className="space-y-1.5">
                     {selected.history.map((h, i) => (
-                      <div key={i} className="text-[12px] flex items-start justify-between gap-3 py-1.5 border-b border-[#EAE7E0] last:border-0">
+                      <div key={i} className="text-[12px] flex items-start justify-between gap-3 py-1.5 border-b border-[#F1F5F9] last:border-0">
                         <div className="min-w-0">
-                          <span className="font-semibold text-[#111111]">{humanDecision(h.decision || h.action)}</span>
-                          {(h.reason || h.note) && <span className="text-[#4A4742]"> — {h.reason || h.note}</span>}
-                          <div className="text-[11px] text-[#757068] mt-0.5">{h.actor}</div>
+                          <span className="font-semibold text-[#0F172A]">{humanDecision(h.decision || h.action)}</span>
+                          {(h.reason || h.note) && <span className="text-[#475569]"> — {h.reason || h.note}</span>}
+                          <div className="text-[11px] text-[#64748B] mt-0.5">{h.actor}</div>
                         </div>
-                        <span className="text-[11px] text-[#757068] whitespace-nowrap tabular-nums">
+                        <span className="text-[11px] text-[#64748B] whitespace-nowrap tabular-nums">
                           {formatDateTime(h.timestamp)}
                         </span>
                       </div>

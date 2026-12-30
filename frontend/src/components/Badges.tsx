@@ -5,23 +5,23 @@ export function PriorityBadge({ priority }: { priority: string }) {
   const p = (priority || "INFO").toUpperCase();
   const styles: Record<string, { cls: string; icon: React.ReactNode }> = {
     CRITICAL: {
-      cls: "bg-[#FEF3F2] text-[#C83E2B] border-[#FECDCA]",
+      cls: "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]",
       icon: <ShieldAlert className="w-3 h-3 shrink-0" />,
     },
     HIGH: {
-      cls: "bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]",
+      cls: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
       icon: <AlertTriangle className="w-3 h-3 shrink-0" />,
     },
     MEDIUM: {
-      cls: "bg-[#FFFFFF] text-[#3F434A] border-[#D6D3CB]",
+      cls: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
       icon: <Info className="w-3 h-3 shrink-0" />,
     },
     LOW: {
-      cls: "bg-[#F8F8F6] text-[#4A4742] border-[#D6D3CB]",
+      cls: "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]",
       icon: <Info className="w-3 h-3 shrink-0" />,
     },
     INFO: {
-      cls: "bg-[#ECFDF3] text-[#067647] border-[#ABEFC6]",
+      cls: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
       icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
     },
   };
@@ -39,11 +39,11 @@ export function PriorityBadge({ priority }: { priority: string }) {
 
 export function StatusBadge({ status }: { status: string }) {
   const s = (status || "UNKNOWN").toUpperCase();
-  let cls = "bg-[#FFFFFF] text-[#4A4742] border-[#D6D3CB]";
-  let dot = "bg-[#757068]";
+  let cls = "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]";
+  let dot = "bg-[#64748B]";
   if (["NEW", "INTERRUPTED", "FAILED", "OFFLINE", "DISCONNECTED", "SUSPENDED", "REVOKED"].includes(s)) {
-    cls = "bg-[#FEF3F2] text-[#C83E2B] border-[#FECDCA]";
-    dot = "bg-[#C83E2B]";
+    cls = "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]";
+    dot = "bg-[#DC2626]";
   } else if (
     [
       "ACKNOWLEDGED",
@@ -60,7 +60,7 @@ export function StatusBadge({ status }: { status: string }) {
       "RESTRICTED",
     ].includes(s)
   ) {
-    cls = "bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]";
+    cls = "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]";
     dot = "bg-[#D97706]";
   } else if (
     [
@@ -77,8 +77,8 @@ export function StatusBadge({ status }: { status: string }) {
       "OK",
     ].includes(s)
   ) {
-    cls = "bg-[#ECFDF3] text-[#067647] border-[#ABEFC6]";
-    dot = "bg-[#067647]";
+    cls = "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]";
+    dot = "bg-[#059669]";
   }
   return (
     <span
@@ -95,24 +95,24 @@ export function ContextBadge({ context }: { context: string }) {
   const map: Record<string, { label: string; cls: string }> = {
     DIRECT_INDICATOR: {
       label: "Direct Indicator",
-      cls: "border-[#FECDCA] bg-[#FEF3F2] text-[#C83E2B]",
+      cls: "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]",
     },
     REPORTED_SPEECH: {
       label: "Reported Speech",
-      cls: "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]",
+      cls: "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]",
     },
     HYPOTHETICAL: {
       label: "Hypothetical / Negated",
-      cls: "border-[#D6D3CB] bg-[#FFFFFF] text-[#4A4742]",
+      cls: "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]",
     },
     ROUTINE_CONTEXT: {
       label: "Routine Context",
-      cls: "border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]",
+      cls: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]",
     },
   };
   const info = map[c] || {
     label: c.replace(/_/g, " "),
-    cls: "border-[#D6D3CB] bg-[#FFFFFF] text-[#4A4742]",
+    cls: "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]",
   };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 text-[10.5px] font-medium border rounded-full ${info.cls}`}>

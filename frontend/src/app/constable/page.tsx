@@ -73,7 +73,7 @@ const STATUS_BADGE: Record<string, string> = {
   ACKNOWLEDGED: "bg-[#3B82F6] text-white",
   ARRIVED_AT_ROOM: "bg-[#8B5CF6] text-white",
   COMPLETED: "bg-[#22C55E] text-white",
-  CANCELLED: "bg-[#C83E2B] text-white",
+  CANCELLED: "bg-[#DC2626] text-white",
 };
 
 export default function ConstableDashboardPage() {
@@ -212,12 +212,12 @@ export default function ConstableDashboardPage() {
       )}
 
       {/* Tabs: Active | History | Notifications */}
-      <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E0E0DA] rounded-lg p-1.5 shadow-sm text-[12.5px] font-semibold">
+      <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E2E8F0] rounded-lg p-1.5 shadow-sm text-[12.5px] font-semibold">
         <button
           type="button"
           onClick={() => setTab("active")}
           className={`py-2 rounded text-center transition-colors ${
-            tab === "active" ? "bg-[#0A0A0A] text-white" : "text-[#4C5D52] hover:bg-[#F5F5F3]"
+            tab === "active" ? "bg-[#0F172A] text-white" : "text-[#4C5D52] hover:bg-[#F1F5F9]"
           }`}
         >
           Active ({activeItems.length})
@@ -226,7 +226,7 @@ export default function ConstableDashboardPage() {
           type="button"
           onClick={() => setTab("completed")}
           className={`py-2 rounded text-center transition-colors ${
-            tab === "completed" ? "bg-[#0A0A0A] text-white" : "text-[#4C5D52] hover:bg-[#F5F5F3]"
+            tab === "completed" ? "bg-[#0F172A] text-white" : "text-[#4C5D52] hover:bg-[#F1F5F9]"
           }`}
         >
           Done ({finishedItems.length})
@@ -235,7 +235,7 @@ export default function ConstableDashboardPage() {
           type="button"
           onClick={() => setTab("notifications")}
           className={`py-2 rounded text-center transition-colors inline-flex items-center justify-center gap-1 ${
-            tab === "notifications" ? "bg-[#0A0A0A] text-white" : "text-[#4C5D52] hover:bg-[#F5F5F3]"
+            tab === "notifications" ? "bg-[#0F172A] text-white" : "text-[#4C5D52] hover:bg-[#F1F5F9]"
           }`}
         >
           <Bell className="w-3.5 h-3.5" />
@@ -254,14 +254,14 @@ export default function ConstableDashboardPage() {
 
       {/* Notifications Tab */}
       {tab === "notifications" ? (
-        <div className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm overflow-hidden">
-          <div className="px-4 py-2.5 bg-[#F5F5F3] border-b border-[#E0E0DA] flex items-center justify-between">
-            <span className="text-[13px] font-bold text-[#0A0A0A]">Notifications ({unreadCount} unread)</span>
+        <div className="bg-white border border-[#E2E8F0] rounded-lg shadow-sm overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#F1F5F9] border-b border-[#E2E8F0] flex items-center justify-between">
+            <span className="text-[13px] font-bold text-[#0F172A]">Notifications ({unreadCount} unread)</span>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={markAllRead}
-                className="text-[12px] font-semibold text-[#0A0A0A] hover:underline inline-flex items-center gap-1"
+                className="text-[12px] font-semibold text-[#0F172A] hover:underline inline-flex items-center gap-1"
               >
                 <CheckCheck className="w-3.5 h-3.5" /> Mark all read
               </button>
@@ -272,14 +272,14 @@ export default function ConstableDashboardPage() {
           ) : (
             <div className="divide-y divide-[#ECE9DC]">
               {notifs.map((n) => (
-                <div key={n.id} className={`p-3.5 text-[13px] ${n.is_read ? "bg-white" : "bg-[#F5F5F3]"}`}>
+                <div key={n.id} className={`p-3.5 text-[13px] ${n.is_read ? "bg-white" : "bg-[#F1F5F9]"}`}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-bold text-[#0A0A0A]">{n.title}</div>
+                    <div className="font-bold text-[#0F172A]">{n.title}</div>
                     {!n.is_read && (
                       <button
                         type="button"
                         onClick={() => markRead(n.id)}
-                        className="text-[11.5px] font-semibold text-[#0A0A0A] underline shrink-0"
+                        className="text-[11.5px] font-semibold text-[#0F172A] underline shrink-0"
                       >
                         Mark read
                       </button>
@@ -297,7 +297,7 @@ export default function ConstableDashboardPage() {
       ) : loading ? (
         <div className="p-8 text-center text-[13px] text-[#525252]">Loading assignments…</div>
       ) : shownItems.length === 0 ? (
-        <div className="bg-white border border-[#E0E0DA] rounded-lg p-8 text-center text-[13.5px] text-[#525252]">
+        <div className="bg-white border border-[#E2E8F0] rounded-lg p-8 text-center text-[13.5px] text-[#525252]">
           {tab === "active" ? "You have no active visit assignments right now." : "No completed or cancelled assignments yet."}
         </div>
       ) : (
@@ -307,10 +307,10 @@ export default function ConstableDashboardPage() {
             return (
               <div
                 key={a.id}
-                className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm overflow-hidden"
+                className="bg-white border border-[#E2E8F0] rounded-lg shadow-sm overflow-hidden"
               >
                 {/* Assignment Top Bar */}
-                <div className="px-4 py-2.5 bg-[#0A0A0A] text-white flex items-center justify-between">
+                <div className="px-4 py-2.5 bg-[#0F172A] text-white flex items-center justify-between">
                   <span className="font-mono text-[12.5px] font-bold">{a.assignment_code}</span>
                   <span className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${STATUS_BADGE[a.status] || "bg-gray-200 text-black"}`}>
                     {a.status}
@@ -327,21 +327,21 @@ export default function ConstableDashboardPage() {
                         className="w-20 h-24 object-cover rounded border border-[#D4D0C2] shrink-0"
                       />
                     ) : (
-                      <div className="w-20 h-24 rounded border border-[#D4D0C2] bg-[#EFF2EC] flex flex-col items-center justify-center text-[#0A0A0A] shrink-0">
+                      <div className="w-20 h-24 rounded border border-[#D4D0C2] bg-[#EFF2EC] flex flex-col items-center justify-center text-[#0F172A] shrink-0">
                         <User className="w-8 h-8" />
                         <span className="text-[10px] font-mono mt-1">{a.prisoner_code}</span>
                       </div>
                     )}
 
                     <div className="min-w-0 space-y-1 text-[13px]">
-                      <div className="font-bold text-[16.5px] text-[#0A0A0A]">{a.prisoner_name}</div>
+                      <div className="font-bold text-[16.5px] text-[#0F172A]">{a.prisoner_name}</div>
                       <div className="font-mono text-[12px] text-[#4C5D52]">
                         Prisoner ID: <strong>{a.prisoner_code}</strong>
                       </div>
                       <div className="text-[#24372B]">
                         Age: <strong>{a.prisoner_age ?? "—"}</strong> · Gender: <strong>{a.prisoner_gender || "—"}</strong>
                       </div>
-                      <div className="text-[#0A0A0A] font-semibold">
+                      <div className="text-[#0F172A] font-semibold">
                         Block: {a.prisoner_block || "—"} · Cell: {a.prisoner_cell || "—"}
                       </div>
                     </div>
@@ -349,7 +349,7 @@ export default function ConstableDashboardPage() {
 
                   {/* Prisoner / Case Explanation Notes */}
                   {a.prisoner_notes && (
-                    <div className="p-2.5 rounded bg-[#F5F5F3] border border-[#E5E5E0] text-[12.5px] text-[#24372B] flex items-start gap-2">
+                    <div className="p-2.5 rounded bg-[#F1F5F9] border border-[#E5E5E0] text-[12.5px] text-[#24372B] flex items-start gap-2">
                       <FileText className="w-4 h-4 text-[#9A5B13] shrink-0 mt-0.5" />
                       <div>
                         <span className="font-semibold">Notes / Details: </span>
@@ -363,7 +363,7 @@ export default function ConstableDashboardPage() {
                     <div className="font-bold text-[#1F5C8B] flex items-center gap-1.5">
                       <UserCheck className="w-4 h-4" /> Visitor Details
                     </div>
-                    <div className="text-[#0A0A0A]">
+                    <div className="text-[#0F172A]">
                       <strong>{a.visitor_name}</strong> ({a.visitor_relationship || "Visitor"} · {a.visitor_code})
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#46596B]">
@@ -382,7 +382,7 @@ export default function ConstableDashboardPage() {
 
                   {/* Room & Time */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#ECE9DC] text-[13px]">
-                    <div className="flex items-center gap-1.5 text-[#0A0A0A] font-semibold">
+                    <div className="flex items-center gap-1.5 text-[#0F172A] font-semibold">
                       <MapPin className="w-4 h-4 shrink-0" />
                       <span>Room {a.room_number} ({a.room_location})</span>
                     </div>

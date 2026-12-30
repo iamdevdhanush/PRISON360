@@ -342,7 +342,7 @@ export default function AnnotationsPage() {
                 hydratedIdRef.current = null;
               }}
               aria-label="Filter by language"
-              className="px-2.5 py-1.5 bg-canvas-subtle border border-canvas-border rounded-sm text-[12.5px]"
+              className="px-2.5 py-1.5 bg-canvas-subtle border border-canvas-border rounded-lg text-[12.5px]"
             >
               <option value="">All Languages</option>
               <option value="kn">Kannada (ಕನ್ನಡ)</option>
@@ -352,7 +352,7 @@ export default function AnnotationsPage() {
             </select>
             <button
               onClick={() => setShowShortcuts((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] border border-canvas-border bg-white hover:bg-canvas-subtle rounded-sm text-ink-secondary"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] border border-canvas-border bg-white hover:bg-canvas-subtle rounded-lg text-ink-secondary"
             >
               <Keyboard className="w-3.5 h-3.5" /> Shortcuts
             </button>
@@ -361,16 +361,16 @@ export default function AnnotationsPage() {
       />
 
       {showShortcuts && (
-        <div className="p-3 bg-canvas-subtle border border-canvas-border rounded-sm text-[12px] text-ink-secondary flex flex-wrap gap-x-6 gap-y-1">
-          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-sm">1–9, 0</kbd> Primary label</span>
-          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-sm">J / K</kbd> Next / Prev sample</span>
-          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-sm">Alt+E</kbd> Use selection as evidence</span>
-          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-sm">Ctrl+Enter</kbd> Submit &amp; lock pass</span>
+        <div className="p-3 bg-canvas-subtle border border-canvas-border rounded-lg text-[12px] text-ink-secondary flex flex-wrap gap-x-6 gap-y-1">
+          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-lg">1–9, 0</kbd> Primary label</span>
+          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-lg">J / K</kbd> Next / Prev sample</span>
+          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-lg">Alt+E</kbd> Use selection as evidence</span>
+          <span><kbd className="font-mono px-1.5 py-0.5 bg-white border border-canvas-border rounded-lg">Ctrl+Enter</kbd> Submit &amp; lock pass</span>
         </div>
       )}
 
       {error && (
-        <div className="p-3 bg-critical-soft border border-critical/35 rounded-sm text-[13px] text-critical-dark flex items-center gap-2">
+        <div className="p-3 bg-critical-soft border border-critical/35 rounded-lg text-[13px] text-critical-dark flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
         </div>
       )}
@@ -390,7 +390,7 @@ export default function AnnotationsPage() {
               onClick={() => setTab(t.key)}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-[13px] border-b-2 whitespace-nowrap transition-colors ${
                 active
-                  ? "border-[#0A0A0A] text-[#0A0A0A] font-semibold bg-canvas-subtle/60"
+                  ? "border-[#0F172A] text-[#0F172A] font-semibold bg-canvas-subtle/60"
                   : "border-transparent text-ink-secondary hover:text-ink"
               }`}
             >
@@ -404,7 +404,7 @@ export default function AnnotationsPage() {
         <div className="py-12 text-center text-sm text-ink-secondary">Loading annotation workspace…</div>
       ) : tab === "review" ? (
         samples.length === 0 ? (
-          <div className="bg-white border border-canvas-border rounded-sm pb-8">
+          <div className="bg-white border border-canvas-border rounded-lg pb-8">
             <EmptyState
               icon={ClipboardCheck}
               title="No annotation samples queued"
@@ -414,7 +414,7 @@ export default function AnnotationsPage() {
               <div className="flex justify-center">
                 <button
                   onClick={loadSyntheticFixtures}
-                  className="px-4 py-2 bg-[#0A0A0A] hover:bg-[#0A0A0A] text-white text-[13px] font-medium rounded-sm"
+                  className="px-4 py-2 bg-[#0F172A] hover:bg-[#0F172A] text-white text-[13px] font-medium rounded-lg"
                 >
                   Load 30 Marked SYNTHETIC Dev Examples
                 </button>
@@ -425,21 +425,21 @@ export default function AnnotationsPage() {
           current && (
             <div className="grid lg:grid-cols-12 gap-6 items-start">
               {/* LEFT: Single Conversation View */}
-              <div className="lg:col-span-7 bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+              <div className="lg:col-span-7 bg-white border border-canvas-border rounded-lg divide-y divide-canvas-border">
                 {/* Queue nav bar */}
                 <div className="px-5 py-3 flex items-center justify-between gap-3 flex-wrap bg-canvas-subtle/50">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[12px] font-semibold text-[#0A0A0A]">
+                    <span className="font-mono text-[12px] font-semibold text-[#0F172A]">
                       {current.sample_id}
                     </span>
                     <span className="font-mono text-[11px] text-ink-tertiary">
                       {current.conversation_id} / {current.segment_id}
                     </span>
-                    <span className="text-[11px] px-2 py-0.5 bg-white border border-canvas-border rounded-sm text-ink-secondary">
+                    <span className="text-[11px] px-2 py-0.5 bg-white border border-canvas-border rounded-lg text-ink-secondary">
                       {LANG_NAMES[current.language] || current.language}
                     </span>
                     {current.is_synthetic && (
-                      <span className="text-[10.5px] font-bold tracking-wider px-2 py-0.5 bg-[#FAF3D6] border border-[#C9A227]/60 text-[#5C4600] rounded-sm">
+                      <span className="text-[10.5px] font-bold tracking-wider px-2 py-0.5 bg-[#FAF3D6] border border-[#C9A227]/60 text-[#5C4600] rounded-lg">
                         SYNTHETIC
                       </span>
                     )}
@@ -448,7 +448,7 @@ export default function AnnotationsPage() {
                     <button
                       disabled={activeIndex === 0}
                       onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-                      className="p-1.5 border border-canvas-border bg-white rounded-sm disabled:opacity-40 hover:bg-canvas-subtle"
+                      className="p-1.5 border border-canvas-border bg-white rounded-lg disabled:opacity-40 hover:bg-canvas-subtle"
                       aria-label="Previous sample"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -459,7 +459,7 @@ export default function AnnotationsPage() {
                     <button
                       disabled={activeIndex >= samples.length - 1}
                       onClick={() => setActiveIndex((i) => Math.min(samples.length - 1, i + 1))}
-                      className="p-1.5 border border-canvas-border bg-white rounded-sm disabled:opacity-40 hover:bg-canvas-subtle"
+                      className="p-1.5 border border-canvas-border bg-white rounded-lg disabled:opacity-40 hover:bg-canvas-subtle"
                       aria-label="Next sample"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -474,7 +474,7 @@ export default function AnnotationsPage() {
                     <span>Consent: <strong className="text-ink">{current.consent_status}</strong></span>
                     <span className="font-mono">v{current.dataset_version}</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 font-medium text-[#0A0A0A]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#0F172A]">
                     {current.peer_labels_revealed ? (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5 text-success" />
@@ -482,7 +482,7 @@ export default function AnnotationsPage() {
                       </>
                     ) : (
                       <>
-                        <EyeOff className="w-3.5 h-3.5 text-[#0A0A0A]" />
+                        <EyeOff className="w-3.5 h-3.5 text-[#0F172A]" />
                         Blind Review ({current.submitted_pass_count >= 1 ? "Pass 2" : "Pass 1"})
                       </>
                     )}
@@ -507,12 +507,12 @@ export default function AnnotationsPage() {
                         type="button"
                         onClick={captureSelection}
                         disabled={!canAnnotate || isLocked}
-                        className="text-[11px] font-medium text-[#0A0A0A] hover:underline disabled:opacity-40"
+                        className="text-[11px] font-medium text-[#0F172A] hover:underline disabled:opacity-40"
                       >
                         Use Highlight as Evidence Span (Alt+E)
                       </button>
                     </div>
-                    <p className="text-[18px] leading-relaxed text-ink font-medium bg-canvas-subtle/60 border border-canvas-border rounded-sm p-4 select-text">
+                    <p className="text-[18px] leading-relaxed text-ink font-medium bg-canvas-subtle/60 border border-canvas-border rounded-lg p-4 select-text">
                       {current.original_text}
                     </p>
                   </div>
@@ -522,7 +522,7 @@ export default function AnnotationsPage() {
                       <span className="text-[10.5px] uppercase tracking-wider font-semibold text-ink-secondary block mb-1.5">
                         English Translation (Separate Reference)
                       </span>
-                      <p className="text-[14.5px] leading-relaxed text-ink-secondary bg-white border border-canvas-border rounded-sm p-3.5 select-text">
+                      <p className="text-[14.5px] leading-relaxed text-ink-secondary bg-white border border-canvas-border rounded-lg p-3.5 select-text">
                         {current.translated_text}
                       </p>
                     </div>
@@ -536,8 +536,8 @@ export default function AnnotationsPage() {
                   )}
 
                   {!current.peer_labels_revealed && (
-                    <div className="p-3 bg-canvas-subtle border border-canvas-border rounded-sm text-[12px] text-ink-secondary flex items-center gap-2">
-                      <EyeOff className="w-4 h-4 text-[#0A0A0A] shrink-0" />
+                    <div className="p-3 bg-canvas-subtle border border-canvas-border rounded-lg text-[12px] text-ink-secondary flex items-center gap-2">
+                      <EyeOff className="w-4 h-4 text-[#0F172A] shrink-0" />
                       Peer annotator labels are hidden server-side until both independent passes are submitted.
                     </div>
                   )}
@@ -545,7 +545,7 @@ export default function AnnotationsPage() {
               </div>
 
               {/* RIGHT: Structured Annotation Form */}
-              <div className="lg:col-span-5 bg-white border border-canvas-border rounded-sm p-5 space-y-5">
+              <div className="lg:col-span-5 bg-white border border-canvas-border rounded-lg p-5 space-y-5">
                 <div className="flex items-center justify-between gap-2 border-b border-canvas-border pb-3">
                   <div className="text-[12px] font-semibold uppercase tracking-wider text-ink-secondary">
                     {isLocked ? "Submitted Annotation (Locked)" : canAnnotate ? "Contextual Annotation" : "Read-Only View"}
@@ -576,9 +576,9 @@ export default function AnnotationsPage() {
                             setPrimaryLabel(lb.code);
                             markDirty();
                           }}
-                          className={`w-full text-left px-3 py-2 text-[12.5px] rounded-sm border flex items-center justify-between gap-2 transition-colors disabled:opacity-65 ${
+                          className={`w-full text-left px-3 py-2 text-[12.5px] rounded-lg border flex items-center justify-between gap-2 transition-colors disabled:opacity-65 ${
                             active
-                              ? "bg-[#F5F5F3] border-[#0A0A0A] text-[#0A0A0A] font-semibold"
+                              ? "bg-[#F1F5F9] border-[#0F172A] text-[#0F172A] font-semibold"
                               : "bg-white border-canvas-border text-ink hover:bg-canvas-subtle/60"
                           }`}
                         >
@@ -603,7 +603,7 @@ export default function AnnotationsPage() {
                       setContextType(e.target.value);
                       markDirty();
                     }}
-                    className="w-full px-3 py-2 bg-canvas-subtle border border-canvas-border rounded-sm text-[13px]"
+                    className="w-full px-3 py-2 bg-canvas-subtle border border-canvas-border rounded-lg text-[13px]"
                   >
                     {contextTypes.map((ct) => (
                       <option key={ct} value={ct}>{ct.replace(/_/g, " ")}</option>
@@ -632,10 +632,10 @@ export default function AnnotationsPage() {
                               );
                               markDirty();
                             }}
-                            className={`text-[11px] px-2 py-1 rounded-sm border transition-colors ${
+                            className={`text-[11px] px-2 py-1 rounded-lg border transition-colors ${
                               checked
-                                ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
-                                : "bg-white text-ink-secondary border-canvas-border hover:border-[#0A0A0A]"
+                                ? "bg-[#0F172A] text-white border-[#0F172A]"
+                                : "bg-white text-ink-secondary border-canvas-border hover:border-[#0F172A]"
                             }`}
                           >
                             {lb.label}
@@ -659,7 +659,7 @@ export default function AnnotationsPage() {
                       markDirty();
                     }}
                     placeholder="Highlight text on the left or type exact phrase…"
-                    className="w-full px-3 py-2 bg-canvas-subtle border border-canvas-border rounded-sm text-[13px]"
+                    className="w-full px-3 py-2 bg-canvas-subtle border border-canvas-border rounded-lg text-[13px]"
                   />
                 </div>
 
@@ -681,7 +681,7 @@ export default function AnnotationsPage() {
                       setConfidence(Number(e.target.value));
                       markDirty();
                     }}
-                    className="w-full accent-[#0A0A0A]"
+                    className="w-full accent-[#0F172A]"
                   />
                 </div>
 
@@ -697,7 +697,7 @@ export default function AnnotationsPage() {
                         type="button"
                         disabled={!canAnnotate || !primaryLabel || saveState === "SAVING"}
                         onClick={() => persistAnnotation(false)}
-                        className="px-3.5 py-2 text-[12.5px] font-medium border border-canvas-border bg-white hover:bg-canvas-subtle rounded-sm disabled:opacity-50"
+                        className="px-3.5 py-2 text-[12.5px] font-medium border border-canvas-border bg-white hover:bg-canvas-subtle rounded-lg disabled:opacity-50"
                       >
                         Save Draft
                       </button>
@@ -705,7 +705,7 @@ export default function AnnotationsPage() {
                         type="button"
                         disabled={!canAnnotate || !primaryLabel || submitting}
                         onClick={() => persistAnnotation(true)}
-                        className="px-4 py-2 text-[12.5px] font-semibold bg-[#0A0A0A] hover:bg-[#0A0A0A] text-white rounded-sm disabled:opacity-50"
+                        className="px-4 py-2 text-[12.5px] font-semibold bg-[#0F172A] hover:bg-[#0F172A] text-white rounded-lg disabled:opacity-50"
                       >
                         {submitting ? "Submitting…" : "Submit Pass"}
                       </button>
@@ -722,7 +722,7 @@ export default function AnnotationsPage() {
         )
       ) : tab === "disagreements" ? (
         disagreements.length === 0 ? (
-          <div className="bg-white border border-canvas-border rounded-sm">
+          <div className="bg-white border border-canvas-border rounded-lg">
             <EmptyState
               icon={Scale}
               title="No active disagreements"
@@ -732,16 +732,16 @@ export default function AnnotationsPage() {
         ) : (
           <div className="space-y-4">
             {disagreements.map((s) => (
-              <div key={s.id} className="bg-white border border-canvas-border rounded-sm p-5 space-y-4">
+              <div key={s.id} className="bg-white border border-canvas-border rounded-lg p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[12px] font-semibold text-[#0A0A0A]">{s.sample_id}</span>
+                    <span className="font-mono text-[12px] font-semibold text-[#0F172A]">{s.sample_id}</span>
                     <span className="text-[11px] text-ink-secondary">{LANG_NAMES[s.language] || s.language}</span>
                     {s.is_synthetic && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 bg-[#FAF3D6] border border-[#C9A227]/60 text-[#5C4600] rounded-sm">SYNTHETIC</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 bg-[#FAF3D6] border border-[#C9A227]/60 text-[#5C4600] rounded-lg">SYNTHETIC</span>
                     )}
                   </div>
-                  <span className="text-[11px] font-semibold text-critical-dark bg-critical-soft px-2 py-0.5 border border-critical/30 rounded-sm">
+                  <span className="text-[11px] font-semibold text-critical-dark bg-critical-soft px-2 py-0.5 border border-critical/30 rounded-lg">
                     DISAGREEMENT
                   </span>
                 </div>
@@ -751,7 +751,7 @@ export default function AnnotationsPage() {
 
                 <div className="grid sm:grid-cols-2 gap-3">
                   {s.peer_annotations.map((pa) => (
-                    <div key={pa.id} className="p-3 bg-canvas-subtle border border-canvas-border rounded-sm text-[12.5px] space-y-1">
+                    <div key={pa.id} className="p-3 bg-canvas-subtle border border-canvas-border rounded-lg text-[12.5px] space-y-1">
                       <div className="font-mono text-[11px] text-ink-tertiary">
                         Pass {pa.pass_number} · {pa.annotator_anon_id}
                       </div>
@@ -769,7 +769,7 @@ export default function AnnotationsPage() {
                       <select
                         value={adjLabel}
                         onChange={(e) => setAdjLabel(e.target.value)}
-                        className="w-full px-2.5 py-2 bg-canvas-subtle border border-canvas-border rounded-sm text-[12.5px]"
+                        className="w-full px-2.5 py-2 bg-canvas-subtle border border-canvas-border rounded-lg text-[12.5px]"
                       >
                         <option value="">Select final label…</option>
                         {labels.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
@@ -780,7 +780,7 @@ export default function AnnotationsPage() {
                       <select
                         value={adjContext}
                         onChange={(e) => setAdjContext(e.target.value)}
-                        className="w-full px-2.5 py-2 bg-canvas-subtle border border-canvas-border rounded-sm text-[12.5px]"
+                        className="w-full px-2.5 py-2 bg-canvas-subtle border border-canvas-border rounded-lg text-[12.5px]"
                       >
                         {contextTypes.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
                       </select>
@@ -791,13 +791,13 @@ export default function AnnotationsPage() {
                         value={adjNote}
                         onChange={(e) => setAdjNote(e.target.value)}
                         placeholder="Justification…"
-                        className="w-full px-2.5 py-2 bg-canvas-subtle border border-canvas-border rounded-sm text-[12.5px]"
+                        className="w-full px-2.5 py-2 bg-canvas-subtle border border-canvas-border rounded-lg text-[12.5px]"
                       />
                     </div>
                     <button
                       disabled={adjBusy || !adjLabel || adjNote.trim().length < 3}
                       onClick={() => submitAdjudication(s)}
-                      className="sm:col-span-2 px-3 py-2 bg-[#0A0A0A] text-white text-[12.5px] font-semibold rounded-sm disabled:opacity-50"
+                      className="sm:col-span-2 px-3 py-2 bg-[#0F172A] text-white text-[12.5px] font-semibold rounded-lg disabled:opacity-50"
                     >
                       Adjudicate
                     </button>
@@ -812,7 +812,7 @@ export default function AnnotationsPage() {
       ) : (
         quality && (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-canvas-border divide-y lg:divide-y-0 lg:divide-x divide-canvas-border rounded-sm">
+            <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-canvas-border divide-y lg:divide-y-0 lg:divide-x divide-canvas-border rounded-lg">
               <div className="p-5">
                 <div className="text-[11px] uppercase tracking-wider text-ink-secondary">Real Samples</div>
                 <div className="text-2xl font-semibold tabular-nums mt-1 text-ink">{quality.real_samples}</div>
@@ -844,7 +844,7 @@ export default function AnnotationsPage() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
-              <section className="bg-white border border-canvas-border rounded-sm p-5">
+              <section className="bg-white border border-canvas-border rounded-lg p-5">
                 <h2 className="text-[14px] font-semibold text-ink mb-3">Samples by Language</h2>
                 {Object.keys(quality.by_language).length === 0 ? (
                   <p className="text-sm text-ink-tertiary">No samples imported yet.</p>
@@ -860,7 +860,7 @@ export default function AnnotationsPage() {
                 )}
               </section>
 
-              <section className="bg-white border border-canvas-border rounded-sm p-5">
+              <section className="bg-white border border-canvas-border rounded-lg p-5">
                 <h2 className="text-[14px] font-semibold text-ink mb-3">Consent &amp; Adjudication Status</h2>
                 <div className="space-y-2 text-[13px]">
                   <div className="flex justify-between"><span>Open</span><span className="font-mono">{quality.status_counts.open}</span></div>
@@ -871,7 +871,7 @@ export default function AnnotationsPage() {
               </section>
             </div>
 
-            <div className="p-4 bg-canvas-subtle border border-canvas-border rounded-sm text-[12.5px] text-ink-secondary">
+            <div className="p-4 bg-canvas-subtle border border-canvas-border rounded-lg text-[12.5px] text-ink-secondary">
               {quality.honest_note}
             </div>
           </div>

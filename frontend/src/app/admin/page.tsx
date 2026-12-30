@@ -193,14 +193,14 @@ export default function AdminPage() {
           </p>
         </div>
         {versions.length > 0 && (
-          <span className="font-mono text-[12px] px-2.5 py-1 bg-white border border-canvas-border rounded-sm text-ink-secondary">
+          <span className="font-mono text-[12px] px-2.5 py-1 bg-white border border-canvas-border rounded-lg text-ink-secondary">
             Rules v{versions[0].version_number}
           </span>
         )}
       </div>
 
       {feedback && (
-        <div className={`px-4 py-2.5 rounded-sm border text-[13px] flex items-center gap-2 ${
+        <div className={`px-4 py-2.5 rounded-lg border text-[13px] flex items-center gap-2 ${
           feedback.type === "ok"
             ? "bg-success-soft border-success/30 text-success-dark"
             : "bg-critical-soft border-critical/30 text-critical-dark"
@@ -235,7 +235,7 @@ export default function AdminPage() {
             {isAdmin && (
               <button
                 onClick={() => setShowUserForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian hover:bg-obsidian-soft text-white text-[13px] font-medium rounded-sm"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian hover:bg-obsidian-soft text-white text-[13px] font-medium rounded-lg"
               >
                 <Plus className="w-4 h-4 text-amberx" /> Register Officer
               </button>
@@ -243,26 +243,26 @@ export default function AdminPage() {
           </div>
 
           {showUserForm && isAdmin && (
-            <form onSubmit={registerUser} className="bg-white border border-canvas-border rounded-sm p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              <input required value={uName} onChange={(e) => setUName(e.target.value)} placeholder="Full name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <input required type="email" value={uEmail} onChange={(e) => setUEmail(e.target.value)} placeholder="Official email" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <input required type="password" minLength={8} value={uPass} onChange={(e) => setUPass(e.target.value)} placeholder="Password (min 8 chars)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <input value={uBadge} onChange={(e) => setUBadge(e.target.value)} placeholder="Badge / Service ID" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <input value={uFacility} onChange={(e) => setUFacility(e.target.value)} placeholder="Facility / Unit" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <select value={uRole} onChange={(e) => setURole(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
+            <form onSubmit={registerUser} className="bg-white border border-canvas-border rounded-lg p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <input required value={uName} onChange={(e) => setUName(e.target.value)} placeholder="Full name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <input required type="email" value={uEmail} onChange={(e) => setUEmail(e.target.value)} placeholder="Official email" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <input required type="password" minLength={8} value={uPass} onChange={(e) => setUPass(e.target.value)} placeholder="Password (min 8 chars)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <input value={uBadge} onChange={(e) => setUBadge(e.target.value)} placeholder="Badge / Service ID" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <input value={uFacility} onChange={(e) => setUFacility(e.target.value)} placeholder="Facility / Unit" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <select value={uRole} onChange={(e) => setURole(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]">
                 <option value="OFFICER">Officer</option>
                 <option value="SUPERVISOR">Supervisor</option>
                 <option value="AUDITOR">Auditor (Read-Only)</option>
                 <option value="ADMIN">Administrator</option>
               </select>
               <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-1">
-                <button type="button" onClick={() => setShowUserForm(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-sm">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">Create Account</button>
+                <button type="button" onClick={() => setShowUserForm(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-lg">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg">Create Account</button>
               </div>
             </form>
           )}
 
-          <div className="bg-white border border-canvas-border rounded-sm overflow-x-auto">
+          <div className="bg-white border border-canvas-border rounded-lg overflow-x-auto">
             {users.length === 0 ? (
               <EmptyState icon={Users} title="No users registered" description="Register officers, supervisors, and auditors to assign roles and permissions." />
             ) : (
@@ -283,12 +283,12 @@ export default function AdminPage() {
                       <td className="px-5 py-3 font-medium text-ink">{u.full_name}</td>
                       <td className="px-4 py-3 text-ink-secondary">{u.email}</td>
                       <td className="px-4 py-3 font-mono text-[12px] text-ink-secondary">{u.badge_number || "—"}</td>
-                      <td className="px-4 py-3"><span className="px-2 py-0.5 text-[11px] bg-canvas-subtle border border-canvas-border rounded-sm font-medium">{u.role.code}</span></td>
+                      <td className="px-4 py-3"><span className="px-2 py-0.5 text-[11px] bg-canvas-subtle border border-canvas-border rounded-lg font-medium">{u.role.code}</span></td>
                       <td className="px-4 py-3">
                         <button
                           disabled={!isAdmin}
                           onClick={() => toggleUserActive(u)}
-                          className={`text-[11px] font-medium px-2 py-0.5 rounded-sm border ${
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-lg border ${
                             u.is_active ? "bg-success-soft text-success-dark border-success/30" : "bg-critical-soft text-critical-dark border-critical/30"
                           } disabled:opacity-60`}
                         >
@@ -313,7 +313,7 @@ export default function AdminPage() {
             {isAdmin && (
               <button
                 onClick={() => setShowSourceForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian hover:bg-obsidian-soft text-white text-[13px] font-medium rounded-sm"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian hover:bg-obsidian-soft text-white text-[13px] font-medium rounded-lg"
               >
                 <Plus className="w-4 h-4 text-amberx" /> Register Source
               </button>
@@ -321,24 +321,24 @@ export default function AdminPage() {
           </div>
 
           {showSourceForm && isAdmin && (
-            <form onSubmit={registerSource} className="bg-white border border-canvas-border rounded-sm p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              <input required value={sCode} onChange={(e) => setSCode(e.target.value)} placeholder="Source code (e.g. BOOTH-A1)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px] font-mono" />
-              <input required value={sName} onChange={(e) => setSName(e.target.value)} placeholder="Display name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <input required value={sZone} onChange={(e) => setSZone(e.target.value)} placeholder="Facility zone / wing" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
-              <select value={sAdapter} onChange={(e) => setSAdapter(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
+            <form onSubmit={registerSource} className="bg-white border border-canvas-border rounded-lg p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <input required value={sCode} onChange={(e) => setSCode(e.target.value)} placeholder="Source code (e.g. BOOTH-A1)" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px] font-mono" />
+              <input required value={sName} onChange={(e) => setSName(e.target.value)} placeholder="Display name" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <input required value={sZone} onChange={(e) => setSZone(e.target.value)} placeholder="Facility zone / wing" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
+              <select value={sAdapter} onChange={(e) => setSAdapter(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]">
                 <option value="web_media_devices">Browser Mic (Consented)</option>
                 <option value="sip_authorised_trunk">Authorised SIP Trunk</option>
                 <option value="voip_authorised_bridge">Authorised VoIP Bridge</option>
               </select>
-              <input required value={sAuthRef} onChange={(e) => setSAuthRef(e.target.value)} placeholder="Authorisation / Order Ref" className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]" />
+              <input required value={sAuthRef} onChange={(e) => setSAuthRef(e.target.value)} placeholder="Authorisation / Order Ref" className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]" />
               <div className="flex items-center justify-end gap-2">
-                <button type="button" onClick={() => setShowSourceForm(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-sm">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">Save Source</button>
+                <button type="button" onClick={() => setShowSourceForm(false)} className="px-3.5 py-2 text-[13px] border border-canvas-border rounded-lg">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg">Save Source</button>
               </div>
             </form>
           )}
 
-          <div className="bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+          <div className="bg-white border border-canvas-border rounded-lg divide-y divide-canvas-border">
             {sources.length === 0 ? (
               <EmptyState
                 icon={Radio}
@@ -375,13 +375,13 @@ export default function AdminPage() {
       {tab === "rules" && (
         <div className="space-y-4">
           {isAdmin && (
-            <form onSubmit={addRule} className="bg-white border border-canvas-border rounded-sm p-4 flex flex-wrap items-center gap-3">
-              <select value={newCat} onChange={(e) => setNewCat(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
+            <form onSubmit={addRule} className="bg-white border border-canvas-border rounded-lg p-4 flex flex-wrap items-center gap-3">
+              <select value={newCat} onChange={(e) => setNewCat(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]">
                 {categories.filter((c) => c.code !== "ROUTINE").map((c) => (
                   <option key={c.code} value={c.code}>{c.name}</option>
                 ))}
               </select>
-              <select value={newLang} onChange={(e) => setNewLang(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]">
+              <select value={newLang} onChange={(e) => setNewLang(e.target.value)} className="px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]">
                 <option value="multi">Multi</option>
                 <option value="en">EN</option>
                 <option value="kn">KN</option>
@@ -393,14 +393,14 @@ export default function AdminPage() {
                 value={newPhrase}
                 onChange={(e) => setNewPhrase(e.target.value)}
                 placeholder="Add contextual indicator phrase…"
-                className="flex-1 min-w-[200px] px-3 py-2 bg-canvas border border-canvas-border rounded-sm text-[13px]"
+                className="flex-1 min-w-[200px] px-3 py-2 bg-canvas border border-canvas-border rounded-lg text-[13px]"
               />
-              <button type="submit" className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm">
+              <button type="submit" className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg">
                 <Plus className="w-4 h-4 text-amberx" /> Add Rule
               </button>
             </form>
           )}
-          <div className="bg-white border border-canvas-border rounded-sm overflow-x-auto">
+          <div className="bg-white border border-canvas-border rounded-lg overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead className="bg-canvas text-[11px] uppercase tracking-wider text-ink-secondary border-b border-canvas-border">
                 <tr>
@@ -422,7 +422,7 @@ export default function AdminPage() {
                       <button
                         disabled={!isAdmin}
                         onClick={() => toggleRule(r)}
-                        className={`px-2 py-0.5 text-[11px] font-medium rounded-sm border ${
+                        className={`px-2 py-0.5 text-[11px] font-medium rounded-lg border ${
                           r.is_enabled ? "bg-success-soft text-success-dark border-success/30" : "bg-canvas-subtle text-ink-secondary border-canvas-border"
                         } disabled:opacity-60`}
                       >
@@ -443,7 +443,7 @@ export default function AdminPage() {
       )}
 
       {tab === "categories" && (
-        <div className="bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+        <div className="bg-white border border-canvas-border rounded-lg divide-y divide-canvas-border">
           {categories.map((c) => (
             <div key={c.id} className="p-4 flex items-center justify-between gap-4">
               <div>
@@ -462,7 +462,7 @@ export default function AdminPage() {
       {tab === "roles" && (
         <div className="grid md:grid-cols-2 gap-4">
           {roles.map((r) => (
-            <div key={r.id} className="bg-white border border-canvas-border rounded-sm p-5">
+            <div key={r.id} className="bg-white border border-canvas-border rounded-lg p-5">
               <div className="flex items-center justify-between">
                 <span className="text-[14px] font-semibold text-ink">{r.name}</span>
                 <span className="font-mono text-[11px] text-amberx-dark">{r.code}</span>
@@ -470,7 +470,7 @@ export default function AdminPage() {
               <p className="text-[12.5px] text-ink-secondary mt-1">{r.description}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {r.permissions.map((p) => (
-                  <span key={p} className="font-mono text-[11px] px-1.5 py-0.5 bg-canvas border border-canvas-border rounded-sm">
+                  <span key={p} className="font-mono text-[11px] px-1.5 py-0.5 bg-canvas border border-canvas-border rounded-lg">
                     {p}
                   </span>
                 ))}
@@ -481,7 +481,7 @@ export default function AdminPage() {
       )}
 
       {tab === "audit" && (
-        <div className="bg-white border border-canvas-border rounded-sm overflow-x-auto">
+        <div className="bg-white border border-canvas-border rounded-lg overflow-x-auto">
           {auditLogs.length === 0 ? (
             <EmptyState icon={Users} title="No audit events yet" description="Sensitive officer actions and configuration updates will be logged here." />
           ) : (
@@ -510,14 +510,14 @@ export default function AdminPage() {
       )}
 
       {tab === "settings" && (
-        <div className="bg-white border border-canvas-border rounded-sm divide-y divide-canvas-border">
+        <div className="bg-white border border-canvas-border rounded-lg divide-y divide-canvas-border">
           {settings.map((s) => (
             <div key={s.key} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="font-mono text-[13px] font-semibold text-ink">{s.key}</div>
                 <p className="text-[12px] text-ink-secondary">{s.description}</p>
               </div>
-              <pre className="text-[11.5px] font-mono bg-canvas px-3 py-2 border border-canvas-border rounded-sm">
+              <pre className="text-[11.5px] font-mono bg-canvas px-3 py-2 border border-canvas-border rounded-lg">
                 {JSON.stringify(s.value)}
               </pre>
             </div>

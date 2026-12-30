@@ -249,7 +249,7 @@ export default function AllotVisitPage() {
     <div className="max-w-4xl mx-auto space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="font-display text-[24px] font-bold text-[#0A0A0A] flex items-center gap-2">
+          <h1 className="font-display text-[24px] font-bold text-[#0F172A] flex items-center gap-2">
             <ClipboardList className="w-6 h-6 text-[#3B82F6]" /> Book Visit &amp; Allot Constable
           </h1>
           <p className="text-[13px] text-[#525252]">
@@ -258,7 +258,7 @@ export default function AllotVisitPage() {
         </div>
         <Link
           href="/visits"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A] self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] hover:border-[#0F172A]/40 rounded text-[12.5px] font-medium text-[#0F172A] self-start sm:self-auto"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Visits
         </Link>
@@ -271,17 +271,17 @@ export default function AllotVisitPage() {
         </div>
       )}
       {success && (
-        <div className="p-3.5 rounded bg-[#F5F5F3] border border-[#3B82F6] text-[13px] text-[#0A0A0A] flex items-center gap-2">
+        <div className="p-3.5 rounded bg-[#F1F5F9] border border-[#3B82F6] text-[13px] text-[#0F172A] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#B88C28]" />
           <span className="font-medium">{success}</span>
         </div>
       )}
 
-      <form onSubmit={handleConfirm} className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm p-6 space-y-5">
+      <form onSubmit={handleConfirm} className="bg-white border border-[#E2E8F0] rounded-lg shadow-sm p-6 space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* 1. Prisoner */}
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">
               1. Select Prisoner {loadingRecords && <span className="font-normal text-[#737373]">(loading…)</span>}
             </label>
             <select
@@ -289,7 +289,7 @@ export default function AllotVisitPage() {
               disabled={loadingRecords}
               value={prisonerId}
               onChange={(e) => setPrisonerId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0F172A]"
             >
               <option value="">{loadingRecords ? "Loading prisoners…" : "-- Choose Prisoner --"}</option>
               {prisoners.map((p) => (
@@ -311,7 +311,7 @@ export default function AllotVisitPage() {
 
           {/* 2. Visitor */}
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">
               2. Select Visitor {loadingRecords && <span className="font-normal text-[#737373]">(loading…)</span>}
             </label>
             <select
@@ -319,7 +319,7 @@ export default function AllotVisitPage() {
               disabled={loadingRecords}
               value={visitorId}
               onChange={(e) => setVisitorId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0F172A]"
             >
               <option value="">{loadingRecords ? "Loading visitors…" : "-- Choose Visitor --"}</option>
               {visitors.map((v) => (
@@ -365,27 +365,27 @@ export default function AllotVisitPage() {
         {/* 3. Date, Start Time, Duration */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E5E5E0]">
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">3. Visit Date (IST)</label>
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">3. Visit Date (IST)</label>
             <input
               type="date"
               required
               value={visitDate}
               onChange={(e) => setVisitDate(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Start Time (IST)</label>
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Start Time (IST)</label>
             <input
               type="time"
               required
               value={startTimeStr}
               onChange={(e) => setStartTimeStr(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Duration (Minutes)</label>
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Duration (Minutes)</label>
             <input
               type="number"
               min={5}
@@ -393,7 +393,7 @@ export default function AllotVisitPage() {
               required
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value) || 30)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
         </div>
@@ -421,7 +421,7 @@ export default function AllotVisitPage() {
           )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1 flex items-center gap-1.5">
               <span>4. Free Meeting Room</span>
               {checking && (
                 <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
@@ -438,7 +438,7 @@ export default function AllotVisitPage() {
               required
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             >
               <option value="">-- Choose Free Room --</option>
               {(availability?.free_rooms || []).map((r) => (
@@ -453,7 +453,7 @@ export default function AllotVisitPage() {
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1 flex items-center gap-1.5">
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1 flex items-center gap-1.5">
               <span>5. Free On-Shift Constable</span>
               {checking && (
                 <span className="inline-flex items-center gap-1 font-normal text-[#737373]">
@@ -470,7 +470,7 @@ export default function AllotVisitPage() {
               required
               value={constableId}
               onChange={(e) => setConstableId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             >
               <option value="">-- Choose Free Constable --</option>
               {(availability?.free_constables || []).map((c) => (
@@ -487,8 +487,8 @@ export default function AllotVisitPage() {
         </div>
 
         {/* 6. Summary */}
-        <div className="p-4 rounded bg-[#F5F5F3] border border-[#E5E5E0] text-[13px] space-y-1">
-          <div className="font-bold text-[#0A0A0A]">6. Allotment Summary</div>
+        <div className="p-4 rounded bg-[#F1F5F9] border border-[#E5E5E0] text-[13px] space-y-1">
+          <div className="font-bold text-[#0F172A]">6. Allotment Summary</div>
           <div>
             <strong>Prisoner:</strong> {selectedPrisoner ? `${selectedPrisoner.full_name} (${selectedPrisoner.prisoner_code})` : "—"}
           </div>
@@ -510,7 +510,7 @@ export default function AllotVisitPage() {
           <button
             type="submit"
             disabled={!canConfirm}
-            className="px-5 py-2.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm transition-colors"
+            className="px-5 py-2.5 bg-[#0F172A] hover:bg-[#1A1A1A] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm transition-colors"
           >
             {submitting ? "Confirming…" : "Confirm Allotment"}
           </button>

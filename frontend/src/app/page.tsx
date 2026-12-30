@@ -139,16 +139,16 @@ function cleanAlertSummary(raw: string): string {
 
 function priorityDotColor(priority: string): string {
   const p = (priority || "").toUpperCase();
-  if (p === "CRITICAL") return "bg-[#C83E2B]";
-  if (p === "HIGH") return "bg-[#B54708]";
-  return "bg-[#757068]";
+  if (p === "CRITICAL") return "bg-[#DC2626]";
+  if (p === "HIGH") return "bg-[#D97706]";
+  return "bg-[#64748B]";
 }
 
 function priorityTextColor(priority: string): string {
   const p = (priority || "").toUpperCase();
-  if (p === "CRITICAL") return "text-[#C83E2B]";
-  if (p === "HIGH") return "text-[#B54708]";
-  return "text-[#4A4742]";
+  if (p === "CRITICAL") return "text-[#DC2626]";
+  if (p === "HIGH") return "text-[#D97706]";
+  return "text-[#475569]";
 }
 
 export default function OperationsDashboardPage() {
@@ -301,16 +301,16 @@ export default function OperationsDashboardPage() {
       {/* Clean Editorial Header — Zero Giant AI Hero Banner */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5 text-[11.5px] font-medium text-[#757068]">
+          <div className="flex items-center gap-2.5 text-[11.5px] font-medium text-[#64748B]">
             <LiveIstClock />
             {!wsLive && (
               <>
-                <span className="text-[#D0D0C8]">·</span>
-                <span className="text-[#B54708] font-medium">Reconnecting…</span>
+                <span className="text-[#CBD5E1]">·</span>
+                <span className="text-[#D97706] font-medium">Reconnecting…</span>
               </>
             )}
           </div>
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#111111] leading-tight">
+          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#0F172A] leading-tight">
             Operations Overview
           </h1>
         </div>
@@ -320,7 +320,7 @@ export default function OperationsDashboardPage() {
             value={days}
             onChange={(e) => setDays(e.target.value)}
             aria-label="Date range"
-            className="h-9 px-3 bg-white border border-[#D6D3CB] rounded-md text-[12.5px] font-medium text-[#33312E] hover:border-[#C8C8BE] focus:outline-none cursor-pointer"
+            className="h-9 px-3 bg-white border border-[#E2E8F0] rounded-md text-[12.5px] font-medium text-[#334155] hover:border-[#CBD5E1] focus:outline-none cursor-pointer"
           >
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
@@ -333,7 +333,7 @@ export default function OperationsDashboardPage() {
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               aria-label="Category filter"
-              className="h-9 px-3 bg-white border border-[#D6D3CB] rounded-md text-[12.5px] font-medium text-[#33312E] hover:border-[#C8C8BE] focus:outline-none cursor-pointer"
+              className="h-9 px-3 bg-white border border-[#E2E8F0] rounded-md text-[12.5px] font-medium text-[#334155] hover:border-[#CBD5E1] focus:outline-none cursor-pointer"
             >
               <option value="ALL">All categories</option>
               {availableCategories.map((c) => (
@@ -349,7 +349,7 @@ export default function OperationsDashboardPage() {
               value={selectedFacility}
               onChange={(e) => setSelectedFacility(e.target.value)}
               aria-label="Facility filter"
-              className="h-9 px-3 bg-white border border-[#D6D3CB] rounded-md text-[12.5px] font-medium text-[#33312E] hover:border-[#C8C8BE] focus:outline-none cursor-pointer"
+              className="h-9 px-3 bg-white border border-[#E2E8F0] rounded-md text-[12.5px] font-medium text-[#334155] hover:border-[#CBD5E1] focus:outline-none cursor-pointer"
             >
               <option value="ALL">All facilities ({prisons.length})</option>
               {prisons.map((p) => (
@@ -365,29 +365,36 @@ export default function OperationsDashboardPage() {
             onClick={() => loadDashboard()}
             title="Refresh metrics"
             aria-label="Refresh metrics"
-            className="h-9 w-9 inline-flex items-center justify-center bg-white border border-[#D6D3CB] hover:border-[#111111] rounded-md text-[#4A4742] hover:text-[#111111] transition cursor-pointer"
+            className="h-9 w-9 inline-flex items-center justify-center bg-white border border-[#E2E8F0] hover:border-[#0F172A] rounded-md text-[#475569] hover:text-[#0F172A] transition cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
 
           <Link
             href="/reports/handover"
-            className="h-9 px-3.5 inline-flex items-center bg-white border border-[#D6D3CB] hover:border-[#C8C8BE] rounded-md text-[12.5px] font-medium text-[#111111] transition"
+            className="h-9 px-3.5 inline-flex items-center bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-lg text-[12.5px] font-medium text-[#334155] transition"
           >
-            Shift Handover
+            Handover
           </Link>
 
           <Link
-            href="/visits/allot"
-            className="h-9 px-3.5 inline-flex items-center gap-1.5 bg-[#111111] hover:bg-[#252930] rounded-md text-[12.5px] font-semibold text-white transition"
+            href="/recordings?upload=1"
+            className="h-9 px-3.5 inline-flex items-center gap-1.5 bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] hover:text-[#1D4ED8] rounded-lg text-[12.5px] font-semibold text-[#0F172A] transition"
           >
-            <Plus className="w-3.5 h-3.5" /> Book Visit
+            <Upload className="w-3.5 h-3.5" /> Upload Audio
+          </Link>
+
+          <Link
+            href="/live"
+            className="h-9 px-4 inline-flex items-center gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg text-[12.5px] font-semibold text-white shadow-[0_1px_2px_rgba(29,78,216,0.25)] transition"
+          >
+            <Radio className="w-3.5 h-3.5" /> Live Monitor
           </Link>
         </div>
       </div>
 
       {error && (
-        <div className="px-4 py-3 bg-[#F9EBE8] border border-[#E6B8B0] rounded-lg text-[12.5px] text-[#C83E2B] flex items-center justify-between gap-3">
+        <div className="px-4 py-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-[12.5px] text-[#DC2626] flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={loadDashboard} className="font-semibold underline shrink-0">
             Retry
@@ -397,26 +404,26 @@ export default function OperationsDashboardPage() {
 
       {/* Calm Structured Live Status Ribbon (only when live call or overdue duty exists) */}
       {hasLiveStrip && (
-        <div className="bg-white border border-[#D6D3CB] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[#D6D3CB] flex flex-col sm:flex-row overflow-hidden">
+        <div className="bg-white border border-[#E2E8F0] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] flex flex-col sm:flex-row overflow-hidden">
           {liveStrip?.active_live_calls?.slice(0, 2).map((c) => (
             <Link
               key={c.assignment_code}
               href={`/visits/call/${c.assignment_id}`}
-              className="flex-1 px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F7F5F0] transition"
+              className="flex-1 px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] transition"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="relative flex h-2 w-2 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#12B76A] opacity-60" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1B6A4B]" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#059669]" />
                 </span>
-                <span className="text-[12.5px] font-medium text-[#111111] truncate">
-                  <span className="text-[#1B6A4B] font-semibold">Live</span> · {c.prisoner_name} ↔ {c.visitor_name}
+                <span className="text-[12.5px] font-medium text-[#0F172A] truncate">
+                  <span className="text-[#059669] font-semibold">Live</span> · {c.prisoner_name} ↔ {c.visitor_name}
                 </span>
-                <span className="text-[11px] font-mono text-[#757068] shrink-0 hidden md:inline">
+                <span className="text-[11px] font-mono text-[#64748B] shrink-0 hidden md:inline">
                   Room {c.room_number}
                 </span>
               </div>
-              <span className="text-[11.5px] font-medium text-[#4A4742] inline-flex items-center gap-1 shrink-0">
+              <span className="text-[11.5px] font-medium text-[#475569] inline-flex items-center gap-1 shrink-0">
                 Open <ArrowRight className="w-3 h-3" />
               </span>
             </Link>
@@ -428,36 +435,36 @@ export default function OperationsDashboardPage() {
               className="px-4 py-2.5 flex items-center justify-between gap-3 bg-[#FFFAEB]/55 hover:bg-[#FFFAEB] transition sm:max-w-[340px]"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <AlertTriangle className="w-3.5 h-3.5 text-[#B54708] shrink-0" />
+                <AlertTriangle className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                 <span className="text-[12px] font-medium text-[#93370D] truncate">
                   {u.constable_name} unack&apos;d ({u.minutes_waiting}m)
                 </span>
               </div>
-              <ChevronRight className="w-3.5 h-3.5 text-[#B54708] shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
             </Link>
           ))}
         </div>
       )}
 
       {/* Connected Architectural KPI Bar — Zero Rainbow Stripes */}
-      <section className="bg-white border border-[#D6D3CB] rounded-xl overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-[#D6D3CB]">
+      <section className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-[#E2E8F0]">
         {kpiCells.map((cell) => (
           <Link
             key={cell.label}
             href={cell.href}
-            className="px-5 py-4 hover:bg-[#F7F5F0] transition-colors group"
+            className="px-5 py-4 hover:bg-[#F8FAFC] transition-colors group"
           >
-            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#757068] group-hover:text-[#33312E] transition-colors">
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#64748B] group-hover:text-[#334155] transition-colors">
               {cell.label}
             </div>
             <div
               className={`font-display text-[30px] font-semibold tracking-[-0.03em] tabular-nums leading-none mt-2 ${
-                cell.emphasizeRed ? "text-[#C83E2B]" : "text-[#111111]"
+                cell.emphasizeRed ? "text-[#DC2626]" : "text-[#0F172A]"
               }`}
             >
               {cell.value}
             </div>
-            <div className="text-[11.5px] text-[#757068] mt-1.5">{cell.sub}</div>
+            <div className="text-[11.5px] text-[#64748B] mt-1.5">{cell.sub}</div>
           </Link>
         ))}
       </section>
@@ -468,17 +475,17 @@ export default function OperationsDashboardPage() {
         <section className="lg:col-span-8 p360-card p-5 flex flex-col">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-[14px] font-semibold text-[#111111]">Flagged Activity Trend</h2>
-              <p className="text-[11.5px] text-[#757068] mt-0.5">
+              <h2 className="text-[14px] font-semibold text-[#0F172A]">Flagged Activity Trend</h2>
+              <p className="text-[11.5px] text-[#64748B] mt-0.5">
                 Total detections vs high/critical indicators from database logs
               </p>
             </div>
-            <div className="inline-flex items-center bg-[#EAE7E0] p-0.5 rounded-md border border-[#E6E6DE]">
+            <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-md border border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => setTrendMode("daily")}
                 className={`px-2.5 py-1 text-[11.5px] font-medium rounded transition cursor-pointer ${
-                  trendMode === "daily" ? "bg-white text-[#111111] shadow-sm" : "text-[#4A4742]"
+                  trendMode === "daily" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"
                 }`}
               >
                 Daily
@@ -487,7 +494,7 @@ export default function OperationsDashboardPage() {
                 type="button"
                 onClick={() => setTrendMode("weekly")}
                 className={`px-2.5 py-1 text-[11.5px] font-medium rounded transition cursor-pointer ${
-                  trendMode === "weekly" ? "bg-white text-[#111111] shadow-sm" : "text-[#4A4742]"
+                  trendMode === "weekly" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"
                 }`}
               >
                 Weekly
@@ -502,30 +509,30 @@ export default function OperationsDashboardPage() {
                   <AreaChart data={dailyData} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
                     <defs>
                       <linearGradient id="p360TotalFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#111111" stopOpacity={0.14} />
-                        <stop offset="95%" stopColor="#111111" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="#1D4ED8" stopOpacity={0.14} />
+                        <stop offset="95%" stopColor="#1D4ED8" stopOpacity={0.01} />
                       </linearGradient>
                       <linearGradient id="p360CritFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#C83E2B" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="#C83E2B" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="#DC2626" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#DC2626" stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#D6D3CB" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                     <XAxis
                       dataKey="date"
-                      tick={{ fontSize: 10.5, fill: "#757068" }}
+                      tick={{ fontSize: 10.5, fill: "#64748B" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      tick={{ fontSize: 10.5, fill: "#757068" }}
+                      tick={{ fontSize: 10.5, fill: "#64748B" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "#111111",
+                        backgroundColor: "#0F172A",
                         border: "none",
                         borderRadius: "8px",
                         fontSize: "12px",
@@ -536,7 +543,7 @@ export default function OperationsDashboardPage() {
                       type="monotone"
                       dataKey="total"
                       name="Total Alerts"
-                      stroke="#111111"
+                      stroke="#1D4ED8"
                       strokeWidth={2}
                       fill="url(#p360TotalFill)"
                     />
@@ -544,47 +551,47 @@ export default function OperationsDashboardPage() {
                       type="monotone"
                       dataKey="high_critical"
                       name="High / Critical"
-                      stroke="#C83E2B"
+                      stroke="#DC2626"
                       strokeWidth={1.75}
                       fill="url(#p360CritFill)"
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="h-full flex items-center justify-center text-[12.5px] text-[#757068]">
+                <div className="h-full flex items-center justify-center text-[12.5px] text-[#64748B]">
                   No daily trend points in this window.
                 </div>
               )
             ) : weeklyData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyData} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#D6D3CB" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                   <XAxis
                     dataKey="week"
-                    tick={{ fontSize: 10.5, fill: "#757068" }}
+                    tick={{ fontSize: 10.5, fill: "#64748B" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     allowDecimals={false}
-                    tick={{ fontSize: 10.5, fill: "#757068" }}
+                    tick={{ fontSize: 10.5, fill: "#64748B" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#111111",
+                      backgroundColor: "#0F172A",
                       border: "none",
                       borderRadius: "8px",
                       fontSize: "12px",
                       color: "#FFFFFF",
                     }}
                   />
-                  <Bar dataKey="count" name="Weekly Detections" fill="#111111" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="count" name="Weekly Detections" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center text-[12.5px] text-[#757068]">
+              <div className="h-full flex items-center justify-center text-[12.5px] text-[#64748B]">
                 No weekly trend points in this window.
               </div>
             )}
@@ -594,10 +601,10 @@ export default function OperationsDashboardPage() {
         {/* Category Breakdown */}
         <section className="lg:col-span-4 p360-card p-5 flex flex-col">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[14px] font-semibold text-[#111111]">By Category</h2>
+            <h2 className="text-[14px] font-semibold text-[#0F172A]">By Category</h2>
             <Link
               href="/reports"
-              className="text-[11.5px] font-medium text-[#4A4742] hover:text-[#111111] inline-flex items-center gap-1"
+              className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A] inline-flex items-center gap-1"
             >
               Reports <ArrowRight className="w-3 h-3" />
             </Link>
@@ -611,15 +618,15 @@ export default function OperationsDashboardPage() {
                 return (
                   <div key={cat.category} className="space-y-1.5">
                     <div className="flex items-center justify-between text-[12.5px] gap-2">
-                      <span className="font-medium text-[#2A2D32] truncate">{cat.category}</span>
-                      <span className="font-mono text-[11.5px] font-semibold text-[#111111] tabular-nums shrink-0">
+                      <span className="font-medium text-[#1E293B] truncate">{cat.category}</span>
+                      <span className="font-mono text-[11.5px] font-semibold text-[#0F172A] tabular-nums shrink-0">
                         {cat.count}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full bg-[#EAE7E0] rounded-full overflow-hidden">
+                    <div className="h-1.5 w-full bg-[#F1F5F9] rounded-full overflow-hidden">
                       <div
                         style={{ width: `${pct}%` }}
-                        className={`h-full rounded-full ${isSevere ? "bg-[#C83E2B]" : "bg-[#33312E]"}`}
+                        className={`h-full rounded-full ${isSevere ? "bg-[#DC2626]" : "bg-[#334155]"}`}
                       />
                     </div>
                   </div>
@@ -627,7 +634,7 @@ export default function OperationsDashboardPage() {
               })}
             </div>
           ) : (
-            <div className="flex-1 flex items-center justify-center text-[12.5px] text-[#757068]">
+            <div className="flex-1 flex items-center justify-center text-[12.5px] text-[#64748B]">
               No detections logged yet.
             </div>
           )}
@@ -638,9 +645,9 @@ export default function OperationsDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Priority Review Queue */}
         <section className="lg:col-span-8 p360-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#D6D3CB] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <h2 className="text-[14px] font-semibold text-[#111111]">Priority Review Queue</h2>
+              <h2 className="text-[14px] font-semibold text-[#0F172A]">Priority Review Queue</h2>
               <div className="inline-flex items-center gap-1">
                 {(["ALL", "CRITICAL", "HIGH"] as const).map((tab) => (
                   <button
@@ -649,8 +656,8 @@ export default function OperationsDashboardPage() {
                     onClick={() => setAlertFilter(tab)}
                     className={`px-2 py-0.5 text-[11px] font-medium rounded-full transition cursor-pointer ${
                       alertFilter === tab
-                        ? "bg-[#111111] text-white"
-                        : "text-[#757068] hover:text-[#111111] hover:bg-[#F2F2ED]"
+                        ? "bg-[#0F172A] text-white"
+                        : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]"
                     }`}
                   >
                     {tab === "ALL" ? "All" : tab[0] + tab.slice(1).toLowerCase()}
@@ -660,19 +667,19 @@ export default function OperationsDashboardPage() {
             </div>
             <Link
               href="/alerts"
-              className="text-[12px] font-medium text-[#4A4742] hover:text-[#111111] inline-flex items-center gap-1"
+              className="text-[12px] font-medium text-[#475569] hover:text-[#0F172A] inline-flex items-center gap-1"
             >
               Open queue <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {visibleAlerts.length > 0 ? (
-            <div className="divide-y divide-[#EAE7E0]">
+            <div className="divide-y divide-[#F1F5F9]">
               {visibleAlerts.slice(0, 6).map((item) => (
                 <Link
                   key={item.id}
                   href="/alerts"
-                  className="group px-5 py-3.5 flex items-start justify-between gap-4 hover:bg-[#F7F5F0] transition-colors"
+                  className="group px-5 py-3.5 flex items-start justify-between gap-4 hover:bg-[#F8FAFC] transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <span
@@ -680,7 +687,7 @@ export default function OperationsDashboardPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[13px] font-semibold text-[#111111] truncate">
+                        <span className="text-[13px] font-semibold text-[#0F172A] truncate">
                           {cleanAlertSummary(item.summary)}
                         </span>
                         <span
@@ -692,18 +699,18 @@ export default function OperationsDashboardPage() {
                         </span>
                       </div>
                       {item.excerpt && (
-                        <p className="text-[13px] text-[#33312E] mt-1 line-clamp-1 leading-snug">
+                        <p className="text-[13px] text-[#334155] mt-1 line-clamp-1 leading-snug">
                           “{item.excerpt}”
                         </p>
                       )}
-                      <div className="text-[11px] text-[#757068] mt-1 flex items-center gap-2 font-mono tabular-nums">
+                      <div className="text-[11px] text-[#64748B] mt-1 flex items-center gap-2 font-mono tabular-nums">
                         <span>{item.alert_code}</span>
                         <span>·</span>
                         <span>{formatDateTime(item.created_at)}</span>
                       </div>
                     </div>
                   </div>
-                  <span className="text-[11.5px] font-medium text-[#757068] group-hover:text-[#111111] inline-flex items-center gap-0.5 shrink-0 pt-1 transition-colors">
+                  <span className="text-[11.5px] font-medium text-[#64748B] group-hover:text-[#0F172A] inline-flex items-center gap-0.5 shrink-0 pt-1 transition-colors">
                     Review <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 </Link>
@@ -711,9 +718,9 @@ export default function OperationsDashboardPage() {
             </div>
           ) : (
             <div className="p-10 text-center">
-              <ShieldCheck className="w-6 h-6 text-[#1B6A4B] mx-auto mb-2" />
-              <div className="text-[13.5px] font-semibold text-[#111111]">Queue is clear</div>
-              <p className="text-[12px] text-[#757068] mt-1">
+              <ShieldCheck className="w-6 h-6 text-[#059669] mx-auto mb-2" />
+              <div className="text-[13.5px] font-semibold text-[#0F172A]">Queue is clear</div>
+              <p className="text-[12px] text-[#64748B] mt-1">
                 No {alertFilter === "ALL" ? "" : alertFilter.toLowerCase() + " "}alerts awaiting officer review.
               </p>
             </div>
@@ -724,79 +731,79 @@ export default function OperationsDashboardPage() {
         <div className="lg:col-span-4 space-y-5">
           {/* Clean Officer Quick Actions */}
           <section className="p360-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#D6D3CB] flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-[#111111]">Quick Actions</h2>
-              <span className="text-[10.5px] font-medium text-[#757068]">Shortcuts</span>
+            <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+              <h2 className="text-[13px] font-semibold text-[#0F172A]">Quick Actions</h2>
+              <span className="text-[10.5px] font-medium text-[#64748B]">Shortcuts</span>
             </div>
             <div className="p-2.5 space-y-1.5">
               <Link
                 href="/live"
-                className="px-3 py-2.5 rounded-lg bg-[#111111] hover:bg-[#292929] text-white flex items-center justify-between gap-3 transition group"
+                className="px-3 py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white flex items-center justify-between gap-3 transition group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-md bg-white/[0.12] flex items-center justify-center shrink-0">
-                    <Radio className="w-4 h-4 text-[#93C5FD]" />
+                  <span className="w-8 h-8 rounded-md bg-white/[0.16] flex items-center justify-center shrink-0">
+                    <Radio className="w-4 h-4 text-white" />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[12.5px] font-semibold leading-snug">Live Call Monitor</div>
                     <div className="text-[11px] text-[#DBEAFE] leading-snug">Monitor active booth calls</div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#B8B3A8] group-hover:translate-x-0.5 group-hover:text-white transition shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#BFDBFE] group-hover:translate-x-0.5 group-hover:text-white transition shrink-0" />
               </Link>
 
               <Link
-                href="/recordings"
-                className="px-3 py-2.5 rounded-lg border border-[#D6D3CB] hover:border-[#C9C5BC] hover:bg-[#F7F5F0] flex items-center justify-between gap-3 transition group"
+                href="/recordings?upload=1"
+                className="px-3 py-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC] flex items-center justify-between gap-3 transition group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-md bg-[#EAE7E0] text-[#111111] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-md bg-[#F1F5F9] text-[#0F172A] flex items-center justify-center shrink-0">
                     <Upload className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#111111] leading-snug">Upload Recording</div>
-                    <div className="text-[11px] text-[#757068] leading-snug">Transcribe &amp; screen audio</div>
+                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Upload Recording</div>
+                    <div className="text-[11px] text-[#64748B] leading-snug">Transcribe &amp; screen audio</div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#8F8A7F] group-hover:translate-x-0.5 group-hover:text-[#111111] transition shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#0F172A] transition shrink-0" />
               </Link>
 
               <Link
                 href="/visits"
-                className="px-3 py-2.5 rounded-lg border border-[#D6D3CB] hover:border-[#C9C5BC] hover:bg-[#F7F5F0] flex items-center justify-between gap-3 transition group"
+                className="px-3 py-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC] flex items-center justify-between gap-3 transition group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-md bg-[#EAE7E0] text-[#111111] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-md bg-[#F1F5F9] text-[#0F172A] flex items-center justify-center shrink-0">
                     <UserCheck className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#111111] leading-snug">Visits &amp; Duty</div>
-                    <div className="text-[11px] text-[#757068] leading-snug">Allot rooms &amp; constables</div>
+                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Visits &amp; Duty</div>
+                    <div className="text-[11px] text-[#64748B] leading-snug">Allot rooms &amp; constables</div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#8F8A7F] group-hover:translate-x-0.5 group-hover:text-[#111111] transition shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#0F172A] transition shrink-0" />
               </Link>
 
               <Link
                 href="/alerts"
-                className="px-3 py-2.5 rounded-lg border border-[#D6D3CB] hover:border-[#E6B8B0] hover:bg-[#F9EBE8]/50 flex items-center justify-between gap-3 transition group"
+                className="px-3 py-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#FECACA] hover:bg-[#FEF2F2]/50 flex items-center justify-between gap-3 transition group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-md bg-[#F9EBE8] text-[#C83E2B] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-md bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[#111111] leading-snug">Review Alerts</div>
-                    <div className="text-[11px] text-[#757068] leading-snug">Check flagged conversations</div>
+                    <div className="text-[12.5px] font-semibold text-[#0F172A] leading-snug">Review Alerts</div>
+                    <div className="text-[11px] text-[#64748B] leading-snug">Check flagged conversations</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {pendingAlerts > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#C83E2B] text-white text-[10.5px] font-semibold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-[#DC2626] text-white text-[10.5px] font-semibold tabular-nums">
                       {pendingAlerts}
                     </span>
                   )}
-                  <ChevronRight className="w-4 h-4 text-[#8F8A7F] group-hover:translate-x-0.5 group-hover:text-[#C83E2B] transition" />
+                  <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#DC2626] transition" />
                 </div>
               </Link>
             </div>
@@ -804,30 +811,30 @@ export default function OperationsDashboardPage() {
 
           {/* Recent Audio Vault */}
           <section className="p360-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#D6D3CB] flex items-center justify-between">
-              <h2 className="text-[12.5px] font-semibold text-[#111111]">Recent Audio</h2>
+            <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+              <h2 className="text-[12.5px] font-semibold text-[#0F172A]">Recent Audio</h2>
               <Link
                 href="/recordings"
-                className="text-[11.5px] font-medium text-[#4A4742] hover:text-[#111111] inline-flex items-center gap-0.5"
+                className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A] inline-flex items-center gap-0.5"
               >
                 All <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
             {recentRecordings.length > 0 ? (
-              <div className="divide-y divide-[#EAE7E0]">
+              <div className="divide-y divide-[#F1F5F9]">
                 {recentRecordings.slice(0, 4).map((rec) => (
                   <Link
                     key={rec.id}
-                    href={`/recordings?id=${rec.id}`}
-                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F7F5F0] transition"
+                    href={`/recordings/${rec.id}`}
+                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] transition"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <FileAudio className="w-3.5 h-3.5 text-[#757068] shrink-0" />
+                      <FileAudio className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-[12.5px] font-medium text-[#111111] truncate">
+                        <div className="text-[12.5px] font-medium text-[#0F172A] truncate">
                           {rec.original_filename}
                         </div>
-                        <div className="text-[11px] text-[#757068] font-mono tabular-nums">
+                        <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
                           {formatDuration(rec.duration_seconds)} ·{" "}
                           {rec.detected_languages.length > 0 ? rec.detected_languages.join(", ") : "Pending"}
                         </div>
@@ -838,32 +845,32 @@ export default function OperationsDashboardPage() {
                 ))}
               </div>
             ) : (
-              <div className="p-6 text-center text-[12px] text-[#757068]">No recordings uploaded yet.</div>
+              <div className="p-6 text-center text-[12px] text-[#64748B]">No recordings uploaded yet.</div>
             )}
           </section>
 
           {/* Cross-Visit Patterns (only when present) */}
           {hasPatterns && (
             <section className="p360-card overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#D6D3CB] flex items-center justify-between">
-                <h2 className="text-[12.5px] font-semibold text-[#111111]">Cross-Visit Patterns</h2>
+              <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+                <h2 className="text-[12.5px] font-semibold text-[#0F172A]">Cross-Visit Patterns</h2>
                 <Link
                   href="/reports/handover"
-                  className="text-[11.5px] font-medium text-[#4A4742] hover:text-[#111111]"
+                  className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A]"
                 >
                   Handover
                 </Link>
               </div>
-              <div className="divide-y divide-[#EAE7E0] text-[12px]">
+              <div className="divide-y divide-[#F1F5F9] text-[12px]">
                 {patterns?.shared_visitors.slice(0, 2).map((sv) => (
                   <div key={sv.visitor_code} className="px-4 py-2.5 flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-medium text-[#111111] truncate">
+                      <div className="font-medium text-[#0F172A] truncate">
                         {sv.visitor_name} · {sv.distinct_prisoners} prisoners
                       </div>
-                      <div className="text-[11px] text-[#757068] truncate">{sv.prisoners.join(", ")}</div>
+                      <div className="text-[11px] text-[#64748B] truncate">{sv.prisoners.join(", ")}</div>
                     </div>
-                    <span className="text-[10.5px] font-semibold text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] px-1.5 py-0.5 rounded-full shrink-0">
+                    <span className="text-[10.5px] font-semibold text-[#D97706] bg-[#FFFAEB] border border-[#FEDF89] px-1.5 py-0.5 rounded-full shrink-0">
                       {sv.visit_count} visits
                     </span>
                   </div>
@@ -874,12 +881,12 @@ export default function OperationsDashboardPage() {
                     className="px-4 py-2.5 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-medium text-[#111111] truncate">
+                      <div className="font-medium text-[#0F172A] truncate">
                         {rp.prisoner_code} · {rp.category_name}
                       </div>
-                      <div className="text-[11px] text-[#757068]">{rp.prisoner_name}</div>
+                      <div className="text-[11px] text-[#64748B]">{rp.prisoner_name}</div>
                     </div>
-                    <span className="text-[10.5px] font-semibold text-[#C83E2B] bg-[#F9EBE8] border border-[#E6B8B0] px-1.5 py-0.5 rounded-full shrink-0">
+                    <span className="text-[10.5px] font-semibold text-[#DC2626] bg-[#FEF2F2] border border-[#FECACA] px-1.5 py-0.5 rounded-full shrink-0">
                       {rp.count}×
                     </span>
                   </div>
@@ -890,30 +897,30 @@ export default function OperationsDashboardPage() {
 
           {/* Compact Audit Activity */}
           <section className="p360-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#D6D3CB] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#757068]" />
-                <h2 className="text-[12.5px] font-semibold text-[#111111]">Recent Activity</h2>
+                <Clock className="w-3.5 h-3.5 text-[#64748B]" />
+                <h2 className="text-[12.5px] font-semibold text-[#0F172A]">Recent Activity</h2>
               </div>
-              <Link href="/admin?tab=audit" className="text-[11.5px] font-medium text-[#4A4742] hover:text-[#111111]">
+              <Link href="/admin?tab=audit" className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A]">
                 Audit log
               </Link>
             </div>
             {recentAuditLogs.length > 0 ? (
-              <div className="divide-y divide-[#EAE7E0]">
+              <div className="divide-y divide-[#F1F5F9]">
                 {recentAuditLogs.slice(0, 4).map((log) => (
                   <div key={log.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-[11.5px]">
-                    <span className="font-medium text-[#2A2D32] truncate">
+                    <span className="font-medium text-[#1E293B] truncate">
                       {log.action.replace(/_/g, " ")}
                     </span>
-                    <span className="text-[#757068] tabular-nums shrink-0">
+                    <span className="text-[#64748B] tabular-nums shrink-0">
                       {formatDateTime(log.created_at)}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="p-5 text-center text-[12px] text-[#757068]">No recent activity.</div>
+              <div className="p-5 text-center text-[12px] text-[#64748B]">No recent activity.</div>
             )}
           </section>
         </div>

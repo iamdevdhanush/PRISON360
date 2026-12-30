@@ -55,7 +55,7 @@ function highlightSignals(text: string, signals?: string[]): React.ReactNode {
   const set = new Set(terms.map((t) => t.toLowerCase()));
   return parts.map((p, i) =>
     set.has(p.toLowerCase()) ? (
-      <mark key={i} className="bg-[#FEF3F2] text-[#C83E2B] border border-[#FECDCA] px-1 rounded font-semibold not-italic">
+      <mark key={i} className="bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] px-1 rounded font-semibold not-italic">
         {p}
       </mark>
     ) : (
@@ -103,10 +103,10 @@ export function TranscriptLine({
     .trim();
 
   const avatarCls = sp.isPrisoner
-    ? "bg-[#111111] text-[#FFFFFF]"
+    ? "bg-[#0F172A] text-white"
     : sp.isVisitor
-      ? "bg-[#E9EEF5] text-[#26466D] border border-[#CFD9E6]"
-      : "bg-[#F1F1EC] text-[#3C4047] border border-[#DFDFD7]";
+      ? "bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]"
+      : "bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0]";
 
   const asrPct = typeof asrConfidence === "number" ? Math.round(asrConfidence * 100) : null;
   const riskPct = typeof riskConfidence === "number" ? Math.round(riskConfidence * 100) : null;
@@ -115,11 +115,11 @@ export function TranscriptLine({
   return (
     <div
       className={`relative px-5 ${compact ? "py-3" : "py-3.5"} transition-colors ${
-        isFlagged ? "bg-[#FEF3F2]/40 hover:bg-[#FEF3F2]/65" : "hover:bg-[#F7F5F0]"
+        isFlagged ? "bg-[#FEF2F2]/45 hover:bg-[#FEF2F2]/70" : "hover:bg-[#F8FAFC]"
       }`}
     >
       {isFlagged && (
-        <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#C83E2B]" />
+        <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#DC2626]" />
       )}
 
       <div className="flex items-start gap-3">
@@ -135,29 +135,29 @@ export function TranscriptLine({
           {/* Quiet Metadata Row */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 text-[12px] min-w-0">
-              <span className="font-semibold text-[#111111]">{sp.display}</span>
+              <span className="font-semibold text-[#0F172A]">{sp.display}</span>
               {onSeek ? (
                 <button
                   type="button"
                   onClick={onSeek}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[#4A4742] hover:text-[#111111] tabular-nums cursor-pointer"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1D4ED8] hover:text-[#1E40AF] tabular-nums cursor-pointer"
                 >
                   <Play className="w-2.5 h-2.5 fill-current" />
                   {formatDuration(startSec)}
                 </button>
               ) : (
-                <span className="font-mono text-[11px] text-[#757068] tabular-nums">
+                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
                   {formatDuration(startSec)}
                   {hasTimestampRange ? `–${formatDuration(endSec!)}` : ""}
                 </span>
               )}
               {shortLang && (
-                <span className="px-1.5 py-[1px] rounded bg-[#F2F2ED] text-[10px] font-medium text-[#4A4742]">
+                <span className="px-1.5 py-[1px] rounded bg-[#F1F5F9] text-[10px] font-medium text-[#475569]">
                   {shortLang}
                 </span>
               )}
               {textMode === "ENGLISH_TRANSLATION" && (
-                <span className="px-1.5 py-[1px] rounded bg-[#FFFAEB] border border-[#FEDF89] text-[10px] font-medium text-[#B54708]">
+                <span className="px-1.5 py-[1px] rounded bg-[#FFFBEB] border border-[#FDE68A] text-[10px] font-medium text-[#B45309]">
                   EN Translation
                 </span>
               )}
@@ -170,7 +170,7 @@ export function TranscriptLine({
           </div>
 
           {/* Primary Spoken Text — Front & Center */}
-          <p className="mt-1 text-[14.5px] leading-[1.55] text-[#111111] font-normal break-words">
+          <p className="mt-1 text-[14.5px] leading-[1.55] text-[#0F172A] font-normal break-words">
             {isFlagged ? highlightSignals(text, matchedSignals) : text}
           </p>
 
@@ -180,17 +180,17 @@ export function TranscriptLine({
               <div className="flex items-center gap-1.5 text-[11.5px] flex-wrap">
                 {isFlagged && (
                   <>
-                    <ShieldAlert className="w-3.5 h-3.5 text-[#C83E2B] shrink-0" />
-                    <span className="font-medium text-[#C83E2B]">
+                    <ShieldAlert className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                    <span className="font-medium text-[#DC2626]">
                       {categoryName || "Flagged indicator"}
                     </span>
                     {matchedSignals && matchedSignals.length > 0 && (
                       <>
-                        <span className="text-[#D4D4CC]">·</span>
+                        <span className="text-[#CBD5E1]">·</span>
                         {matchedSignals.map((sig, i) => (
                           <span
                             key={i}
-                            className="px-1.5 py-[1px] rounded bg-white border border-[#FECDCA] text-[#C83E2B] font-mono text-[10.5px]"
+                            className="px-1.5 py-[1px] rounded bg-white border border-[#FECACA] text-[#DC2626] font-mono text-[10.5px]"
                           >
                             {sig}
                           </span>
@@ -205,7 +205,7 @@ export function TranscriptLine({
                 <button
                   type="button"
                   onClick={() => setOpen((v) => !v)}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#757068] hover:text-[#111111] transition cursor-pointer ml-auto"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#64748B] hover:text-[#0F172A] transition cursor-pointer ml-auto"
                 >
                   {open ? (
                     <>
@@ -223,16 +223,16 @@ export function TranscriptLine({
 
           {/* Tiny hover/inline Details link for non-flagged lines only when needed */}
           {!isFlagged && !open && asrPct !== null && asrPct < 60 && (
-            <div className="mt-1 text-[10.5px] text-[#B54708]">
+            <div className="mt-1 text-[10.5px] text-[#B45309]">
               Low transcription clarity ({asrPct}%)
             </div>
           )}
 
           {/* Expandable Technical Audit Details */}
           {open && (
-            <div className="mt-2 p-2.5 rounded-md bg-white border border-[#D6D3CB] text-[11.5px] text-[#4A4742] space-y-1 animate-p360-enter">
+            <div className="mt-2 p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[11.5px] text-[#475569] space-y-1 animate-p360-enter">
               {explanation && <p className="leading-relaxed">{explanation}</p>}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 font-mono text-[10.5px] text-[#757068]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 font-mono text-[10.5px] text-[#64748B]">
                 {contextLabel && <span>Context: {contextLabel}</span>}
                 {asrPct !== null && <span>ASR: {asrPct}%</span>}
                 {riskPct !== null && <span>Rule score: {riskPct}%</span>}

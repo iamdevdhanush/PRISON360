@@ -268,7 +268,7 @@ export default function VisitRecordsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="font-display text-[24px] font-bold text-[#0A0A0A]">Records &amp; Duty Shifts</h1>
+          <h1 className="font-display text-[24px] font-bold text-[#0F172A]">Records &amp; Duty Shifts</h1>
           <p className="text-[13px] text-[#525252]">
             Manage prisoners, visitors, constable logins, duty shifts (IST), and meeting rooms. Records are deactivated, never deleted.
           </p>
@@ -276,7 +276,7 @@ export default function VisitRecordsPage() {
         <button
           type="button"
           onClick={openAdd}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-white text-[13px] font-semibold rounded shadow-sm"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#0F172A] hover:bg-[#1A1A1A] text-white text-[13px] font-semibold rounded shadow-sm"
         >
           <Plus className="w-4 h-4" /> Add New
         </button>
@@ -295,7 +295,7 @@ export default function VisitRecordsPage() {
       )}
 
       {/* Tabs + Search */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white border border-[#E0E0DA] rounded-lg p-2.5 shadow-sm">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white border border-[#E2E8F0] rounded-lg p-2.5 shadow-sm">
         <div className="flex flex-wrap gap-1.5">
           {tabs.map((t) => {
             const Icon = t.icon;
@@ -306,7 +306,7 @@ export default function VisitRecordsPage() {
                 type="button"
                 onClick={() => setTab(t.key)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-[12.5px] font-semibold transition-colors ${
-                  active ? "bg-[#0A0A0A] text-white" : "text-[#4C5D52] hover:bg-[#F5F5F3]"
+                  active ? "bg-[#0F172A] text-white" : "text-[#4C5D52] hover:bg-[#F1F5F9]"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -326,18 +326,18 @@ export default function VisitRecordsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search ID, name, badge, room…"
-            className="w-full pl-9 pr-3 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+            className="w-full pl-9 pr-3 py-1.5 bg-[#F8F8F6] border border-[#E2E8F0] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
           />
         </div>
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm overflow-x-auto">
+      <div className="bg-white border border-[#E2E8F0] rounded-lg shadow-sm overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-[13px] text-[#525252]">Loading records…</div>
         ) : (
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="bg-[#F5F5F3] border-b border-[#E0E0DA]">
+            <thead className="bg-[#F1F5F9] border-b border-[#E2E8F0]">
               {tab === "prisoners" && (
                 <tr>
                   <th className="p-3">Prisoner ID</th>
@@ -392,7 +392,7 @@ export default function VisitRecordsPage() {
               {tab === "prisoners" &&
                 prisoners.map((p) => (
                   <tr key={p.id} className="hover:bg-[#F8F8F6]">
-                    <td className="p-3 font-mono font-semibold text-[#0A0A0A]">{p.prisoner_code}</td>
+                    <td className="p-3 font-mono font-semibold text-[#0F172A]">{p.prisoner_code}</td>
                     <td className="p-3 font-medium">{p.full_name}</td>
                     <td className="p-3">{p.age ?? "—"} / {p.gender || "—"}</td>
                     <td className="p-3">{p.block_ward || "—"} / {p.cell_number || "—"}</td>
@@ -405,7 +405,7 @@ export default function VisitRecordsPage() {
                       <Link href={`/prisoners/${p.id}/360`} className="text-[#153523] font-semibold hover:underline">
                         360° View
                       </Link>
-                      <button type="button" onClick={() => openEdit(p as unknown as Record<string, unknown>)} className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1">
+                      <button type="button" onClick={() => openEdit(p as unknown as Record<string, unknown>)} className="text-[#0F172A] hover:underline inline-flex items-center gap-1">
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </button>
                       <button type="button" onClick={() => toggleActive("/visit-prisoners", p.id, p.is_active)} className="text-[#8A2424] hover:underline">
@@ -418,7 +418,7 @@ export default function VisitRecordsPage() {
               {tab === "visitors" &&
                 visitors.map((v) => (
                   <tr key={v.id} className="hover:bg-[#F8F8F6]">
-                    <td className="p-3 font-mono font-semibold text-[#0A0A0A]">{v.visitor_code}</td>
+                    <td className="p-3 font-mono font-semibold text-[#0F172A]">{v.visitor_code}</td>
                     <td className="p-3 font-medium">{v.full_name}</td>
                     <td className="p-3">{v.phone}</td>
                     <td className="p-3">{v.relationship_type}</td>
@@ -429,7 +429,7 @@ export default function VisitRecordsPage() {
                       </span>
                     </td>
                     <td className="p-3 text-right space-x-2">
-                      <button type="button" onClick={() => openEdit(v as unknown as Record<string, unknown>)} className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1">
+                      <button type="button" onClick={() => openEdit(v as unknown as Record<string, unknown>)} className="text-[#0F172A] hover:underline inline-flex items-center gap-1">
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </button>
                       <button type="button" onClick={() => toggleActive("/visitors", v.id, v.is_active)} className="text-[#8A2424] hover:underline">
@@ -442,7 +442,7 @@ export default function VisitRecordsPage() {
               {tab === "constables" &&
                 constables.map((c) => (
                   <tr key={c.id} className="hover:bg-[#F8F8F6]">
-                    <td className="p-3 font-mono font-semibold text-[#0A0A0A]">{c.constable_code}</td>
+                    <td className="p-3 font-mono font-semibold text-[#0F172A]">{c.constable_code}</td>
                     <td className="p-3 font-medium">{c.full_name}</td>
                     <td className="p-3 font-mono">{c.badge_number}</td>
                     <td className="p-3">{c.phone || "—"}</td>
@@ -453,7 +453,7 @@ export default function VisitRecordsPage() {
                       </span>
                     </td>
                     <td className="p-3 text-right space-x-2">
-                      <button type="button" onClick={() => openEdit(c as unknown as Record<string, unknown>)} className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1">
+                      <button type="button" onClick={() => openEdit(c as unknown as Record<string, unknown>)} className="text-[#0F172A] hover:underline inline-flex items-center gap-1">
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </button>
                       <button type="button" onClick={() => toggleActive("/constables", c.id, c.is_active)} className="text-[#8A2424] hover:underline">
@@ -475,7 +475,7 @@ export default function VisitRecordsPage() {
                       </span>
                     </td>
                     <td className="p-3 text-right space-x-2">
-                      <button type="button" onClick={() => openEdit(s as unknown as Record<string, unknown>)} className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1">
+                      <button type="button" onClick={() => openEdit(s as unknown as Record<string, unknown>)} className="text-[#0F172A] hover:underline inline-flex items-center gap-1">
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </button>
                       <button type="button" onClick={() => toggleActive("/duty-shifts", s.id, s.is_active)} className="text-[#8A2424] hover:underline">
@@ -488,7 +488,7 @@ export default function VisitRecordsPage() {
               {tab === "rooms" &&
                 rooms.map((r) => (
                   <tr key={r.id} className="hover:bg-[#F8F8F6]">
-                    <td className="p-3 font-mono font-semibold text-[#0A0A0A]">{r.room_number}</td>
+                    <td className="p-3 font-mono font-semibold text-[#0F172A]">{r.room_number}</td>
                     <td className="p-3">{r.location}</td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${r.is_active ? "bg-[#EAF3ED] text-[#254C33]" : "bg-[#FCECEC] text-[#8A2424]"}`}>
@@ -496,7 +496,7 @@ export default function VisitRecordsPage() {
                       </span>
                     </td>
                     <td className="p-3 text-right space-x-2">
-                      <button type="button" onClick={() => openEdit(r as unknown as Record<string, unknown>)} className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1">
+                      <button type="button" onClick={() => openEdit(r as unknown as Record<string, unknown>)} className="text-[#0F172A] hover:underline inline-flex items-center gap-1">
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </button>
                       <button type="button" onClick={() => toggleActive("/rooms", r.id, r.is_active)} className="text-[#8A2424] hover:underline">
@@ -513,8 +513,8 @@ export default function VisitRecordsPage() {
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E0E0DA] rounded-lg shadow-xl w-full max-w-lg overflow-hidden">
-            <div className="px-4 py-3 bg-[#0A0A0A] text-white flex items-center justify-between">
+          <div className="bg-white border border-[#E2E8F0] rounded-lg shadow-xl w-full max-w-lg overflow-hidden">
+            <div className="px-4 py-3 bg-[#0F172A] text-white flex items-center justify-between">
               <span className="font-semibold text-[14px]">
                 {editId ? "Edit" : "Add"} {tabs.find((t) => t.key === tab)?.label}
               </span>
@@ -600,7 +600,7 @@ export default function VisitRecordsPage() {
 
               <div className="pt-2 flex justify-end gap-2">
                 <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 border rounded">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-[#0A0A0A] text-white font-semibold rounded">Save</button>
+                <button type="submit" className="px-4 py-2 bg-[#0F172A] text-white font-semibold rounded">Save</button>
               </div>
             </form>
           </div>

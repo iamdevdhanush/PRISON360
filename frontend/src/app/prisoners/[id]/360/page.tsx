@@ -130,7 +130,7 @@ export default function Prisoner360Page() {
         <Link href="/prisoners" className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-secondary hover:text-ink">
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Prisoners
         </Link>
-        <div className="p-6 bg-critical-soft border border-critical/30 text-critical-dark rounded-sm text-sm">
+        <div className="p-6 bg-critical-soft border border-critical/30 text-critical-dark rounded-lg text-sm">
           {error || "Prisoner record not found."}
         </div>
       </div>
@@ -143,7 +143,7 @@ export default function Prisoner360Page() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/prisoners" className="p-2 bg-white border border-canvas-border rounded-sm hover:border-obsidian">
+          <Link href="/prisoners" className="p-2 bg-white border border-canvas-border rounded-lg hover:border-obsidian">
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
@@ -152,7 +152,7 @@ export default function Prisoner360Page() {
             </div>
             <h1 className="text-2xl font-bold text-ink flex items-center gap-2 flex-wrap">
               {p.full_name}
-              <span className="font-mono text-[13px] font-semibold px-2 py-0.5 bg-[#FAF6E6] border border-[#E2DCC5] rounded-sm text-[#36462E]">
+              <span className="font-mono text-[13px] font-semibold px-2 py-0.5 bg-[#FAF6E6] border border-[#E2DCC5] rounded-lg text-[#36462E]">
                 {p.prisoner_code}
               </span>
             </h1>
@@ -160,7 +160,7 @@ export default function Prisoner360Page() {
         </div>
         <Link
           href={`/prisoners/${p.id}`}
-          className="px-3.5 py-2 bg-white border border-canvas-border hover:border-obsidian rounded-sm text-[12.5px] font-medium self-start sm:self-auto"
+          className="px-3.5 py-2 bg-white border border-canvas-border hover:border-obsidian rounded-lg text-[12.5px] font-medium self-start sm:self-auto"
         >
           Manage Profile &amp; Contacts
         </Link>
@@ -168,16 +168,16 @@ export default function Prisoner360Page() {
 
       {/* Top Profile Banner + KPI strip */}
       <div className="grid lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-6 bg-white border border-canvas-border rounded-sm p-5 flex items-start gap-4">
+        <div className="lg:col-span-6 bg-white border border-canvas-border rounded-lg p-5 flex items-start gap-4">
           {p.photo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={p.photo_url}
               alt={p.full_name}
-              className="w-20 h-24 object-cover rounded-sm border border-canvas-border shrink-0"
+              className="w-20 h-24 object-cover rounded-lg border border-canvas-border shrink-0"
             />
           ) : (
-            <div className="w-20 h-24 rounded-sm bg-[#F5F5F3] border border-canvas-border flex items-center justify-center text-ink-tertiary font-mono text-xs shrink-0">
+            <div className="w-20 h-24 rounded-lg bg-[#F1F5F9] border border-canvas-border flex items-center justify-center text-ink-tertiary font-mono text-xs shrink-0">
               NO PHOTO
             </div>
           )}
@@ -185,7 +185,7 @@ export default function Prisoner360Page() {
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge status={p.record_status} />
               <span
-                className={`px-2 py-0.5 rounded-sm text-[11px] font-semibold ${
+                className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold ${
                   p.is_active ? "bg-[#EAF3ED] text-[#254C33]" : "bg-[#FCECEC] text-[#8A2424]"
                 }`}
               >
@@ -218,7 +218,7 @@ export default function Prisoner360Page() {
           ].map((k) => {
             const Icon = k.icon;
             return (
-              <div key={k.label} className="bg-white border border-canvas-border rounded-sm p-3.5 flex flex-col justify-between">
+              <div key={k.label} className="bg-white border border-canvas-border rounded-lg p-3.5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-ink-secondary">
                   <span className="text-[11px] font-semibold uppercase tracking-wide">{k.label}</span>
                   <Icon className="w-3.5 h-3.5 text-[#B88C28]" />
@@ -232,7 +232,7 @@ export default function Prisoner360Page() {
 
       {/* Contacts + Incidents */}
       <div className="grid lg:grid-cols-2 gap-5">
-        <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
+        <section className="bg-white border border-canvas-border rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-canvas-border bg-[#FAF6E6] font-semibold text-[13.5px] flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-[#36462E]" /> Approved Contacts ({data.contacts.length})
           </div>
@@ -246,7 +246,7 @@ export default function Prisoner360Page() {
                     <div className="font-semibold text-ink flex items-center gap-1.5">
                       {c.contact_name}
                       {c.is_legal_privileged && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 bg-[#FAF3D6] border border-[#D9D3B8] rounded-sm">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 bg-[#FAF3D6] border border-[#D9D3B8] rounded-lg">
                           <Shield className="w-2.5 h-2.5" /> Legal
                         </span>
                       )}
@@ -260,7 +260,7 @@ export default function Prisoner360Page() {
           </div>
         </section>
 
-        <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
+        <section className="bg-white border border-canvas-border rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-canvas-border bg-[#FAF6E6] font-semibold text-[13.5px] flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-[#8A2424]" /> Case Incidents ({data.incidents.length})
           </div>
@@ -288,7 +288,7 @@ export default function Prisoner360Page() {
       </div>
 
       {/* Visit History & Escorting Constables */}
-      <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
+      <section className="bg-white border border-canvas-border rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-canvas-border bg-[#FAF6E6] font-semibold text-[13.5px] flex items-center gap-2">
           <CalendarCheck className="w-4 h-4 text-[#36462E]" /> Visit History &amp; Escorting Constables ({data.visits.length})
         </div>
@@ -338,7 +338,7 @@ export default function Prisoner360Page() {
 
       {/* Recordings + Alerts */}
       <div className="grid lg:grid-cols-2 gap-5">
-        <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
+        <section className="bg-white border border-canvas-border rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-canvas-border bg-[#FAF6E6] font-semibold text-[13.5px] flex items-center gap-2">
             <FileAudio className="w-4 h-4 text-[#36462E]" /> Call Recordings ({data.recordings.length})
           </div>
@@ -370,7 +370,7 @@ export default function Prisoner360Page() {
           </div>
         </section>
 
-        <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
+        <section className="bg-white border border-canvas-border rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-canvas-border bg-[#FAF6E6] font-semibold text-[13.5px] flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-[#8A2424]" /> Flagged AI Alerts ({data.alerts.length})
           </div>
@@ -396,7 +396,7 @@ export default function Prisoner360Page() {
       </div>
 
       {/* Audit History */}
-      <section className="bg-white border border-canvas-border rounded-sm overflow-hidden">
+      <section className="bg-white border border-canvas-border rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-canvas-border bg-[#FAF6E6] font-semibold text-[13.5px] flex items-center gap-2">
           <History className="w-4 h-4 text-[#36462E]" /> Recent Administrative History ({data.history.length})
         </div>

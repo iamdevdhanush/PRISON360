@@ -113,7 +113,7 @@ export function VoiceMemoButton({ onTranscript, maxSeconds = 20 }: VoiceMemoButt
         disabled={recording || transcribing}
         onChange={(e) => setLang(e.target.value)}
         aria-label="Voice memo language"
-        className="px-2 py-1 bg-canvas border border-canvas-border rounded-sm text-[11.5px]"
+        className="px-2 py-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[11.5px] text-[#0F172A]"
       >
         <option value="auto">Auto (KN/EN)</option>
         <option value="kn">Kannada</option>
@@ -126,16 +126,16 @@ export function VoiceMemoButton({ onTranscript, maxSeconds = 20 }: VoiceMemoButt
           type="button"
           disabled={transcribing}
           onClick={startRecording}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#153523] hover:bg-[#1E4A31] disabled:opacity-50 text-white rounded-sm text-[11.5px] font-medium"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white rounded-lg text-[11.5px] font-medium transition-colors"
         >
-          {transcribing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mic className="w-3 h-3 text-[#D4A843]" />}
+          {transcribing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mic className="w-3 h-3" />}
           {transcribing ? "Transcribing…" : "Voice Memo"}
         </button>
       ) : (
         <button
           type="button"
           onClick={stopRecording}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#B32626] text-white rounded-sm text-[11.5px] font-semibold animate-pulse"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#DC2626] text-white rounded-lg text-[11.5px] font-semibold animate-pulse"
         >
           <Square className="w-3 h-3 fill-white" /> Stop ({seconds}s/{maxSeconds}s)
         </button>
