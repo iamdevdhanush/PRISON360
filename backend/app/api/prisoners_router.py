@@ -15,10 +15,13 @@ from app.core.security import get_current_user, get_user_permissions, require_pe
 from app.models.entities import (
     Alert,
     ApprovedContact,
+    Assignment,
     AudioSource,
+    CellMovement,
     Incident,
     LiveSession,
     Prison,
+    PrisonCell,
     Prisoner,
     PrisonerHistoryEvent,
     Recording,
@@ -29,8 +32,13 @@ from app.schemas.api import (
     ApprovedContactCreate,
     ApprovedContactOut,
     ApprovedContactUpdate,
+    CellMovementOut,
+    CellTransferRequest,
     IncidentOut,
     LiveSessionOut,
+    PrisonCellCreate,
+    PrisonCellOut,
+    PrisonCellUpdate,
     PrisonCreate,
     PrisonOut,
     PrisonUpdate,
@@ -41,6 +49,12 @@ from app.schemas.api import (
     RecordingOut,
 )
 from app.services.audit import record_audit_event
+from app.services.prison_records import (
+    cell_occupancy_count,
+    find_or_create_cell_for_prisoner,
+    make_cell_code,
+    serialize_cell,
+)
 
 prisoners_router = APIRouter()
 
@@ -110,6 +124,13 @@ def _serialize_prisoner(p: Prisoner, db: Session) -> PrisonerOut:
         .scalar()
         or 0
     )
+    cell_cap: Optional[int] = None
+    cell_occ = 0
+    if p.cell_id:
+        cell_obj = db.query(PrisonCell).filter(PrisonCell.id == p.cell_id).first()
+        if cell_obj:
+            cell_cap = cell_obj.capacity
+            cell_occ = cell_occupancy_count(db, cell_obj.id)
     return PrisonerOut(
         id=p.id,
         prisoner_code=p.prisoner_code,
@@ -118,8 +139,11 @@ def _serialize_prisoner(p: Prisoner, db: Session) -> PrisonerOut:
         prison_id=p.prison_id,
         prison_name=p.prison.name if p.prison else "",
         prison_code=p.prison.code if p.prison else "",
+        cell_id=p.cell_id,
         block_ward=p.block_ward,
         cell_number=p.cell_number,
+        cell_capacity=cell_cap,
+        cell_occupancy=cell_occ,
         crime_category=p.crime_category or "",
         ipc_sections=p.ipc_sections or "",
         case_number=p.case_number or p.official_ref or "",
@@ -206,12 +230,128 @@ def update_prison(
 
 
 # ==============================================================================
+# CELL OCCUPANCY & MANAGEMENT
+# ==============================================================================
+@prisoners_router.get("/cells", response_model=List[PrisonCellOut], tags=["Prisoners"])
+def list_cells(
+    prison_id: Optional[str] = None,
+    active_only: bool = True,
+    current_user: User = Depends(require_permissions("prisoners:view")),
+    db: Session = Depends(get_db),
+):
+    q = db.query(PrisonCell)
+    if not _is_global_admin(current_user) and current_user.prison_id:
+        q = q.filter(PrisonCell.prison_id == current_user.prison_id)
+    elif prison_id:
+        q = q.filter(PrisonCell.prison_id == prison_id)
+    if active_only:
+        q = q.filter(PrisonCell.is_active == True)  # noqa: E712
+    cells = q.order_by(PrisonCell.block_ward.asc(), PrisonCell.cell_number.asc()).all()
+    return [serialize_cell(db, c) for c in cells]
+
+
+@prisoners_router.post("/cells", response_model=PrisonCellOut, status_code=201, tags=["Prisoners"])
+def create_cell(
+    payload: PrisonCellCreate,
+    request: Request,
+    current_user: User = Depends(require_permissions("prisoners:manage")),
+    db: Session = Depends(get_db),
+):
+    prison = db.query(Prison).filter(Prison.id == payload.prison_id).first()
+    if not prison:
+        raise HTTPException(status_code=404, detail="Assigned prison not found.")
+    _assert_prison_access(current_user, prison.id)
+
+    blk = payload.block_ward.strip()
+    num = payload.cell_number.strip()
+    dup = (
+        db.query(PrisonCell)
+        .filter(
+            PrisonCell.prison_id == prison.id,
+            func.lower(PrisonCell.block_ward) == blk.lower(),
+            func.lower(PrisonCell.cell_number) == num.lower(),
+        )
+        .first()
+    )
+    if dup:
+        raise HTTPException(status_code=409, detail=f"Cell '{blk} · {num}' already exists in {prison.code}.")
+
+    code = (payload.cell_code or make_cell_code(prison.code, blk, num)).strip().upper()
+    if db.query(PrisonCell).filter(PrisonCell.cell_code == code).first():
+        raise HTTPException(status_code=409, detail=f"Cell code '{code}' already exists.")
+
+    cell = PrisonCell(
+        cell_code=code,
+        prison_id=prison.id,
+        block_ward=blk,
+        cell_number=num,
+        capacity=payload.capacity,
+        is_active=True,
+    )
+    db.add(cell)
+    db.flush()
+    record_audit_event(
+        db,
+        action="CELL_CREATED",
+        resource_type="PRISON_CELL",
+        resource_id=cell.id,
+        actor=current_user,
+        details={"cell_code": cell.cell_code, "block_ward": blk, "cell_number": num, "capacity": payload.capacity},
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    db.refresh(cell)
+    return serialize_cell(db, cell)
+
+
+@prisoners_router.patch("/cells/{cell_id}", response_model=PrisonCellOut, tags=["Prisoners"])
+def update_cell(
+    cell_id: str,
+    payload: PrisonCellUpdate,
+    request: Request,
+    current_user: User = Depends(require_permissions("prisoners:manage")),
+    db: Session = Depends(get_db),
+):
+    cell = db.query(PrisonCell).filter(PrisonCell.id == cell_id).first()
+    if not cell:
+        raise HTTPException(status_code=404, detail="Cell not found.")
+    _assert_prison_access(current_user, cell.prison_id)
+
+    occ = cell_occupancy_count(db, cell.id)
+    if payload.capacity is not None:
+        if payload.capacity < occ:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cannot set capacity to {payload.capacity}: cell currently holds {occ} active prisoner(s).",
+            )
+        cell.capacity = payload.capacity
+    if payload.is_active is not None:
+        if not payload.is_active and occ > 0:
+            raise HTTPException(status_code=409, detail=f"Transfer {occ} active prisoner(s) before deactivating cell.")
+        cell.is_active = payload.is_active
+
+    record_audit_event(
+        db,
+        action="CELL_UPDATED",
+        resource_type="PRISON_CELL",
+        resource_id=cell.id,
+        actor=current_user,
+        details={"capacity": cell.capacity, "is_active": cell.is_active},
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    db.refresh(cell)
+    return serialize_cell(db, cell)
+
+
+# ==============================================================================
 # PRISONER DIRECTORY & PROFILES
 # ==============================================================================
 @prisoners_router.get("/prisoners", response_model=List[PrisonerOut], tags=["Prisoners"])
 def list_prisoners(
     search: Optional[str] = None,
     prison_id: Optional[str] = None,
+    cell_id: Optional[str] = None,
     block_ward: Optional[str] = None,
     record_status: Optional[str] = Query(default=None, alias="status"),
     calling_allowed: Optional[bool] = None,
@@ -233,8 +373,11 @@ def list_prisoners(
                 Prisoner.official_ref.ilike(like),
                 Prisoner.full_name.ilike(like),
                 Prisoner.block_ward.ilike(like),
+                Prisoner.cell_number.ilike(like),
             )
         )
+    if cell_id:
+        q = q.filter(Prisoner.cell_id == cell_id)
     if block_ward:
         q = q.filter(Prisoner.block_ward.ilike(f"%{block_ward.strip()}%"))
     if record_status:
@@ -258,16 +401,54 @@ def register_prisoner(
         raise HTTPException(status_code=404, detail="Assigned prison not found.")
     _assert_prison_access(current_user, prison.id)
 
+    ref_clean = payload.official_ref.strip()
+    name_clean = payload.full_name.strip()
+    if not ref_clean or not name_clean:
+        raise HTTPException(status_code=400, detail="Full name and official admission reference are required.")
+
+    custom_code = (payload.prisoner_code or "").strip().upper()
+    if custom_code:
+        if db.query(Prisoner).filter(func.lower(Prisoner.prisoner_code) == custom_code.lower()).first():
+            raise HTTPException(status_code=409, detail=f"Prison ID '{custom_code}' already exists.")
+    if db.query(Prisoner).filter(func.lower(Prisoner.official_ref) == ref_clean.lower()).first():
+        raise HTTPException(
+            status_code=409,
+            detail=f"An admission record with official reference '{ref_clean}' already exists.",
+        )
+
+    assigned_cell: Optional[PrisonCell] = None
+    block_val = payload.block_ward.strip()
+    cell_val = payload.cell_number.strip()
+    if payload.cell_id:
+        assigned_cell = db.query(PrisonCell).filter(PrisonCell.id == payload.cell_id).first()
+        if not assigned_cell or not assigned_cell.is_active:
+            raise HTTPException(status_code=404, detail="Selected cell was not found or is inactive.")
+        if assigned_cell.prison_id != prison.id:
+            raise HTTPException(status_code=400, detail="Selected cell belongs to a different prison.")
+        block_val = assigned_cell.block_ward
+        cell_val = assigned_cell.cell_number
+    elif block_val and cell_val:
+        assigned_cell = find_or_create_cell_for_prisoner(db, prison, block_val, cell_val, default_capacity=2)
+
+    if assigned_cell and payload.record_status.upper() == "ACTIVE":
+        occ = cell_occupancy_count(db, assigned_cell.id)
+        if occ >= assigned_cell.capacity:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cell {assigned_cell.block_ward} · {assigned_cell.cell_number} is at full capacity ({occ}/{assigned_cell.capacity}). Select another cell.",
+            )
+
     prisoner = Prisoner(
-        prisoner_code=_short_code("PRS"),
-        official_ref=payload.official_ref.strip(),
-        full_name=payload.full_name.strip(),
+        prisoner_code=custom_code or _short_code("PRS"),
+        official_ref=ref_clean,
+        full_name=name_clean,
         prison_id=prison.id,
-        block_ward=payload.block_ward.strip(),
-        cell_number=payload.cell_number.strip(),
+        cell_id=assigned_cell.id if assigned_cell else None,
+        block_ward=block_val,
+        cell_number=cell_val,
         crime_category=payload.crime_category.strip(),
         ipc_sections=payload.ipc_sections.strip(),
-        case_number=payload.case_number.strip() or payload.official_ref.strip(),
+        case_number=payload.case_number.strip() or ref_clean,
         custody_type=payload.custody_type.strip() or "Under-trial",
         risk_level=payload.risk_level.strip().upper() or "STANDARD",
         admission_date=payload.admission_date,
@@ -280,18 +461,40 @@ def register_prisoner(
     db.add(prisoner)
     db.flush()
 
+    if assigned_cell:
+        db.add(
+            CellMovement(
+                prisoner_id=prisoner.id,
+                from_cell_id=None,
+                from_block_ward="",
+                from_cell_number="",
+                to_cell_id=assigned_cell.id,
+                to_block_ward=assigned_cell.block_ward,
+                to_cell_number=assigned_cell.cell_number,
+                moved_at=datetime.now(timezone.utc),
+                reason="Initial Admission Assignment",
+                approving_officer_id=current_user.id,
+                approving_officer_name=current_user.full_name,
+                recorded_by_id=current_user.id,
+                recorded_by_email=current_user.email,
+            )
+        )
+
     _log_history(
         db,
         prisoner.id,
         current_user,
         "PRISONER_REGISTERED",
-        f"Registered prisoner {prisoner.prisoner_code} in {prison.name}.",
+        f"Admitted prisoner {prisoner.prisoner_code} in {prison.name}" + (f" ({block_val} · {cell_val})" if cell_val else "") + ".",
         prev={},
         new={
+            "prisoner_code": prisoner.prisoner_code,
             "official_ref": prisoner.official_ref,
             "full_name": prisoner.full_name,
             "prison": prison.code,
             "block_ward": prisoner.block_ward,
+            "cell_number": prisoner.cell_number,
+            "admission_date": prisoner.admission_date,
             "record_status": prisoner.record_status,
             "calling_allowed": prisoner.calling_allowed,
         },
@@ -302,7 +505,12 @@ def register_prisoner(
         resource_type="PRISONER",
         resource_id=prisoner.id,
         actor=current_user,
-        details={"prisoner_code": prisoner.prisoner_code, "prison_id": prison.id},
+        details={
+            "prisoner_code": prisoner.prisoner_code,
+            "official_ref": prisoner.official_ref,
+            "prison_id": prison.id,
+            "cell_id": prisoner.cell_id,
+        },
         ip_address=request.client.host if request.client else None,
     )
     db.commit()
@@ -473,6 +681,159 @@ def update_prisoner(
         db.refresh(prisoner)
 
     return _serialize_prisoner(prisoner, db)
+
+
+@prisoners_router.get("/prisoners/{prisoner_id}/movements", response_model=List[CellMovementOut], tags=["Prisoners"])
+def list_prisoner_movements(
+    prisoner_id: str,
+    current_user: User = Depends(require_permissions("prisoners:view")),
+    db: Session = Depends(get_db),
+):
+    prisoner = db.query(Prisoner).filter(Prisoner.id == prisoner_id).first()
+    if not prisoner:
+        raise HTTPException(status_code=404, detail="Prisoner record not found.")
+    _assert_prison_access(current_user, prisoner.prison_id)
+    rows = (
+        db.query(CellMovement)
+        .filter(CellMovement.prisoner_id == prisoner.id)
+        .order_by(CellMovement.moved_at.desc(), CellMovement.created_at.desc())
+        .all()
+    )
+    return [CellMovementOut.model_validate(m) for m in rows]
+
+
+@prisoners_router.post("/prisoners/{prisoner_id}/transfer", tags=["Prisoners"])
+def transfer_prisoner_cell(
+    prisoner_id: str,
+    payload: CellTransferRequest,
+    request: Request,
+    current_user: User = Depends(require_permissions("prisoners:manage")),
+    db: Session = Depends(get_db),
+):
+    prisoner = db.query(Prisoner).filter(Prisoner.id == prisoner_id).first()
+    if not prisoner:
+        raise HTTPException(status_code=404, detail="Prisoner record not found.")
+    _assert_prison_access(current_user, prisoner.prison_id)
+
+    target_cell = db.query(PrisonCell).filter(PrisonCell.id == payload.to_cell_id).first()
+    if not target_cell or not target_cell.is_active:
+        raise HTTPException(status_code=404, detail="Destination cell not found or inactive.")
+    if target_cell.prison_id != prisoner.prison_id:
+        raise HTTPException(status_code=400, detail="Destination cell belongs to a different prison facility.")
+    if prisoner.cell_id == target_cell.id:
+        raise HTTPException(status_code=400, detail="Prisoner is already assigned to this cell.")
+
+    occ = cell_occupancy_count(db, target_cell.id)
+    if occ >= target_cell.capacity:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Transfer blocked: {target_cell.block_ward} · {target_cell.cell_number} is already at full capacity ({occ}/{target_cell.capacity}).",
+        )
+
+    approver_name = (payload.approving_officer_name or "").strip()
+    approver_id = payload.approving_officer_id
+    if approver_id:
+        approver_user = db.query(User).filter(User.id == approver_id).first()
+        if approver_user:
+            approver_name = approver_user.full_name
+    if not approver_name:
+        approver_id = current_user.id
+        approver_name = current_user.full_name
+
+    prev_cell_id = prisoner.cell_id
+    prev_block = prisoner.block_ward or ""
+    prev_num = prisoner.cell_number or ""
+    moved_at = payload.moved_at or datetime.now(timezone.utc)
+
+    movement = CellMovement(
+        prisoner_id=prisoner.id,
+        from_cell_id=prev_cell_id,
+        from_block_ward=prev_block,
+        from_cell_number=prev_num,
+        to_cell_id=target_cell.id,
+        to_block_ward=target_cell.block_ward,
+        to_cell_number=target_cell.cell_number,
+        moved_at=moved_at,
+        reason=payload.reason.strip(),
+        approving_officer_id=approver_id,
+        approving_officer_name=approver_name,
+        recorded_by_id=current_user.id,
+        recorded_by_email=current_user.email,
+    )
+    db.add(movement)
+
+    prisoner.cell_id = target_cell.id
+    prisoner.block_ward = target_cell.block_ward
+    prisoner.cell_number = target_cell.cell_number
+
+    _log_history(
+        db,
+        prisoner.id,
+        current_user,
+        "CELL_TRANSFERRED",
+        f"Transferred from {(prev_block + ' · ' + prev_num) if prev_num else 'Unassigned'} to {target_cell.block_ward} · {target_cell.cell_number}. Approved by {approver_name}. Reason: {payload.reason.strip()}",
+        prev={"cell_id": prev_cell_id, "block_ward": prev_block, "cell_number": prev_num},
+        new={"cell_id": target_cell.id, "block_ward": target_cell.block_ward, "cell_number": target_cell.cell_number, "approving_officer": approver_name},
+    )
+    record_audit_event(
+        db,
+        action="CELL_TRANSFERRED",
+        resource_type="PRISONER",
+        resource_id=prisoner.id,
+        actor=current_user,
+        details={
+            "prisoner_code": prisoner.prisoner_code,
+            "from_cell": f"{prev_block} {prev_num}".strip(),
+            "to_cell": f"{target_cell.block_ward} {target_cell.cell_number}",
+            "approving_officer": approver_name,
+            "reason": payload.reason.strip(),
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    db.refresh(prisoner)
+    db.refresh(movement)
+    return {
+        "prisoner": _serialize_prisoner(prisoner, db).model_dump(mode="json"),
+        "movement": CellMovementOut.model_validate(movement).model_dump(mode="json"),
+    }
+
+
+@prisoners_router.delete("/prisoners/{prisoner_id}", status_code=200, tags=["Prisoners"])
+def delete_or_archive_prisoner(
+    prisoner_id: str,
+    request: Request,
+    current_user: User = Depends(require_permissions("prisoners:manage")),
+    db: Session = Depends(get_db),
+):
+    prisoner = db.query(Prisoner).filter(Prisoner.id == prisoner_id).first()
+    if not prisoner:
+        raise HTTPException(status_code=404, detail="Prisoner record not found.")
+    _assert_prison_access(current_user, prisoner.prison_id)
+
+    has_visits = db.query(Assignment.id).filter(Assignment.prisoner_id == prisoner.id).first()
+    has_recs = db.query(Recording.id).filter(Recording.prisoner_id == prisoner.id).first()
+    has_sessions = db.query(LiveSession.id).filter(LiveSession.prisoner_id == prisoner.id).first()
+    if has_visits or has_recs or has_sessions:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot permanently delete prisoner with linked visits, calls, or recordings. Update status to RELEASED or ARCHIVED instead.",
+        )
+
+    code = prisoner.prisoner_code
+    name = prisoner.full_name
+    db.delete(prisoner)
+    record_audit_event(
+        db,
+        action="PRISONER_DELETED",
+        resource_type="PRISONER",
+        resource_id=prisoner_id,
+        actor=current_user,
+        details={"prisoner_code": code, "full_name": name},
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    return {"deleted": True, "prisoner_code": code}
 
 
 # ==============================================================================

@@ -212,6 +212,7 @@ export default function JuryCallMonitorPage() {
     if (!assignmentId || !token) return;
     let ws: WebSocket | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
     let closed = false;
 
     const connect = () => {
@@ -221,11 +222,21 @@ export default function JuryCallMonitorPage() {
       );
       ws.onopen = () => {
         setWsConnected(true);
+        if (pingTimer) clearInterval(pingTimer);
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "ping" }));
+          }
+        }, 20000);
         // Load any missed transcripts or alerts that occurred while disconnected
         void loadState();
       };
       ws.onclose = () => {
         setWsConnected(false);
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
         if (!closed) retryTimer = setTimeout(connect, 2000);
       };
       ws.onmessage = (ev) => {
@@ -269,6 +280,7 @@ export default function JuryCallMonitorPage() {
     connect();
     return () => {
       closed = true;
+      if (pingTimer) clearInterval(pingTimer);
       if (retryTimer) clearTimeout(retryTimer);
       if (ws) ws.close();
     };

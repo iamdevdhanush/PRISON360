@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import tempfile
 import wave
 from datetime import datetime, timedelta, timezone
@@ -1075,7 +1076,13 @@ async def websocket_call_signaling(
     await call_hub.join(resolved_aid, resolved_role, websocket)
     try:
         while True:
-            data = await websocket.receive_json()
+            raw_text = await websocket.receive_text()
+            try:
+                data = json.loads(raw_text)
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(data, dict):
+                continue
             msg_type = data.get("type")
             if msg_type in ("webrtc.offer", "webrtc.answer", "webrtc.ice") and resolved_role in ("prisoner", "visitor"):
                 await call_hub.relay_to_peer(
@@ -1086,8 +1093,12 @@ async def websocket_call_signaling(
             elif msg_type == "ping":
                 await websocket.send_json({"type": "pong"})
     except (WebSocketDisconnect, Exception):
-        await call_hub.leave(resolved_aid, resolved_role, websocket)
-        if resolved_role in ("prisoner", "visitor"):
+        was_removed = await call_hub.leave(resolved_aid, resolved_role, websocket)
+        still_present = (
+            resolved_role in ("prisoner", "visitor")
+            and bool(call_hub.get_presence(resolved_aid).get(f"{resolved_role}_connected"))
+        )
+        if was_removed and not still_present and resolved_role in ("prisoner", "visitor"):
             db2 = SessionLocal()
             try:
                 a2 = _resolve_assignment(db2, resolved_aid)
@@ -1112,8 +1123,12 @@ async def websocket_booth_kiosk(websocket: WebSocket, room_code: str):
     await booth_hub.connect(room_code, websocket)
     try:
         while True:
-            data = await websocket.receive_json()
-            if data.get("type") == "ping":
+            raw_text = await websocket.receive_text()
+            try:
+                data = json.loads(raw_text)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(data, dict) and data.get("type") == "ping":
                 await websocket.send_json({"type": "pong"})
     except (WebSocketDisconnect, Exception):
         await booth_hub.disconnect(room_code, websocket)

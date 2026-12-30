@@ -65,6 +65,7 @@ def ensure_additive_columns() -> None:
         ],
         "prisoners": [
             ("cell_number", "VARCHAR(40) DEFAULT ''"),
+            ("cell_id", "VARCHAR(36)"),
             ("photo_url", "VARCHAR(500)"),
             ("age", "INTEGER"),
             ("gender", "VARCHAR(20)"),

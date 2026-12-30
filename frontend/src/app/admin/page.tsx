@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, Radio, Trash2, Users } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2, Database, Plus, Radio, RefreshCw, Search, Table2, Trash2, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
@@ -9,8 +11,36 @@ import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/lib/auth";
 import type { AudioSource, AuditLogItem, DetectionCategory, DetectionRule, RoleSummary, UserSummary } from "@/types";
 
+interface DbColumnInfo {
+  name: string;
+  type: string;
+  nullable: boolean;
+  primary_key: boolean;
+}
+
+interface DbTableSummary {
+  name: string;
+  label: string;
+  row_count: number;
+  columns: DbColumnInfo[];
+}
+
+interface DbTablesResponse {
+  dialect: string;
+  database: string;
+  tables: DbTableSummary[];
+  selected: {
+    name: string;
+    label: string;
+    row_count: number;
+    columns: DbColumnInfo[];
+    rows: Record<string, unknown>[];
+  };
+}
+
 const TABS = [
   { id: "users", label: "Officers & Users" },
+  { id: "database", label: "PostgreSQL Tables", adminOnly: true },
   { id: "sources", label: "Audio Sources" },
   { id: "rules", label: "Detection Rules" },
   { id: "categories", label: "Categories" },
@@ -20,12 +50,18 @@ const TABS = [
 ];
 
 export default function AdminPage() {
+  const router = useRouter();
   const { hasPermission } = useAuth();
   const isAdmin = hasPermission("*");
   const canReviewRules = isAdmin || hasPermission("alerts:manage");
   const canProposeRules = hasPermission("alerts:view");
   const [tab, setTab] = useState("users");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+
+  const [dbData, setDbData] = useState<DbTablesResponse | null>(null);
+  const [dbTable, setDbTable] = useState("prisoners");
+  const [dbSearch, setDbSearch] = useState("");
+  const [dbLoading, setDbLoading] = useState(false);
 
   const [rules, setRules] = useState<DetectionRule[]>([]);
   const [categories, setCategories] = useState<DetectionCategory[]>([]);
@@ -57,6 +93,29 @@ export default function AdminPage() {
   const [newPhrase, setNewPhrase] = useState("");
   const [newCat, setNewCat] = useState("THREAT");
   const [newLang, setNewLang] = useState("multi");
+
+  const loadDbTables = useCallback(async (targetTable = dbTable, q = dbSearch) => {
+    if (!isAdmin) return;
+    setDbLoading(true);
+    try {
+      const p = new URLSearchParams();
+      p.set("table", targetTable);
+      if (q.trim()) p.set("search", q.trim());
+      p.set("limit", "60");
+      const res = await apiFetch<DbTablesResponse>(`/admin/db-tables?${p.toString()}`);
+      setDbData(res);
+    } catch (err) {
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Could not load PostgreSQL tables." });
+    } finally {
+      setDbLoading(false);
+    }
+  }, [isAdmin, dbTable, dbSearch]);
+
+  useEffect(() => {
+    if (tab === "database" && isAdmin) {
+      void loadDbTables(dbTable, dbSearch);
+    }
+  }, [tab, isAdmin, dbTable, dbSearch, loadDbTables]);
 
   async function refreshAll() {
     apiFetch<DetectionRule[]>("/admin/rules").then(setRules).catch(() => {});
@@ -231,11 +290,21 @@ export default function AdminPage() {
             Users, audio sources, and rules.
           </p>
         </div>
-        {versions.length > 0 && (
-          <span className="font-mono text-[12px] px-2.5 py-1 bg-white border border-canvas-border rounded-lg text-ink-secondary">
-            Rules v{versions[0].version_number}
-          </span>
-        )}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {(isAdmin || hasPermission("prisoners:view")) && (
+            <Link
+              href="/prisoners"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F172A] hover:bg-[#1E293B] text-white text-[13px] font-semibold rounded-lg shadow-sm"
+            >
+              <Database className="w-4 h-4 text-[#93C5FD]" /> Prison Records
+            </Link>
+          )}
+          {versions.length > 0 && (
+            <span className="font-mono text-[12px] px-2.5 py-1 bg-white border border-canvas-border rounded-lg text-ink-secondary">
+              Rules v{versions[0].version_number}
+            </span>
+          )}
+        </div>
       </div>
 
       {feedback && (
@@ -251,7 +320,7 @@ export default function AdminPage() {
 
       {/* Clean Tabs */}
       <div className="flex flex-wrap gap-1 border-b border-canvas-border">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !t.adminOnly || isAdmin).map((t) => (
           <button
             key={t.id}
             onClick={() => { setTab(t.id); setFeedback(null); }}
@@ -265,6 +334,191 @@ export default function AdminPage() {
           </button>
         ))}
       </div>
+
+      {/* POSTGRESQL TABLES VIEWER (SUPER ADMIN / ADMIN ONLY) */}
+      {tab === "database" && isAdmin && (
+        <div className="space-y-4">
+          <div className="bg-white border border-canvas-border rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Database className="w-5 h-5 text-[#1D4ED8]" />
+              <div>
+                <div className="text-[14px] font-bold text-[#0F172A] flex items-center gap-2">
+                  Live Database Tables
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] uppercase">
+                    {dbData?.dialect || "postgresql"} · {dbData?.database || "prisoner"}
+                  </span>
+                </div>
+                <p className="text-[12px] text-[#64748B]">
+                  Live rows, schema columns, UUIDs, foreign keys, and timestamps directly from PostgreSQL.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#94A3B8]" />
+                <input
+                  value={dbSearch}
+                  onChange={(e) => setDbSearch(e.target.value)}
+                  placeholder="Enter ID / code (e.g. KPR-204)…"
+                  className="h-9 pl-8 pr-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] font-mono"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadDbTables(dbTable, dbSearch)}
+                className="h-9 px-3 bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] rounded-lg text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${dbLoading ? "animate-spin" : ""}`} /> Refresh
+              </button>
+              <Link
+                href="/prisoners"
+                className="h-9 px-3 bg-[#0F172A] text-white rounded-lg text-[12.5px] font-semibold inline-flex items-center gap-1.5"
+              >
+                Open Prison Records →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-4 items-start">
+            {/* Left Table Selector */}
+            <aside className="lg:col-span-3 bg-white border border-canvas-border rounded-lg overflow-hidden">
+              <div className="px-3.5 py-2.5 bg-[#F8FAFC] border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                Tables ({dbData?.tables.length || 0})
+              </div>
+              <div className="divide-y divide-canvas-border max-h-[540px] overflow-y-auto">
+                {(dbData?.tables || []).map((tbl) => {
+                  const active = dbTable === tbl.name;
+                  return (
+                    <button
+                      key={tbl.name}
+                      type="button"
+                      onClick={() => {
+                        setDbTable(tbl.name);
+                        setDbSearch("");
+                      }}
+                      className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        active ? "bg-[#EFF6FF] border-l-2 border-l-[#1D4ED8]" : "hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className={`font-mono text-[12px] truncate ${active ? "font-bold text-[#1D4ED8]" : "font-medium text-[#0F172A]"}`}>
+                          {tbl.name}
+                        </div>
+                        <div className="text-[11px] text-[#64748B] truncate">{tbl.label}</div>
+                      </div>
+                      <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#334155] tabular-nums shrink-0">
+                        {tbl.row_count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            {/* Right Table Data Grid */}
+            <section className="lg:col-span-9 bg-white border border-canvas-border rounded-lg overflow-hidden min-w-0">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-canvas-border flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Table2 className="w-4 h-4 text-[#1D4ED8]" />
+                  <span className="font-mono text-[13px] font-bold text-[#0F172A]">
+                    {dbData?.selected.name || dbTable}
+                  </span>
+                  <span className="text-[12px] text-[#64748B]">
+                    ({dbData?.selected.row_count ?? 0} total rows)
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono text-[#64748B]">
+                  Showing up to {dbData?.selected.rows.length ?? 0} rows
+                </span>
+              </div>
+
+              {/* Schema Columns Strip */}
+              {dbData?.selected.columns && dbData.selected.columns.length > 0 && (
+                <div className="px-4 py-2 border-b border-canvas-border bg-[#FCFCFD] flex gap-1.5 overflow-x-auto">
+                  {dbData.selected.columns.map((c) => (
+                    <span
+                      key={c.name}
+                      className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[10.5px]"
+                    >
+                      <span className={c.primary_key ? "font-bold text-[#1D4ED8]" : "font-semibold text-[#0F172A]"}>
+                        {c.name}
+                      </span>
+                      <span className="text-[#64748B]">{c.type}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="overflow-x-auto max-h-[500px]">
+                {dbLoading && !dbData ? (
+                  <div className="p-10 text-center text-sm text-[#64748B]">Reading PostgreSQL metadata…</div>
+                ) : !dbSearch.trim() ? (
+                  <div className="p-10 text-center space-y-2">
+                    <Search className="w-6 h-6 text-[#1D4ED8] mx-auto" />
+                    <div className="text-[13.5px] font-semibold text-[#0F172A]">
+                      Search by ID or code to inspect live PostgreSQL rows
+                    </div>
+                    <p className="text-[12px] text-[#64748B] max-w-md mx-auto">
+                      Table <span className="font-mono text-[#0F172A]">{dbData?.selected.name || dbTable}</span> holds{" "}
+                      <strong>{dbData?.selected.row_count ?? 0}</strong> record(s) in PostgreSQL. Enter an ID (e.g.{" "}
+                      <span className="font-mono">KPR-204</span>) above to view matching information without exposing all records openly.
+                    </p>
+                  </div>
+                ) : !dbData || dbData.selected.rows.length === 0 ? (
+                  <div className="p-10 text-center text-sm text-[#64748B]">
+                    No matching rows found in <span className="font-mono">{dbTable}</span> for “{dbSearch.trim()}”.
+                  </div>
+                ) : (
+                  <table className="w-full text-left text-[12px] border-collapse">
+                    <thead className="bg-[#F8FAFC] sticky top-0 border-b border-[#E2E8F0] font-mono text-[11px] text-[#475569]">
+                      <tr>
+                        {dbData.selected.columns.map((col) => (
+                          <th key={col.name} className="px-3 py-2 whitespace-nowrap font-semibold">
+                            {col.name}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0] font-mono text-[11.5px]">
+                      {dbData.selected.rows.map((row, idx) => {
+                        const isPrisonerTbl = dbData.selected.name === "prisoners" && typeof row.id === "string";
+                        return (
+                          <tr
+                            key={String(row.id || idx)}
+                            onClick={isPrisonerTbl ? () => router.push(`/prisoners/${row.id}/360`) : undefined}
+                            className={`${isPrisonerTbl ? "hover:bg-[#EFF6FF]/60 cursor-pointer" : "hover:bg-[#F8FAFC]"}`}
+                          >
+                            {dbData.selected.columns.map((col) => {
+                              const raw = row[col.name];
+                              const text =
+                                raw === null || raw === undefined
+                                  ? "NULL"
+                                  : typeof raw === "object"
+                                  ? JSON.stringify(raw)
+                                  : String(raw);
+                              return (
+                                <td
+                                  key={col.name}
+                                  title={text}
+                                  className={`px-3 py-2 max-w-[240px] truncate whitespace-nowrap ${
+                                    raw === null || raw === undefined ? "text-[#94A3B8] italic" : "text-[#0F172A]"
+                                  }`}
+                                >
+                                  {text}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
 
       {/* USERS TAB */}
       {tab === "users" && (

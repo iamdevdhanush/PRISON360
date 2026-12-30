@@ -25,11 +25,11 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, StreamingResponse
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import get_current_user, require_permissions, require_roles
+from app.core.security import get_current_user, get_user_permissions, require_permissions, require_roles
 from app.core.storage import get_storage_backend
 from app.models.entities import (
     Alert,
@@ -37,12 +37,16 @@ from app.models.entities import (
     Assignment,
     AssignmentHistory,
     AuditLog,
+    CellMovement,
     Detection,
     Incident,
+    LiveSession,
     Notification,
+    PrisonCell,
     Prisoner,
     PrisonerHistoryEvent,
     Recording,
+    Role,
     TranscriptSegment,
     User,
     Visitor,
@@ -52,6 +56,7 @@ from app.services.asr_adapter import get_asr_adapter
 from app.services.audit import record_audit_event
 from app.services.call_hub import booth_hub
 from app.services.visit_hub import visit_notification_hub
+from app.services.prison_records import cell_occupancy_count, serialize_cell
 from app.services.visit_service import VisitService, as_utc, evaluate_visit_quota, format_ist
 
 ops_router = APIRouter(tags=["Operations · Smart Automation"])
@@ -615,7 +620,7 @@ def court_evidence_bundle_html(
 @ops_router.get("/prisoners/{prisoner_id}/360")
 def prisoner_360_dossier(
     prisoner_id: str,
-    _user: User = Depends(require_permissions("prisoners:view")),
+    current_user: User = Depends(require_permissions("prisoners:view")),
     db: Session = Depends(get_db),
 ):
     p = (
@@ -626,29 +631,160 @@ def prisoner_360_dossier(
     if not p:
         raise HTTPException(status_code=404, detail="Prisoner not found.")
 
-    contacts = db.query(ApprovedContact).filter(ApprovedContact.prisoner_id == p.id).order_by(ApprovedContact.created_at.desc()).all()
+    perms = get_user_permissions(current_user)
+    is_global_admin = "*" in perms
+    if not is_global_admin and current_user.prison_id and current_user.prison_id != p.prison_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: this record belongs to a different prison facility.",
+        )
+
+    can_manage_prisoner = is_global_admin or "prisoners:manage" in perms
+    can_view_contacts = is_global_admin or "contacts:view" in perms or "prisoners:manage" in perms
+    can_view_calls = is_global_admin or "recordings:view" in perms or "live:monitor" in perms
+    can_view_reviews = is_global_admin or "alerts:view" in perms or "incidents:view" in perms or "recordings:view" in perms
+
+    current_cell_obj = db.query(PrisonCell).filter(PrisonCell.id == p.cell_id).first() if p.cell_id else None
+    current_cell_data = serialize_cell(db, current_cell_obj).model_dump(mode="json") if current_cell_obj else None
+
+    available_cells = []
+    if can_manage_prisoner:
+        cells = (
+            db.query(PrisonCell)
+            .filter(PrisonCell.prison_id == p.prison_id, PrisonCell.is_active == True)  # noqa: E712
+            .order_by(PrisonCell.block_ward.asc(), PrisonCell.cell_number.asc())
+            .all()
+        )
+        available_cells = [serialize_cell(db, c).model_dump(mode="json") for c in cells]
+
+    movements = (
+        db.query(CellMovement)
+        .filter(CellMovement.prisoner_id == p.id)
+        .order_by(CellMovement.moved_at.desc(), CellMovement.created_at.desc())
+        .all()
+    )
+
+    contacts = (
+        db.query(ApprovedContact)
+        .filter(ApprovedContact.prisoner_id == p.id)
+        .order_by(ApprovedContact.created_at.desc())
+        .all()
+        if can_view_contacts
+        else []
+    )
     visits = db.query(Assignment).filter(Assignment.prisoner_id == p.id).order_by(Assignment.start_time.desc()).all()
-    recordings = db.query(Recording).filter(Recording.prisoner_id == p.id).order_by(Recording.created_at.desc()).all()
+
+    calls = (
+        db.query(LiveSession)
+        .filter(LiveSession.prisoner_id == p.id)
+        .order_by(LiveSession.started_at.desc())
+        .all()
+        if can_view_calls
+        else []
+    )
+    recordings = (
+        db.query(Recording)
+        .filter(Recording.prisoner_id == p.id)
+        .order_by(Recording.created_at.desc())
+        .all()
+        if can_view_calls
+        else []
+    )
+
     rec_ids = [r.id for r in recordings]
-    alerts = db.query(Alert).filter(Alert.recording_id.in_(rec_ids)).order_by(Alert.created_at.desc()).all() if rec_ids else []
-    incidents = db.query(Incident).filter(Incident.recording_id.in_(rec_ids)).order_by(Incident.created_at.desc()).all() if rec_ids else []
-    history = db.query(PrisonerHistoryEvent).filter(PrisonerHistoryEvent.prisoner_id == p.id).order_by(PrisonerHistoryEvent.created_at.desc()).limit(50).all()
+    sess_ids = [s.id for s in calls]
+    if can_view_reviews and (rec_ids or sess_ids):
+        alert_clauses = []
+        inc_clauses = []
+        if rec_ids:
+            alert_clauses.append(Alert.recording_id.in_(rec_ids))
+            inc_clauses.append(Incident.recording_id.in_(rec_ids))
+        if sess_ids:
+            alert_clauses.append(Alert.live_session_id.in_(sess_ids))
+            inc_clauses.append(Incident.live_session_id.in_(sess_ids))
+        alerts = db.query(Alert).filter(or_(*alert_clauses)).order_by(Alert.created_at.desc()).all()
+        incidents = db.query(Incident).filter(or_(*inc_clauses)).order_by(Incident.created_at.desc()).all()
+    else:
+        alerts = []
+        incidents = []
+
+    history = (
+        db.query(PrisonerHistoryEvent)
+        .filter(PrisonerHistoryEvent.prisoner_id == p.id)
+        .order_by(PrisonerHistoryEvent.created_at.desc())
+        .limit(60)
+        .all()
+    )
+
+    approver_options = []
+    if can_manage_prisoner:
+        staff = (
+            db.query(User)
+            .join(Role, User.role_id == Role.id)
+            .filter(User.is_active == True, Role.code.in_(["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "SUPERVISOR", "RECORDS_OFFICER"]))  # noqa: E712
+            .order_by(User.full_name.asc())
+            .all()
+        )
+        approver_options = [
+            {"id": u.id, "full_name": u.full_name, "role_code": u.role.code if u.role else ""}
+            for u in staff
+        ]
 
     return {
         "prisoner": {
             "id": p.id,
             "prisoner_code": p.prisoner_code,
+            "official_ref": p.official_ref,
             "full_name": p.full_name,
+            "prison_id": p.prison_id,
+            "prison_name": p.prison.name if p.prison else "",
+            "prison_code": p.prison.code if p.prison else "",
             "photo_url": p.photo_url,
             "age": p.age,
             "gender": p.gender,
+            "cell_id": p.cell_id,
             "block_ward": p.block_ward,
             "cell_number": p.cell_number,
+            "cell_capacity": current_cell_obj.capacity if current_cell_obj else None,
+            "cell_occupancy": cell_occupancy_count(db, current_cell_obj.id) if current_cell_obj else 0,
+            "crime_category": p.crime_category or "",
+            "ipc_sections": p.ipc_sections or "",
+            "case_number": p.case_number or p.official_ref or "",
+            "custody_type": p.custody_type or "Under-trial",
+            "risk_level": p.risk_level or "STANDARD",
             "admission_date": p.admission_date,
             "record_status": p.record_status,
+            "calling_allowed": p.calling_allowed,
             "is_active": p.is_active,
             "admin_notes": p.admin_notes,
         },
+        "permissions": {
+            "can_manage_prisoner": can_manage_prisoner,
+            "can_view_contacts": can_view_contacts,
+            "can_view_calls": can_view_calls,
+            "can_view_reviews": can_view_reviews,
+        },
+        "cell": current_cell_data,
+        "available_cells": available_cells,
+        "approving_officers": approver_options,
+        "movements": [
+            {
+                "id": m.id,
+                "from_cell_id": m.from_cell_id,
+                "from_block_ward": m.from_block_ward,
+                "from_cell_number": m.from_cell_number,
+                "to_cell_id": m.to_cell_id,
+                "to_block_ward": m.to_block_ward,
+                "to_cell_number": m.to_cell_number,
+                "moved_at": as_utc(m.moved_at).isoformat(),
+                "reason": m.reason,
+                "approving_officer_id": m.approving_officer_id,
+                "approving_officer_name": m.approving_officer_name,
+                "recorded_by_email": m.recorded_by_email,
+                "created_at": as_utc(m.created_at).isoformat(),
+            }
+            for m in movements
+        ],
         "contacts": [
             {
                 "id": c.id,
@@ -674,6 +810,18 @@ def prisoner_360_dossier(
                 "visitor_checked_in_at": as_utc(a.visitor_checked_in_at).isoformat() if a.visitor_checked_in_at else None,
             }
             for a in visits
+        ],
+        "calls": [
+            {
+                "id": s.id,
+                "session_code": s.session_code,
+                "status": s.status,
+                "duration_seconds": s.duration_seconds,
+                "chunks_received": s.chunks_received,
+                "started_at": as_utc(s.started_at).isoformat(),
+                "ended_at": as_utc(s.ended_at).isoformat() if s.ended_at else None,
+            }
+            for s in calls
         ],
         "recordings": [
             {

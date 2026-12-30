@@ -83,6 +83,7 @@ class Prisoner(Base):
     prison_id: Mapped[str] = mapped_column(String(36), ForeignKey("prisons.id"), nullable=False, index=True)
     block_ward: Mapped[str] = mapped_column(String(80), default="")
     cell_number: Mapped[str] = mapped_column(String(40), default="")
+    cell_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("prison_cells.id"), nullable=True, index=True)
     photo_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     age: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     gender: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
@@ -104,12 +105,53 @@ class Prisoner(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
     prison: Mapped["Prison"] = relationship("Prison")
+    cell: Mapped[Optional["PrisonCell"]] = relationship("PrisonCell", foreign_keys=[cell_id])
     contacts: Mapped[List["ApprovedContact"]] = relationship(
         "ApprovedContact", back_populates="prisoner", cascade="all, delete-orphan"
     )
     history_events: Mapped[List["PrisonerHistoryEvent"]] = relationship(
         "PrisonerHistoryEvent", back_populates="prisoner", cascade="all, delete-orphan"
     )
+    cell_movements: Mapped[List["CellMovement"]] = relationship(
+        "CellMovement", back_populates="prisoner", cascade="all, delete-orphan"
+    )
+
+
+class PrisonCell(Base):
+    __tablename__ = "prison_cells"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    cell_code: Mapped[str] = mapped_column(String(60), unique=True, index=True, nullable=False)
+    prison_id: Mapped[str] = mapped_column(String(36), ForeignKey("prisons.id"), nullable=False, index=True)
+    block_ward: Mapped[str] = mapped_column(String(80), nullable=False)
+    cell_number: Mapped[str] = mapped_column(String(40), nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    prison: Mapped["Prison"] = relationship("Prison")
+
+
+class CellMovement(Base):
+    __tablename__ = "cell_movements"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    prisoner_id: Mapped[str] = mapped_column(String(36), ForeignKey("prisoners.id"), nullable=False, index=True)
+    from_cell_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("prison_cells.id"), nullable=True)
+    from_block_ward: Mapped[str] = mapped_column(String(80), default="")
+    from_cell_number: Mapped[str] = mapped_column(String(40), default="")
+    to_cell_id: Mapped[str] = mapped_column(String(36), ForeignKey("prison_cells.id"), nullable=False)
+    to_block_ward: Mapped[str] = mapped_column(String(80), nullable=False)
+    to_cell_number: Mapped[str] = mapped_column(String(40), nullable=False)
+    moved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    approving_officer_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    approving_officer_name: Mapped[str] = mapped_column(String(160), default="")
+    recorded_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    recorded_by_email: Mapped[str] = mapped_column(String(160), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    prisoner: Mapped["Prisoner"] = relationship("Prisoner", back_populates="cell_movements")
 
 
 class ApprovedContact(Base):

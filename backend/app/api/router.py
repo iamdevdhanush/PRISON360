@@ -30,7 +30,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.database import SessionLocal, get_db
+from app.core.database import SessionLocal, engine, get_db
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -43,9 +43,12 @@ from app.core.security import (
 from app.core.storage import ALLOWED_AUDIO_EXTENSIONS, get_storage_backend
 from app.models.entities import (
     Alert,
+    ApprovedContact,
     Assignment,
     AudioSource,
     AuditLog,
+    CellMovement,
+    Constable,
     Detection,
     DetectionCategory,
     DetectionConfigVersion,
@@ -53,9 +56,12 @@ from app.models.entities import (
     EvidenceNote,
     Incident,
     LiveSession,
+    Prison,
+    PrisonCell,
     Prisoner,
     Recording,
     Role,
+    Room,
     SystemSetting,
     TranscriptSegment,
     User,
@@ -3342,4 +3348,111 @@ def update_setting(
     db.commit()
     db.refresh(setting)
     return SystemSettingOut.model_validate(setting)
+
+
+# Safe allowlisted Super Admin database explorer (no raw SQL execution, sensitive fields redacted)
+_DB_EXPLORER_MODELS = [
+    ("prisoners", "Prisoners", Prisoner),
+    ("prison_cells", "Prison Cells", PrisonCell),
+    ("cell_movements", "Cell Movements", CellMovement),
+    ("visitors", "Visitors", Visitor),
+    ("constables", "Constables", Constable),
+    ("rooms", "Meeting Rooms", Room),
+    ("assignments", "Visit Assignments", Assignment),
+    ("approved_contacts", "Approved Contacts", ApprovedContact),
+    ("recordings", "Audio Recordings", Recording),
+    ("live_sessions", "Live Call Sessions", LiveSession),
+    ("alerts", "AI Alerts", Alert),
+    ("incidents", "Case Incidents", Incident),
+    ("prisons", "Prisons", Prison),
+    ("audit_logs", "Audit Logs", AuditLog),
+    ("users", "Officer Accounts", User),
+]
+_REDACTED_DB_FIELDS = {"password_hash", "gate_pass_token", "storage_key"}
+
+
+@api_router.get("/admin/db-tables", tags=["Administration"])
+def inspect_database_tables(
+    table: str = Query(default="prisoners"),
+    search: Optional[str] = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    current_user: User = Depends(require_permissions("*")),
+    db: Session = Depends(get_db),
+):
+    """Super Admin read-only structured PostgreSQL table viewer with redacted secrets."""
+    model_map = {name: (label, model) for name, label, model in _DB_EXPLORER_MODELS}
+    target_name = (table or "prisoners").strip().lower()
+    if target_name not in model_map:
+        raise HTTPException(status_code=400, detail=f"Table '{table}' is not available in the database viewer.")
+
+    summaries = []
+    for t_name, t_label, model in _DB_EXPLORER_MODELS:
+        cols = [
+            {
+                "name": col.name,
+                "type": str(col.type),
+                "nullable": bool(col.nullable),
+                "primary_key": bool(col.primary_key),
+            }
+            for col in model.__table__.columns
+            if col.name not in _REDACTED_DB_FIELDS
+        ]
+        count = db.query(func.count(model.id)).scalar() or 0
+        summaries.append(
+            {
+                "name": t_name,
+                "label": t_label,
+                "row_count": int(count),
+                "columns": cols,
+            }
+        )
+
+    sel_label, sel_model = model_map[target_name]
+    visible_cols = [c for c in sel_model.__table__.columns if c.name not in _REDACTED_DB_FIELDS]
+
+    search_term = (search or "").strip()
+    rows_out = []
+    if search_term:
+        q = db.query(sel_model)
+        like = f"%{search_term}%"
+        str_clauses = [
+            col.ilike(like)
+            for col in visible_cols
+            if "VARCHAR" in str(col.type).upper() or "TEXT" in str(col.type).upper()
+        ]
+        if str_clauses:
+            q = q.filter(or_(*str_clauses))
+
+        if hasattr(sel_model, "updated_at"):
+            q = q.order_by(sel_model.updated_at.desc())
+        elif hasattr(sel_model, "moved_at"):
+            q = q.order_by(sel_model.moved_at.desc())
+        elif hasattr(sel_model, "created_at"):
+            q = q.order_by(sel_model.created_at.desc())
+
+        for obj in q.limit(limit).all():
+            row_dict = {}
+            for col in visible_cols:
+                val = getattr(obj, col.name, None)
+                if isinstance(val, datetime):
+                    row_dict[col.name] = val.isoformat()
+                elif isinstance(val, (dict, list)):
+                    row_dict[col.name] = val
+                else:
+                    row_dict[col.name] = val
+            rows_out.append(row_dict)
+
+    selected_summary = next((s for s in summaries if s["name"] == target_name), None)
+    return {
+        "dialect": db.bind.dialect.name if db.bind else engine.dialect.name,
+        "database": engine.url.database or "prisoner",
+        "tables": summaries,
+        "selected": {
+            "name": target_name,
+            "label": sel_label,
+            "row_count": selected_summary["row_count"] if selected_summary else len(rows_out),
+            "columns": selected_summary["columns"] if selected_summary else [],
+            "rows": rows_out,
+        },
+    }
 
