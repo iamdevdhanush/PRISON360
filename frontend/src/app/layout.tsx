@@ -1,10 +1,39 @@
 import type { Metadata } from "next";
+import { Inter, JetBrains_Mono, Noto_Sans_Kannada, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+const notoKannada = Noto_Sans_Kannada({
+  subsets: ["kannada"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-kannada",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "PRISON360",
+  title: "PRISON360 — Karnataka Prisons",
   description: "AI-Powered Prison Voice Intelligence & Visit Operations Platform.",
   manifest: "/manifest.json",
 };
@@ -15,22 +44,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} ${notoKannada.variable}`}
+    >
       <head>
-        <meta name="theme-color" content="#000000" />
+        <meta name="theme-color" content="#1D4ED8" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="PRISON360" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.json" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
       </head>
-      <body className="font-sans bg-canvas text-ink antialiased">
+      <body className="font-sans bg-[#F8FAFC] text-[#0F172A] antialiased">
         <AuthProvider>
           <AppShell>{children}</AppShell>
         </AuthProvider>

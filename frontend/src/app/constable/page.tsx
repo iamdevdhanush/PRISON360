@@ -69,11 +69,11 @@ function fmtIstTime(iso: string): string {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  ASSIGNED: "bg-[#D4A843] text-[#000000]",
+  ASSIGNED: "bg-[#3B82F6] text-[#000000]",
   ACKNOWLEDGED: "bg-[#3B82F6] text-white",
   ARRIVED_AT_ROOM: "bg-[#8B5CF6] text-white",
   COMPLETED: "bg-[#22C55E] text-white",
-  CANCELLED: "bg-[#EF4444] text-white",
+  CANCELLED: "bg-[#C83E2B] text-white",
 };
 
 export default function ConstableDashboardPage() {
@@ -171,8 +171,8 @@ export default function ConstableDashboardPage() {
       {/* Constable Header Card */}
       <div className="p360-hero-gradient text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-white/10 border border-[#D4A843]/70 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5 text-[#E5B84B]" />
+          <div className="w-10 h-10 rounded-xl bg-white/10 border border-[#3B82F6]/70 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5 text-[#93C5FD]" />
           </div>
           <div className="min-w-0">
             <div className="font-display text-[17px] font-bold truncate">

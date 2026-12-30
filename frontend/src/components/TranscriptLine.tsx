@@ -55,7 +55,7 @@ function highlightSignals(text: string, signals?: string[]): React.ReactNode {
   const set = new Set(terms.map((t) => t.toLowerCase()));
   return parts.map((p, i) =>
     set.has(p.toLowerCase()) ? (
-      <mark key={i} className="bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA] px-1 rounded font-semibold not-italic">
+      <mark key={i} className="bg-[#FEF3F2] text-[#C83E2B] border border-[#FECDCA] px-1 rounded font-semibold not-italic">
         {p}
       </mark>
     ) : (
@@ -103,7 +103,7 @@ export function TranscriptLine({
     .trim();
 
   const avatarCls = sp.isPrisoner
-    ? "bg-[#141619] text-[#F4F4F1]"
+    ? "bg-[#111111] text-[#FFFFFF]"
     : sp.isVisitor
       ? "bg-[#E9EEF5] text-[#26466D] border border-[#CFD9E6]"
       : "bg-[#F1F1EC] text-[#3C4047] border border-[#DFDFD7]";
@@ -115,11 +115,11 @@ export function TranscriptLine({
   return (
     <div
       className={`relative px-5 ${compact ? "py-3" : "py-3.5"} transition-colors ${
-        isFlagged ? "bg-[#FEF3F2]/40 hover:bg-[#FEF3F2]/65" : "hover:bg-[#FAFAF8]"
+        isFlagged ? "bg-[#FEF3F2]/40 hover:bg-[#FEF3F2]/65" : "hover:bg-[#F7F5F0]"
       }`}
     >
       {isFlagged && (
-        <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#B42318]" />
+        <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#C83E2B]" />
       )}
 
       <div className="flex items-start gap-3">
@@ -135,24 +135,24 @@ export function TranscriptLine({
           {/* Quiet Metadata Row */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 text-[12px] min-w-0">
-              <span className="font-semibold text-[#141619]">{sp.display}</span>
+              <span className="font-semibold text-[#111111]">{sp.display}</span>
               {onSeek ? (
                 <button
                   type="button"
                   onClick={onSeek}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[#575B62] hover:text-[#141619] tabular-nums cursor-pointer"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[#4A4742] hover:text-[#111111] tabular-nums cursor-pointer"
                 >
                   <Play className="w-2.5 h-2.5 fill-current" />
                   {formatDuration(startSec)}
                 </button>
               ) : (
-                <span className="font-mono text-[11px] text-[#8A8F98] tabular-nums">
+                <span className="font-mono text-[11px] text-[#757068] tabular-nums">
                   {formatDuration(startSec)}
                   {hasTimestampRange ? `–${formatDuration(endSec!)}` : ""}
                 </span>
               )}
               {shortLang && (
-                <span className="px-1.5 py-[1px] rounded bg-[#F2F2ED] text-[10px] font-medium text-[#575B62]">
+                <span className="px-1.5 py-[1px] rounded bg-[#F2F2ED] text-[10px] font-medium text-[#4A4742]">
                   {shortLang}
                 </span>
               )}
@@ -170,7 +170,7 @@ export function TranscriptLine({
           </div>
 
           {/* Primary Spoken Text — Front & Center */}
-          <p className="mt-1 text-[14.5px] leading-[1.55] text-[#141619] font-normal break-words">
+          <p className="mt-1 text-[14.5px] leading-[1.55] text-[#111111] font-normal break-words">
             {isFlagged ? highlightSignals(text, matchedSignals) : text}
           </p>
 
@@ -180,8 +180,8 @@ export function TranscriptLine({
               <div className="flex items-center gap-1.5 text-[11.5px] flex-wrap">
                 {isFlagged && (
                   <>
-                    <ShieldAlert className="w-3.5 h-3.5 text-[#B42318] shrink-0" />
-                    <span className="font-medium text-[#B42318]">
+                    <ShieldAlert className="w-3.5 h-3.5 text-[#C83E2B] shrink-0" />
+                    <span className="font-medium text-[#C83E2B]">
                       {categoryName || "Flagged indicator"}
                     </span>
                     {matchedSignals && matchedSignals.length > 0 && (
@@ -190,7 +190,7 @@ export function TranscriptLine({
                         {matchedSignals.map((sig, i) => (
                           <span
                             key={i}
-                            className="px-1.5 py-[1px] rounded bg-white border border-[#FECDCA] text-[#B42318] font-mono text-[10.5px]"
+                            className="px-1.5 py-[1px] rounded bg-white border border-[#FECDCA] text-[#C83E2B] font-mono text-[10.5px]"
                           >
                             {sig}
                           </span>
@@ -205,7 +205,7 @@ export function TranscriptLine({
                 <button
                   type="button"
                   onClick={() => setOpen((v) => !v)}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#7C8088] hover:text-[#141619] transition cursor-pointer ml-auto"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#757068] hover:text-[#111111] transition cursor-pointer ml-auto"
                 >
                   {open ? (
                     <>
@@ -230,9 +230,9 @@ export function TranscriptLine({
 
           {/* Expandable Technical Audit Details */}
           {open && (
-            <div className="mt-2 p-2.5 rounded-md bg-white border border-[#E2E2DB] text-[11.5px] text-[#575B62] space-y-1 animate-p360-enter">
+            <div className="mt-2 p-2.5 rounded-md bg-white border border-[#D6D3CB] text-[11.5px] text-[#4A4742] space-y-1 animate-p360-enter">
               {explanation && <p className="leading-relaxed">{explanation}</p>}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 font-mono text-[10.5px] text-[#8A8F98]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 font-mono text-[10.5px] text-[#757068]">
                 {contextLabel && <span>Context: {contextLabel}</span>}
                 {asrPct !== null && <span>ASR: {asrPct}%</span>}
                 {riskPct !== null && <span>Rule score: {riskPct}%</span>}

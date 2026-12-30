@@ -64,9 +64,9 @@ function humanContext(raw: unknown): { label: string; help: string } {
 
 function priorityDot(priority: string): string {
   const p = (priority || "").toUpperCase();
-  if (p === "CRITICAL") return "bg-[#B42318]";
+  if (p === "CRITICAL") return "bg-[#C83E2B]";
   if (p === "HIGH") return "bg-[#B54708]";
-  return "bg-[#8A8F98]";
+  return "bg-[#757068]";
 }
 
 function highlightExcerpt(text: string, signals: string[]): React.ReactNode {
@@ -85,7 +85,7 @@ function highlightExcerpt(text: string, signals: string[]): React.ReactNode {
   const set = new Set(cleaned.map((s) => s.toLowerCase()));
   return parts.map((p, i) =>
     set.has(p.toLowerCase()) ? (
-      <mark key={i} className="bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA] px-1 rounded font-semibold not-italic">
+      <mark key={i} className="bg-[#F9EBE8] text-[#C83E2B] border border-[#E6B8B0] px-1 rounded font-semibold not-italic">
         {p}
       </mark>
     ) : (
@@ -184,38 +184,38 @@ export default function IncidentsPage() {
     <div className="space-y-5 animate-p360-enter">
       {/* Header */}
       <div>
-        <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#141619]">
+        <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#111111]">
           Case Management
         </h1>
-        <p className="text-[13px] text-[#575B62] mt-0.5">
+        <p className="text-[13px] text-[#4A4742] mt-0.5">
           Pick an open case on the left, review the flagged quote, and record your decision.
         </p>
       </div>
 
       {/* Clickable Summary Bar */}
-      <section className="bg-white border border-[#E2E2DB] rounded-xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#ECECE7]">
+      <section className="bg-white border border-[#D6D3CB] rounded-xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#D6D3CB]">
         {[
-          { label: "Needs Action", value: counts.open, sub: "Pending & in review", cls: "text-[#141619]", onClick: () => setTab("OPEN") },
-          { label: "High / Critical", value: counts.urgent, sub: "Open urgent cases", cls: counts.urgent > 0 ? "text-[#B42318]" : "text-[#141619]", onClick: () => { setTab("OPEN"); setPriorityFilter("CRITICAL"); } },
-          { label: "Escalated", value: counts.escalated, sub: "Supervisor queue", cls: counts.escalated > 0 ? "text-[#B54708]" : "text-[#141619]", onClick: () => { setTab("ESCALATED"); setPriorityFilter("ALL"); } },
-          { label: "Closed / Dismissed", value: counts.closed, sub: "Completed reviews", cls: "text-[#067647]", onClick: () => { setTab("CLOSED"); setPriorityFilter("ALL"); } },
+          { label: "Needs Action", value: counts.open, sub: "Pending & in review", cls: "text-[#111111]", onClick: () => setTab("OPEN") },
+          { label: "High / Critical", value: counts.urgent, sub: "Open urgent cases", cls: counts.urgent > 0 ? "text-[#C83E2B]" : "text-[#111111]", onClick: () => { setTab("OPEN"); setPriorityFilter("CRITICAL"); } },
+          { label: "Escalated", value: counts.escalated, sub: "Supervisor queue", cls: counts.escalated > 0 ? "text-[#B54708]" : "text-[#111111]", onClick: () => { setTab("ESCALATED"); setPriorityFilter("ALL"); } },
+          { label: "Closed / Dismissed", value: counts.closed, sub: "Completed reviews", cls: "text-[#1B6A4B]", onClick: () => { setTab("CLOSED"); setPriorityFilter("ALL"); } },
         ].map((k) => (
           <button
             key={k.label}
             type="button"
             onClick={k.onClick}
-            className="text-left px-5 py-4 hover:bg-[#FAFAF8] transition cursor-pointer"
+            className="text-left px-5 py-4 hover:bg-[#F7F5F0] transition cursor-pointer"
           >
-            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#7C8088]">{k.label}</div>
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#757068]">{k.label}</div>
             <div className={`font-display text-[28px] font-semibold tabular-nums leading-none mt-2 ${k.cls}`}>{k.value}</div>
-            <div className="text-[11.5px] text-[#7C8088] mt-1.5">{k.sub}</div>
+            <div className="text-[11.5px] text-[#757068] mt-1.5">{k.sub}</div>
           </button>
         ))}
       </section>
 
       {/* Filter & Search Bar */}
       <div className="p360-card p-3 flex flex-wrap items-center gap-2.5">
-        <div className="inline-flex items-center bg-[#F4F4F0] p-0.5 rounded-md border border-[#E6E6DE] flex-wrap">
+        <div className="inline-flex items-center bg-[#EAE7E0] p-0.5 rounded-md border border-[#E6E6DE] flex-wrap">
           {([
             { key: "OPEN", label: `Open (${counts.open})` },
             { key: "IN_REVIEW", label: "In Review" },
@@ -228,7 +228,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => setTab(t.key)}
               className={`px-2.5 py-1 text-[12px] font-medium rounded transition cursor-pointer ${
-                tab === t.key ? "bg-white text-[#141619] shadow-sm" : "text-[#575B62] hover:text-[#141619]"
+                tab === t.key ? "bg-white text-[#111111] shadow-sm" : "text-[#4A4742] hover:text-[#111111]"
               }`}
             >
               {t.label}
@@ -240,7 +240,7 @@ export default function IncidentsPage() {
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
           aria-label="Filter by priority"
-          className="h-8 px-2.5 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12px] text-[#3C4047]"
+          className="h-8 px-2.5 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12px] text-[#33312E]"
         >
           <option value="ALL">All priorities</option>
           <option value="CRITICAL">Critical only</option>
@@ -250,18 +250,18 @@ export default function IncidentsPage() {
         </select>
 
         <div className="relative flex-1 min-w-[180px]">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A8F98]" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#757068]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search case ID, word, or quote…"
-            className="w-full h-8 pl-8 pr-7 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#141619]"
+            className="w-full h-8 pl-8 pr-7 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#111111]"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8F98] hover:text-[#141619]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#757068] hover:text-[#111111]"
               aria-label="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -274,7 +274,7 @@ export default function IncidentsPage() {
       <div className="grid lg:grid-cols-12 gap-5 items-start">
         {/* Left: Organized Case Queue */}
         <div className="lg:col-span-5 p360-card overflow-hidden">
-          <div className="divide-y divide-[#F1F1EC] max-h-[calc(100vh-300px)] min-h-[340px] overflow-y-auto">
+          <div className="divide-y divide-[#EAE7E0] max-h-[calc(100vh-300px)] min-h-[340px] overflow-y-auto">
             {filtered.length === 0 ? (
               <EmptyState
                 icon={ShieldAlert}
@@ -296,17 +296,17 @@ export default function IncidentsPage() {
                       setFeedback(null);
                     }}
                     className={`relative w-full text-left px-4 py-3.5 transition-colors cursor-pointer ${
-                      active ? "bg-[#F6F6F2]" : "hover:bg-[#FAFAF8]"
+                      active ? "bg-[#F6F6F2]" : "hover:bg-[#F7F5F0]"
                     }`}
                   >
                     {active && (
-                      <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#141619]" />
+                      <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-[#111111]" />
                     )}
 
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className={`w-2 h-2 rounded-full shrink-0 ${priorityDot(inc.priority)}`} />
-                        <span className={`text-[13px] truncate ${active ? "font-semibold text-[#141619]" : "font-medium text-[#2A2D32]"}`}>
+                        <span className={`text-[13px] truncate ${active ? "font-semibold text-[#111111]" : "font-medium text-[#2A2D32]"}`}>
                           {cleanTitle}
                         </span>
                       </div>
@@ -314,12 +314,12 @@ export default function IncidentsPage() {
                     </div>
 
                     {inc.transcript_excerpt && (
-                      <p className="mt-1 pl-4 text-[12.5px] text-[#575B62] line-clamp-1">
+                      <p className="mt-1 pl-4 text-[12.5px] text-[#4A4742] line-clamp-1">
                         “{inc.transcript_excerpt}”
                       </p>
                     )}
 
-                    <div className="mt-1.5 pl-4 flex items-center justify-between gap-2 text-[11px] text-[#8A8F98] font-mono tabular-nums">
+                    <div className="mt-1.5 pl-4 flex items-center justify-between gap-2 text-[11px] text-[#757068] font-mono tabular-nums">
                       <span className="truncate">
                         {inc.reference_code}
                         {srcRef ? ` · ${srcRef.replace(/^CALL-ASN-|^REC-/, "")}` : ""}
@@ -336,25 +336,25 @@ export default function IncidentsPage() {
         {/* Right: Clean Guided Detail Panel */}
         <div className="lg:col-span-7">
           {!selected ? (
-            <div className="p360-card p-14 text-center text-[13px] text-[#7C8088]">
+            <div className="p360-card p-14 text-center text-[13px] text-[#757068]">
               Select a case from the list to review its quote and record an officer decision.
             </div>
           ) : (
             <div className="p360-card p-5 sm:p-6 space-y-5">
               {/* Case Header */}
-              <div className="flex items-start justify-between gap-3 flex-wrap border-b border-[#ECECE7] pb-4">
+              <div className="flex items-start justify-between gap-3 flex-wrap border-b border-[#D6D3CB] pb-4">
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[11px] text-[#575B62] bg-[#F4F4F0] px-2 py-0.5 rounded">
+                    <span className="font-mono text-[11px] text-[#4A4742] bg-[#EAE7E0] px-2 py-0.5 rounded">
                       {selected.reference_code}
                     </span>
                     <PriorityBadge priority={selected.priority} />
                     <StatusBadge status={selected.status} />
                   </div>
-                  <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#141619]">
+                  <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#111111]">
                     {cleanCaseTitle(selected.title, selected.category_name)}
                   </h2>
-                  <div className="flex items-center gap-3 text-[12px] text-[#7C8088] tabular-nums">
+                  <div className="flex items-center gap-3 text-[12px] text-[#757068] tabular-nums">
                     <span>Clip {formatDuration(selected.start_time_sec)}–{formatDuration(selected.end_time_sec)}</span>
                     <span>·</span>
                     <span>{formatDateTime(selected.created_at)}</span>
@@ -364,7 +364,7 @@ export default function IncidentsPage() {
                 {selected.recording_id && (
                   <Link
                     href={`/recordings?id=${selected.recording_id}&t=${Math.floor(selected.start_time_sec)}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold bg-[#141619] hover:bg-[#252930] text-white rounded-md transition shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold bg-[#111111] hover:bg-[#252930] text-white rounded-md transition shrink-0"
                   >
                     <Play className="w-3 h-3 fill-current" /> Play Source Audio
                     <ExternalLink className="w-3 h-3 opacity-70" />
@@ -376,8 +376,8 @@ export default function IncidentsPage() {
                 <div
                   className={`px-3.5 py-2 rounded-md border text-[12.5px] flex items-center gap-2 ${
                     feedback.kind === "ok"
-                      ? "bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]"
-                      : "bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]"
+                      ? "bg-[#E7F2EC] border-[#B5D6C5] text-[#1B6A4B]"
+                      : "bg-[#F9EBE8] border-[#E6B8B0] text-[#C83E2B]"
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -387,45 +387,45 @@ export default function IncidentsPage() {
 
               {/* Step 1: Flagged Quote */}
               <div className="space-y-2">
-                <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#7C8088]">
+                <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
                   1 · What Was Said
                 </div>
-                <blockquote className="p-4 rounded-lg bg-[#FEF3F2]/40 border border-[#FECDCA]/70 border-l-[3px] border-l-[#B42318] text-[15px] leading-relaxed font-medium text-[#141619]">
+                <blockquote className="p-4 rounded-lg bg-[#F9EBE8]/40 border border-[#E6B8B0]/70 border-l-[3px] border-l-[#C83E2B] text-[15px] leading-relaxed font-medium text-[#111111]">
                   “{highlightExcerpt(selected.transcript_excerpt, matchedSignals)}”
                 </blockquote>
               </div>
 
               {/* Step 2: Plain-English Context Summary */}
-              <div className="rounded-lg bg-[#FAFAF8] border border-[#E2E2DB] p-4 space-y-3">
-                <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#7C8088]">
+              <div className="rounded-lg bg-[#F7F5F0] border border-[#D6D3CB] p-4 space-y-3">
+                <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
                   2 · Why It Was Flagged
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[12.5px]">
                   <div>
-                    <div className="text-[10.5px] text-[#7C8088]">Context</div>
-                    <div className="font-semibold text-[#141619] mt-0.5">{ctxInfo.label}</div>
+                    <div className="text-[10.5px] text-[#757068]">Context</div>
+                    <div className="font-semibold text-[#111111] mt-0.5">{ctxInfo.label}</div>
                   </div>
                   {languageVal ? (
                     <div>
-                      <div className="text-[10.5px] text-[#7C8088]">Language</div>
-                      <div className="font-semibold text-[#141619] mt-0.5">{String(languageVal)}</div>
+                      <div className="text-[10.5px] text-[#757068]">Language</div>
+                      <div className="font-semibold text-[#111111] mt-0.5">{String(languageVal)}</div>
                     </div>
                   ) : null}
                   {confPct ? (
                     <div>
-                      <div className="text-[10.5px] text-[#7C8088]">Rule Score</div>
-                      <div className="font-semibold text-[#141619] mt-0.5 tabular-nums">{confPct}</div>
+                      <div className="text-[10.5px] text-[#757068]">Rule Score</div>
+                      <div className="font-semibold text-[#111111] mt-0.5 tabular-nums">{confPct}</div>
                     </div>
                   ) : null}
                 </div>
 
                 {matchedSignals.length > 0 && (
                   <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                    <span className="text-[11.5px] text-[#575B62]">Matched terms:</span>
+                    <span className="text-[11.5px] text-[#4A4742]">Matched terms:</span>
                     {matchedSignals.map((sig, i) => (
                       <span
                         key={i}
-                        className="px-2 py-0.5 rounded bg-white border border-[#FECDCA] text-[#B42318] font-mono text-[11px] font-medium"
+                        className="px-2 py-0.5 rounded bg-white border border-[#E6B8B0] text-[#C83E2B] font-mono text-[11px] font-medium"
                       >
                         {sig}
                       </span>
@@ -433,15 +433,15 @@ export default function IncidentsPage() {
                   </div>
                 )}
 
-                <div className="text-[11.5px] text-[#575B62] flex items-start gap-1.5 pt-2 border-t border-[#ECECE7]">
-                  <Info className="w-3.5 h-3.5 text-[#9A7424] shrink-0 mt-0.5" />
+                <div className="text-[11.5px] text-[#4A4742] flex items-start gap-1.5 pt-2 border-t border-[#D6D3CB]">
+                  <Info className="w-3.5 h-3.5 text-[#111111] shrink-0 mt-0.5" />
                   <span>{explanation ? String(explanation) : ctxInfo.help}</span>
                 </div>
               </div>
 
               {/* Step 3: Officer Remarks + Clear Action Buttons */}
               <div className="space-y-3">
-                <label className="block text-[11px] uppercase tracking-[0.06em] font-semibold text-[#7C8088]">
+                <label className="block text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
                   3 · Record Officer Decision
                 </label>
                 <textarea
@@ -449,13 +449,13 @@ export default function IncidentsPage() {
                   onChange={(e) => setRemarks(e.target.value)}
                   rows={2}
                   placeholder="Write what you verified or the action taken (e.g. checked audio with supervisor)…"
-                  className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[13px] focus:bg-white focus:outline-none focus:border-[#141619]"
+                  className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[13px] focus:bg-white focus:outline-none focus:border-[#111111]"
                 />
                 <div className="flex flex-wrap gap-2">
                   <button
                     disabled={saving}
                     onClick={() => updateStatus("UNDER_INVESTIGATION")}
-                    className="px-3.5 py-2 text-[12.5px] font-semibold bg-[#141619] hover:bg-[#252930] text-white rounded-md disabled:opacity-50 cursor-pointer"
+                    className="px-3.5 py-2 text-[12.5px] font-semibold bg-[#111111] hover:bg-[#252930] text-white rounded-md disabled:opacity-50 cursor-pointer"
                   >
                     Start Review
                   </button>
@@ -469,21 +469,21 @@ export default function IncidentsPage() {
                   <button
                     disabled={saving}
                     onClick={() => updateStatus("CLOSED_ACTION_TAKEN")}
-                    className="px-3.5 py-2 text-[12.5px] font-semibold bg-[#067647] hover:bg-[#05603A] text-white rounded-md disabled:opacity-50 cursor-pointer"
+                    className="px-3.5 py-2 text-[12.5px] font-semibold bg-[#1B6A4B] hover:bg-[#05603A] text-white rounded-md disabled:opacity-50 cursor-pointer"
                   >
                     Close (Action Taken)
                   </button>
                   <button
                     disabled={saving}
                     onClick={() => updateStatus("CLOSED_NO_ISSUE")}
-                    className="px-3.5 py-2 text-[12.5px] font-medium bg-white border border-[#E2E2DB] hover:bg-[#FAFAF8] text-[#3C4047] rounded-md disabled:opacity-50 cursor-pointer"
+                    className="px-3.5 py-2 text-[12.5px] font-medium bg-white border border-[#D6D3CB] hover:bg-[#F7F5F0] text-[#33312E] rounded-md disabled:opacity-50 cursor-pointer"
                   >
                     No Issue
                   </button>
                   <button
                     disabled={saving}
                     onClick={() => updateStatus("FALSE_POSITIVE")}
-                    className="px-3.5 py-2 text-[12.5px] font-medium bg-[#FEF3F2] border border-[#FECDCA] hover:bg-[#FEE4E2] text-[#B42318] rounded-md disabled:opacity-50 cursor-pointer"
+                    className="px-3.5 py-2 text-[12.5px] font-medium bg-[#F9EBE8] border border-[#E6B8B0] hover:bg-[#FEE4E2] text-[#C83E2B] rounded-md disabled:opacity-50 cursor-pointer"
                   >
                     False Alarm
                   </button>
@@ -492,20 +492,20 @@ export default function IncidentsPage() {
 
               {/* Clean Case Timeline */}
               {selected.review_history.length > 0 && (
-                <div className="pt-4 border-t border-[#ECECE7] space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-[#7C8088]">
+                <div className="pt-4 border-t border-[#D6D3CB] space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-[#757068]">
                     <Clock className="w-3.5 h-3.5" />
                     Timeline
                   </div>
                   <div className="space-y-2">
                     {selected.review_history.map((h, i) => (
-                      <div key={i} className="flex items-start justify-between gap-3 text-[12px] py-1.5 border-b border-[#F4F4F0] last:border-0">
+                      <div key={i} className="flex items-start justify-between gap-3 text-[12px] py-1.5 border-b border-[#EAE7E0] last:border-0">
                         <div className="min-w-0">
-                          <span className="font-semibold text-[#141619]">{humanActionLabel(h.action)}</span>
-                          {h.note && <span className="text-[#575B62]"> — {h.note}</span>}
-                          <div className="text-[11px] text-[#8A8F98] mt-0.5">{h.actor}</div>
+                          <span className="font-semibold text-[#111111]">{humanActionLabel(h.action)}</span>
+                          {h.note && <span className="text-[#4A4742]"> — {h.note}</span>}
+                          <div className="text-[11px] text-[#757068] mt-0.5">{h.actor}</div>
                         </div>
-                        <span className="text-[11px] text-[#8A8F98] whitespace-nowrap tabular-nums">
+                        <span className="text-[11px] text-[#757068] whitespace-nowrap tabular-nums">
                           {formatDateTime(h.timestamp)}
                         </span>
                       </div>

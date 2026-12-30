@@ -107,18 +107,18 @@ interface CodeWordAnalysis {
 function NeutralStatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
     "Potential Match": "bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]",
-    Ambiguous: "bg-[#F4F4F1] text-[#3C4047] border-[#D8D8CF]",
-    "Insufficient Context": "bg-[#F4F4F1] text-[#575B62] border-[#E2E2DB]",
-    "Human Confirmed": "bg-[#ECFDF3] text-[#067647] border-[#ABEFC6]",
-    Dismissed: "bg-[#F8F8F6] text-[#7C8088] border-[#E2E2DB]",
+    Ambiguous: "bg-[#F4F4F1] text-[#33312E] border-[#D8D8CF]",
+    "Insufficient Context": "bg-[#F4F4F1] text-[#4A4742] border-[#D6D3CB]",
+    "Human Confirmed": "bg-[#E7F2EC] text-[#1B6A4B] border-[#B5D6C5]",
+    Dismissed: "bg-[#F8F8F6] text-[#757068] border-[#D6D3CB]",
     "Needs More Context": "bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]",
-    "No Match": "bg-[#F8F8F6] text-[#575B62] border-[#E2E2DB]",
+    "No Match": "bg-[#F8F8F6] text-[#4A4742] border-[#D6D3CB]",
     "Pending Review": "bg-[#FFFAEB] text-[#93370D] border-[#FEDF89]",
   };
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10.5px] font-semibold whitespace-nowrap ${
-        map[status] || "bg-[#F4F4F1] text-[#575B62] border-[#E2E2DB]"
+        map[status] || "bg-[#F4F4F1] text-[#4A4742] border-[#D6D3CB]"
       }`}
     >
       {status}
@@ -166,18 +166,18 @@ function AnalysisResultPanel({
 
   return (
     <div className="p360-card overflow-hidden animate-p360-enter">
-      <div className="px-5 py-3.5 border-b border-[#ECECE7] flex flex-wrap items-center justify-between gap-2 bg-[#FAFAF8]">
+      <div className="px-5 py-3.5 border-b border-[#D6D3CB] flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-mono text-[11px] text-[#7C8088]">{analysis.id.slice(0, 8)}</span>
-          <span className="px-2 py-0.5 rounded bg-white border border-[#E2E2DB] text-[10.5px] font-medium text-[#3C4047]">
+          <span className="font-mono text-[11px] text-[#757068]">{analysis.id.slice(0, 8)}</span>
+          <span className="px-2 py-0.5 rounded bg-white border border-[#D6D3CB] text-[10.5px] font-medium text-[#33312E]">
             {analysis.analysis_source}
           </span>
-          <span className="px-2 py-0.5 rounded bg-[#F1F1EC] text-[10.5px] font-medium text-[#575B62]">
+          <span className="px-2 py-0.5 rounded bg-[#EAE7E0] text-[10.5px] font-medium text-[#4A4742]">
             {analysis.language_label}
           </span>
           <NeutralStatusBadge status={analysis.overall_status} />
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-[#7C8088] font-mono">
+        <div className="flex items-center gap-2 text-[11px] text-[#757068] font-mono">
           <span>Lexicon: {analysis.lexicon_match_status}</span>
           <span>·</span>
           <span>Engine: Sarvam Base + Local Rules</span>
@@ -186,71 +186,71 @@ function AnalysisResultPanel({
 
       <div className="p-5 space-y-4">
         {/* Transcript Preview */}
-        <div className="p-3.5 rounded-lg bg-[#FAFAF8] border border-[#ECECE7]">
-          <div className="text-[10.5px] uppercase tracking-wider font-semibold text-[#7C8088] mb-1">
+        <div className="p-3.5 rounded-lg bg-[#F7F5F0] border border-[#D6D3CB]">
+          <div className="text-[10.5px] uppercase tracking-wider font-semibold text-[#757068] mb-1">
             {analysis.analysis_source === "AUDIO" ? `Transcribed Audio (${analysis.asr_engine || "ASR"})` : "Input Transcript"}
           </div>
-          <p className="text-[14px] leading-relaxed text-[#141619]">{analysis.transcript_text}</p>
+          <p className="text-[14px] leading-relaxed text-[#111111]">{analysis.transcript_text}</p>
         </div>
 
         {/* Guardrail Note */}
-        <div className="px-3.5 py-2 rounded-md bg-[#FAFAF6] border border-[#ECECE7] text-[11.5px] text-[#575B62] flex items-center gap-2">
-          <Info className="w-3.5 h-3.5 text-[#9A7424] shrink-0" />
+        <div className="px-3.5 py-2 rounded-md bg-[#FAFAF6] border border-[#D6D3CB] text-[11.5px] text-[#4A4742] flex items-center gap-2">
+          <Info className="w-3.5 h-3.5 text-[#111111] shrink-0" />
           <span>{analysis.uncertainty_notice}</span>
         </div>
 
         {analysis.gemini_summary && (
-          <div className="text-[12px] text-[#575B62] flex items-start gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-[#9A7424] shrink-0 mt-0.5" />
+          <div className="text-[12px] text-[#4A4742] flex items-start gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-[#111111] shrink-0 mt-0.5" />
             <span>{analysis.gemini_summary}</span>
           </div>
         )}
 
         {/* Matches */}
         {analysis.matches.length === 0 ? (
-          <div className="py-6 text-center text-[13px] text-[#7C8088] border border-dashed border-[#E2E2DB] rounded-lg">
+          <div className="py-6 text-center text-[13px] text-[#757068] border border-dashed border-[#D6D3CB] rounded-lg">
             No active dictionary expressions matched this transcript.
           </div>
         ) : (
           <div className="space-y-3">
             {analysis.matches.map((m, idx) => (
-              <div key={`${m.expression}-${idx}`} className="p-4 rounded-lg border border-[#E2E2DB] bg-white space-y-3">
+              <div key={`${m.expression}-${idx}`} className="p-4 rounded-lg border border-[#D6D3CB] bg-white space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[14px] font-semibold text-[#141619]">{m.expression}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-[#F4F4F0] text-[10.5px] font-medium text-[#575B62]">
+                    <span className="text-[14px] font-semibold text-[#111111]">{m.expression}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#EAE7E0] text-[10.5px] font-medium text-[#4A4742]">
                       {m.language.toUpperCase()}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-[#F4F4F0] text-[10.5px] font-mono text-[#575B62]">
+                    <span className="px-1.5 py-0.5 rounded bg-[#EAE7E0] text-[10.5px] font-mono text-[#4A4742]">
                       {m.category}
                     </span>
-                    <span className="text-[11px] text-[#8A8F98]">{m.source}</span>
+                    <span className="text-[11px] text-[#757068]">{m.source}</span>
                   </div>
                   <NeutralStatusBadge status={m.status} />
                 </div>
 
-                <p className="text-[13.5px] leading-relaxed text-[#2A2D32] pl-3 border-l-2 border-[#D4A843]">
+                <p className="text-[13.5px] leading-relaxed text-[#2A2D32] pl-3 border-l-2 border-[#3B82F6]">
                   “{highlightTerm(m.excerpt, m.matched_text)}”
                 </p>
 
                 <div className="grid sm:grid-cols-2 gap-3 text-[12px]">
-                  <div className="p-3 rounded-md bg-[#FAFAF8] border border-[#ECECE7]">
-                    <div className="font-semibold text-[#141619] mb-0.5">Possible Contextual Interpretation</div>
-                    <p className="text-[#575B62] leading-snug">{m.possible_interpretation}</p>
-                    <div className="text-[10.5px] text-[#8A8F98] mt-1">Provenance: {m.provenance}</div>
+                  <div className="p-3 rounded-md bg-[#F7F5F0] border border-[#D6D3CB]">
+                    <div className="font-semibold text-[#111111] mb-0.5">Possible Contextual Interpretation</div>
+                    <p className="text-[#4A4742] leading-snug">{m.possible_interpretation}</p>
+                    <div className="text-[10.5px] text-[#757068] mt-1">Provenance: {m.provenance}</div>
                   </div>
-                  <div className="p-3 rounded-md bg-[#FAFAF8] border border-[#ECECE7]">
-                    <div className="font-semibold text-[#141619] mb-0.5">Ordinary Literal Interpretation</div>
-                    <p className="text-[#575B62] leading-snug">{m.ordinary_literal_interpretation}</p>
+                  <div className="p-3 rounded-md bg-[#F7F5F0] border border-[#D6D3CB]">
+                    <div className="font-semibold text-[#111111] mb-0.5">Ordinary Literal Interpretation</div>
+                    <p className="text-[#4A4742] leading-snug">{m.ordinary_literal_interpretation}</p>
                   </div>
                 </div>
 
-                <div className="text-[11.5px] text-[#575B62] space-y-1">
+                <div className="text-[11.5px] text-[#4A4742] space-y-1">
                   <div>
-                    <strong className="text-[#3C4047]">Uncertainty:</strong> {m.uncertainty_explanation}
+                    <strong className="text-[#33312E]">Uncertainty:</strong> {m.uncertainty_explanation}
                   </div>
                   <div>
-                    <strong className="text-[#3C4047]">Additional context helpful:</strong> {m.additional_context_needed}
+                    <strong className="text-[#33312E]">Additional context helpful:</strong> {m.additional_context_needed}
                   </div>
                 </div>
               </div>
@@ -260,23 +260,23 @@ function AnalysisResultPanel({
 
         {/* Officer Verification Panel */}
         {canManage && (
-          <div className="pt-3 border-t border-[#ECECE7] space-y-2.5">
+          <div className="pt-3 border-t border-[#D6D3CB] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-[#141619]">Officer Verification</span>
+              <span className="text-[12px] font-semibold text-[#111111]">Officer Verification</span>
               <NeutralStatusBadge status={analysis.review_status} />
             </div>
             <input
               value={comments}
               onChange={(e) => setComments(e.target.value)}
               placeholder="Optional verification notes (stored separately from AI output)…"
-              className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#141619]"
+              className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#111111]"
             />
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => submitDecision("CONFIRM")}
-                className="px-3 py-1.5 rounded-md bg-[#067647] hover:bg-[#05603A] text-white text-[12px] font-semibold disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1.5 rounded-md bg-[#1B6A4B] hover:bg-[#05603A] text-white text-[12px] font-semibold disabled:opacity-50 cursor-pointer"
               >
                 Confirm Match
               </button>
@@ -292,7 +292,7 @@ function AnalysisResultPanel({
                 type="button"
                 disabled={saving}
                 onClick={() => submitDecision("DISMISS")}
-                className="px-3 py-1.5 rounded-md bg-white border border-[#E2E2DB] text-[#575B62] hover:text-[#141619] text-[12px] font-medium disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1.5 rounded-md bg-white border border-[#D6D3CB] text-[#4A4742] hover:text-[#111111] text-[12px] font-medium disabled:opacity-50 cursor-pointer"
               >
                 Dismiss
               </button>
@@ -529,22 +529,22 @@ export default function CodeWordsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#141619]">
+          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#111111]">
             Code-Word Intelligence
           </h1>
-          <p className="text-[13px] text-[#575B62] mt-0.5">
+          <p className="text-[13px] text-[#4A4742] mt-0.5">
             Multilingual coded-language analysis and contextual verification.
           </p>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-mono">
-          <span className="px-2.5 py-1 rounded-full border bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]">
+          <span className="px-2.5 py-1 rounded-full border bg-[#E7F2EC] border-[#B5D6C5] text-[#1B6A4B]">
             Base AI: {overview?.asr_provider || "sarvam"} · Local Lexicon
           </span>
         </div>
       </div>
 
       {/* Section 1: Overview KPI Bar */}
-      <section className="bg-white border border-[#E2E2DB] rounded-xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#ECECE7]">
+      <section className="bg-white border border-[#D6D3CB] rounded-xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#D6D3CB]">
         {[
           { label: "Total Analyses", value: overview?.total_analyses ?? "—", sub: "Isolated from core alerts" },
           { label: "Potential Matches", value: overview?.potential_expression_matches ?? "—", sub: "Unverified candidates" },
@@ -552,18 +552,18 @@ export default function CodeWordsPage() {
           { label: "Confirmed Matches", value: overview?.confirmed_dictionary_matches ?? "—", sub: "Human verified only" },
         ].map((k) => (
           <div key={k.label} className="px-5 py-4">
-            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#7C8088]">{k.label}</div>
-            <div className="font-display text-[28px] font-semibold tabular-nums leading-none mt-2 text-[#141619]">
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#757068]">{k.label}</div>
+            <div className="font-display text-[28px] font-semibold tabular-nums leading-none mt-2 text-[#111111]">
               {k.value}
             </div>
-            <div className="text-[11.5px] text-[#7C8088] mt-1.5">{k.sub}</div>
+            <div className="text-[11.5px] text-[#757068] mt-1.5">{k.sub}</div>
           </div>
         ))}
       </section>
 
       {overview?.external_transmission_notice && (
-        <div className="px-4 py-2.5 rounded-lg bg-[#FAFAF6] border border-[#E2E2DB] text-[12px] text-[#575B62] flex items-center gap-2">
-          <Info className="w-3.5 h-3.5 text-[#9A7424] shrink-0" />
+        <div className="px-4 py-2.5 rounded-lg bg-[#FAFAF6] border border-[#D6D3CB] text-[12px] text-[#4A4742] flex items-center gap-2">
+          <Info className="w-3.5 h-3.5 text-[#111111] shrink-0" />
           <span>{overview.external_transmission_notice}</span>
         </div>
       )}
@@ -572,8 +572,8 @@ export default function CodeWordsPage() {
         <div
           className={`px-4 py-2.5 rounded-lg border text-[12.5px] flex items-center justify-between gap-2 ${
             notice.kind === "ok"
-              ? "bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]"
-              : "bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]"
+              ? "bg-[#E7F2EC] border-[#B5D6C5] text-[#1B6A4B]"
+              : "bg-[#F9EBE8] border-[#E6B8B0] text-[#C83E2B]"
           }`}
         >
           <span className="flex items-center gap-2">
@@ -587,7 +587,7 @@ export default function CodeWordsPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="inline-flex items-center gap-1 bg-[#ECECE7] p-1 rounded-lg border border-[#E2E2DB] flex-wrap">
+      <div className="inline-flex items-center gap-1 bg-[#D6D3CB] p-1 rounded-lg border border-[#D6D3CB] flex-wrap">
         {[
           { key: "text" as TabKey, label: "Text Analysis", icon: MessageSquareText },
           { key: "audio" as TabKey, label: "Audio Analysis", icon: FileAudio },
@@ -602,7 +602,7 @@ export default function CodeWordsPage() {
               type="button"
               onClick={() => setTab(t.key)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-[12.5px] font-medium transition cursor-pointer ${
-                active ? "bg-white text-[#141619] shadow-sm" : "text-[#575B62] hover:text-[#141619]"
+                active ? "bg-white text-[#111111] shadow-sm" : "text-[#4A4742] hover:text-[#111111]"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -617,11 +617,11 @@ export default function CodeWordsPage() {
         <div className="space-y-5">
           <form onSubmit={handleTextAnalyze} className="p360-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[14.5px] font-semibold text-[#141619]">Analyze Transcript Text</h2>
+              <h2 className="text-[14.5px] font-semibold text-[#111111]">Analyze Transcript Text</h2>
               <select
                 value={textLang}
                 onChange={(e) => setTextLang(e.target.value)}
-                className="h-8 px-2.5 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12px] text-[#3C4047]"
+                className="h-8 px-2.5 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12px] text-[#33312E]"
               >
                 <option value="auto">Auto-detect (KN / HI / TA / EN)</option>
                 <option value="en">English</option>
@@ -639,21 +639,21 @@ export default function CodeWordsPage() {
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
               placeholder="Paste or type conversation text to screen against your curated code-word dictionary…"
-              className="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#E2E2DB] rounded-lg text-[13.5px] focus:bg-white focus:outline-none focus:border-[#141619]"
+              className="w-full px-3.5 py-2.5 bg-[#F7F5F0] border border-[#D6D3CB] rounded-lg text-[13.5px] focus:bg-white focus:outline-none focus:border-[#111111]"
             />
 
             <input
               value={contextWindow}
               onChange={(e) => setContextWindow(e.target.value)}
               placeholder="Optional surrounding context (e.g., speaker relationship or prior turn)…"
-              className="w-full px-3.5 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-lg text-[12.5px] focus:bg-white focus:outline-none focus:border-[#141619]"
+              className="w-full px-3.5 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-lg text-[12.5px] focus:bg-white focus:outline-none focus:border-[#111111]"
             />
 
             <div className="flex items-center justify-end">
               <button
                 type="submit"
                 disabled={textBusy || !textInput.trim()}
-                className="px-4 py-2 bg-[#141619] hover:bg-[#252930] disabled:opacity-50 text-white text-[12.5px] font-semibold rounded-md inline-flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-[#111111] hover:bg-[#252930] disabled:opacity-50 text-white text-[12.5px] font-semibold rounded-md inline-flex items-center gap-2 cursor-pointer"
               >
                 {textBusy && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                 {textBusy ? "Analyzing…" : "Run Code-Word Analysis"}
@@ -682,19 +682,19 @@ export default function CodeWordsPage() {
               const f = e.dataTransfer.files?.[0];
               if (f) handleAudioUpload(f);
             }}
-            className={`p360-card p-6 space-y-4 ${isDragging ? "ring-2 ring-[#141619]/20 border-[#141619]" : ""}`}
+            className={`p360-card p-6 space-y-4 ${isDragging ? "ring-2 ring-[#111111]/20 border-[#111111]" : ""}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-[14.5px] font-semibold text-[#141619]">Analyze Audio Recording</h2>
-                <p className="text-[12px] text-[#7C8088] mt-0.5">
+                <h2 className="text-[14.5px] font-semibold text-[#111111]">Analyze Audio Recording</h2>
+                <p className="text-[12px] text-[#757068] mt-0.5">
                   Transcribed via {overview?.asr_provider || "Sarvam AI"} without saving to core recordings or triggering alerts.
                 </p>
               </div>
               <select
                 value={audioLang}
                 onChange={(e) => setAudioLang(e.target.value)}
-                className="h-8 px-2.5 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12px] text-[#3C4047]"
+                className="h-8 px-2.5 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12px] text-[#33312E]"
               >
                 <option value="auto">Auto-detect</option>
                 <option value="kn">Kannada</option>
@@ -720,28 +720,28 @@ export default function CodeWordsPage() {
               type="button"
               disabled={audioBusy}
               onClick={() => fileRef.current?.click()}
-              className="w-full py-8 border border-dashed border-[#C8C8C0] hover:border-[#141619] bg-[#FAFAF8] hover:bg-[#F6F6F3] rounded-lg flex flex-col items-center gap-2 transition disabled:opacity-50 cursor-pointer"
+              className="w-full py-8 border border-dashed border-[#C8C8C0] hover:border-[#111111] bg-[#F7F5F0] hover:bg-[#F7F5F0] rounded-lg flex flex-col items-center gap-2 transition disabled:opacity-50 cursor-pointer"
             >
-              <Upload className="w-5 h-5 text-[#7C8088]" />
-              <span className="text-[13px] font-medium text-[#141619]">
+              <Upload className="w-5 h-5 text-[#757068]" />
+              <span className="text-[13px] font-medium text-[#111111]">
                 {audioBusy ? "Transcribing & Analyzing…" : "Click or drag audio file here"}
               </span>
-              <span className="text-[11px] text-[#8A8F98]">
+              <span className="text-[11px] text-[#757068]">
                 WAV · MP3 · M4A · FLAC · OGG · WebM (max 100 MB)
               </span>
             </button>
 
             {audioBusy && (
               <div className="space-y-1">
-                <div className="h-1.5 bg-[#ECECE7] rounded-full overflow-hidden">
-                  <div className="h-full bg-[#141619] transition-all" style={{ width: `${audioProgress}%` }} />
+                <div className="h-1.5 bg-[#D6D3CB] rounded-full overflow-hidden">
+                  <div className="h-full bg-[#111111] transition-all" style={{ width: `${audioProgress}%` }} />
                 </div>
-                <div className="text-[11px] font-mono text-right text-[#7C8088]">{audioProgress}%</div>
+                <div className="text-[11px] font-mono text-right text-[#757068]">{audioProgress}%</div>
               </div>
             )}
 
             {audioError && (
-              <div className="p-3 bg-[#FEF3F2] border border-[#FECDCA] rounded-lg text-[12.5px] text-[#B42318] flex items-center gap-2">
+              <div className="p-3 bg-[#F9EBE8] border border-[#E6B8B0] rounded-lg text-[12.5px] text-[#C83E2B] flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" /> {audioError}
               </div>
             )}
@@ -758,18 +758,18 @@ export default function CodeWordsPage() {
         <div className="space-y-4">
           <div className="p360-card p-3.5 flex flex-wrap items-center gap-2.5">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A8F98]" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#757068]" />
               <input
                 value={lexSearch}
                 onChange={(e) => setLexSearch(e.target.value)}
                 placeholder="Search expressions or definitions…"
-                className="w-full pl-8 pr-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#141619]"
+                className="w-full pl-8 pr-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12.5px] focus:bg-white focus:outline-none focus:border-[#111111]"
               />
             </div>
             <select
               value={lexLang}
               onChange={(e) => setLexLang(e.target.value)}
-              className="h-9 px-3 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md text-[12.5px]"
+              className="h-9 px-3 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[12.5px]"
             >
               <option value="all">All languages</option>
               <option value="en">English</option>
@@ -781,7 +781,7 @@ export default function CodeWordsPage() {
               <button
                 type="button"
                 onClick={openNewEntry}
-                className="h-9 px-3.5 bg-[#141619] hover:bg-[#252930] text-white text-[12.5px] font-semibold rounded-md inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3.5 bg-[#111111] hover:bg-[#252930] text-white text-[12.5px] font-semibold rounded-md inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Expression
               </button>
@@ -796,26 +796,26 @@ export default function CodeWordsPage() {
                 description="No invented meanings are preloaded. Add locally verified or fictional test expressions to begin matching."
               />
             ) : (
-              <div className="divide-y divide-[#F1F1EC]">
+              <div className="divide-y divide-[#EAE7E0]">
                 {entries.map((entry) => (
-                  <div key={entry.id} className="p-4 flex items-start justify-between gap-4 hover:bg-[#FAFAF8]">
+                  <div key={entry.id} className="p-4 flex items-start justify-between gap-4 hover:bg-[#F7F5F0]">
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[14px] font-semibold text-[#141619]">{entry.expression}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#F4F4F0] text-[10px] font-semibold uppercase text-[#575B62]">
+                        <span className="text-[14px] font-semibold text-[#111111]">{entry.expression}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#EAE7E0] text-[10px] font-semibold uppercase text-[#4A4742]">
                           {entry.language}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#F4F4F0] font-mono text-[10px] text-[#575B62]">
+                        <span className="px-1.5 py-0.5 rounded bg-[#EAE7E0] font-mono text-[10px] text-[#4A4742]">
                           {entry.category}
                         </span>
                         {!entry.is_active && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#F8F8F6] border border-[#E2E2DB] text-[10px] text-[#8A8F98]">
+                          <span className="px-1.5 py-0.5 rounded bg-[#F8F8F6] border border-[#D6D3CB] text-[10px] text-[#757068]">
                             Inactive
                           </span>
                         )}
                       </div>
-                      <p className="text-[12.5px] text-[#575B62]">{entry.contextual_definition}</p>
-                      <div className="text-[11px] text-[#8A8F98] flex flex-wrap gap-x-3">
+                      <p className="text-[12.5px] text-[#4A4742]">{entry.contextual_definition}</p>
+                      <div className="text-[11px] text-[#757068] flex flex-wrap gap-x-3">
                         <span>Provenance: {entry.provenance}</span>
                         {entry.alternative_spellings.length > 0 && (
                           <span>Aliases: {entry.alternative_spellings.join(", ")}</span>
@@ -828,14 +828,14 @@ export default function CodeWordsPage() {
                         <button
                           type="button"
                           onClick={() => toggleEntryActive(entry)}
-                          className="px-2 py-1 text-[11px] font-medium border border-[#E2E2DB] rounded-md bg-white hover:bg-[#FAFAF8] cursor-pointer"
+                          className="px-2 py-1 text-[11px] font-medium border border-[#D6D3CB] rounded-md bg-white hover:bg-[#F7F5F0] cursor-pointer"
                         >
                           {entry.is_active ? "Disable" : "Enable"}
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditEntry(entry)}
-                          className="p-1.5 border border-[#E2E2DB] rounded-md bg-white hover:bg-[#FAFAF8] text-[#575B62] cursor-pointer"
+                          className="p-1.5 border border-[#D6D3CB] rounded-md bg-white hover:bg-[#F7F5F0] text-[#4A4742] cursor-pointer"
                           title="Edit"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -843,7 +843,7 @@ export default function CodeWordsPage() {
                         <button
                           type="button"
                           onClick={() => deleteEntry(entry)}
-                          className="p-1.5 border border-[#E2E2DB] rounded-md bg-white hover:bg-[#FEF3F2] hover:border-[#FECDCA] text-[#7C8088] hover:text-[#B42318] cursor-pointer"
+                          className="p-1.5 border border-[#D6D3CB] rounded-md bg-white hover:bg-[#F9EBE8] hover:border-[#E6B8B0] text-[#757068] hover:text-[#C83E2B] cursor-pointer"
                           title="Delete"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -869,26 +869,26 @@ export default function CodeWordsPage() {
                 description="Run a text or audio analysis to inspect results and submit officer reviews here."
               />
             ) : (
-              <div className="divide-y divide-[#F1F1EC]">
+              <div className="divide-y divide-[#EAE7E0]">
                 {history.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedHistory(item)}
-                    className="w-full text-left px-5 py-3.5 hover:bg-[#FAFAF8] flex flex-wrap items-center justify-between gap-3 transition cursor-pointer"
+                    className="w-full text-left px-5 py-3.5 hover:bg-[#F7F5F0] flex flex-wrap items-center justify-between gap-3 transition cursor-pointer"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-2 text-[11.5px]">
-                        <span className="font-mono text-[#7C8088]">{item.id.slice(0, 8)}</span>
-                        <span className="px-1.5 py-[1px] rounded bg-[#F4F4F0] text-[10px] font-medium text-[#575B62]">
+                        <span className="font-mono text-[#757068]">{item.id.slice(0, 8)}</span>
+                        <span className="px-1.5 py-[1px] rounded bg-[#EAE7E0] text-[10px] font-medium text-[#4A4742]">
                           {item.analysis_source}
                         </span>
-                        <span className="text-[#8A8F98] tabular-nums">{formatDateTime(item.created_at)}</span>
+                        <span className="text-[#757068] tabular-nums">{formatDateTime(item.created_at)}</span>
                       </div>
-                      <p className="text-[13px] text-[#141619] truncate">{item.transcript_text}</p>
+                      <p className="text-[13px] text-[#111111] truncate">{item.transcript_text}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[11px] text-[#7C8088] tabular-nums">
+                      <span className="text-[11px] text-[#757068] tabular-nums">
                         {item.matches.length} match{item.matches.length !== 1 ? "es" : ""}
                       </span>
                       <NeutralStatusBadge status={item.overall_status} />
@@ -910,25 +910,25 @@ export default function CodeWordsPage() {
         <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
           <form
             onSubmit={saveEntry}
-            className="w-full max-w-lg bg-white border border-[#E2E2DB] rounded-xl shadow-2xl overflow-hidden animate-p360-enter"
+            className="w-full max-w-lg bg-white border border-[#D6D3CB] rounded-xl shadow-2xl overflow-hidden animate-p360-enter"
           >
-            <div className="px-6 py-4 border-b border-[#ECECE7] flex items-center justify-between bg-[#FAFAF8]">
-              <h2 className="text-[15px] font-semibold text-[#141619]">
+            <div className="px-6 py-4 border-b border-[#D6D3CB] flex items-center justify-between bg-[#F7F5F0]">
+              <h2 className="text-[15px] font-semibold text-[#111111]">
                 {editingEntry ? "Edit Dictionary Entry" : "Add Dictionary Entry"}
               </h2>
-              <button type="button" onClick={() => setEntryModalOpen(false)} className="text-[#7C8088] hover:text-[#141619]">
+              <button type="button" onClick={() => setEntryModalOpen(false)} className="text-[#757068] hover:text-[#111111]">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-6 space-y-3.5 text-[13px]">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Expression *</label>
-                  <input required value={eExpr} onChange={(e) => setEExpr(e.target.value)} className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md" />
+                  <label className="block text-[11.5px] font-medium text-[#4A4742] mb-1">Expression *</label>
+                  <input required value={eExpr} onChange={(e) => setEExpr(e.target.value)} className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md" />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Language</label>
-                  <select value={eLang} onChange={(e) => setELang(e.target.value)} className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md">
+                  <label className="block text-[11.5px] font-medium text-[#4A4742] mb-1">Language</label>
+                  <select value={eLang} onChange={(e) => setELang(e.target.value)} className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md">
                     <option value="en">English</option>
                     <option value="kn">Kannada</option>
                     <option value="hi">Hindi</option>
@@ -939,32 +939,32 @@ export default function CodeWordsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Alternative spellings (comma-separated)</label>
-                <input value={eAlts} onChange={(e) => setEAlts(e.target.value)} placeholder="e.g. variant1, variant2" className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md" />
+                <label className="block text-[11.5px] font-medium text-[#4A4742] mb-1">Alternative spellings (comma-separated)</label>
+                <input value={eAlts} onChange={(e) => setEAlts(e.target.value)} placeholder="e.g. variant1, variant2" className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md" />
               </div>
               <div>
-                <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Verified contextual definition *</label>
-                <textarea required rows={2} value={eDef} onChange={(e) => setEDef(e.target.value)} placeholder="Clearly state source or mark as FICTIONAL_TEST_DATA…" className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md" />
+                <label className="block text-[11.5px] font-medium text-[#4A4742] mb-1">Verified contextual definition *</label>
+                <textarea required rows={2} value={eDef} onChange={(e) => setEDef(e.target.value)} placeholder="Clearly state source or mark as FICTIONAL_TEST_DATA…" className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md" />
               </div>
               <div className="grid sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Category</label>
-                  <input value={eCat} onChange={(e) => setECat(e.target.value)} className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md" />
+                  <label className="block text-[11.5px] font-medium text-[#4A4742] mb-1">Category</label>
+                  <input value={eCat} onChange={(e) => setECat(e.target.value)} className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md" />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Provenance</label>
-                  <input value={eProv} onChange={(e) => setEProv(e.target.value)} className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md" />
+                  <label className="block text-[11.5px] font-medium text-[#4A4742] mb-1">Provenance</label>
+                  <input value={eProv} onChange={(e) => setEProv(e.target.value)} className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md" />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] font-medium text-[#575B62] mb-1">Entry Confidence</label>
-                  <input type="number" step="0.1" min="0" max="1" value={eConf} onChange={(e) => setEConf(e.target.value)} className="w-full px-3 py-2 bg-[#FAFAF8] border border-[#E2E2DB] rounded-md" />
+                  <label className="block text-[11.5px] font-medium text-[#4A4742] mb-1">Entry Confidence</label>
+                  <input type="number" step="0.1" min="0" max="1" value={eConf} onChange={(e) => setEConf(e.target.value)} className="w-full px-3 py-2 bg-[#F7F5F0] border border-[#D6D3CB] rounded-md" />
                 </div>
               </div>
               <div className="pt-2 flex justify-end gap-2">
-                <button type="button" onClick={() => setEntryModalOpen(false)} className="px-3.5 py-2 border border-[#E2E2DB] rounded-md text-[12.5px]">
+                <button type="button" onClick={() => setEntryModalOpen(false)} className="px-3.5 py-2 border border-[#D6D3CB] rounded-md text-[12.5px]">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 bg-[#141619] text-white rounded-md text-[12.5px] font-semibold cursor-pointer">
+                <button type="submit" className="px-4 py-2 bg-[#111111] text-white rounded-md text-[12.5px] font-semibold cursor-pointer">
                   Save Entry
                 </button>
               </div>

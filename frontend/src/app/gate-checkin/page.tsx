@@ -100,11 +100,11 @@ function GateCheckinInner() {
     <div className="min-h-screen bg-[#F6F6F4] flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md bg-white border border-[#E0E0DA] rounded-lg shadow-lg overflow-hidden">
         <div className="bg-[#0A0A0A] text-white px-5 py-4 flex items-center gap-3">
-          <div className="w-9 h-9 rounded bg-[#141414] border border-[#D4A843]/50 flex items-center justify-center shrink-0">
-            <Shield className="w-5 h-5 text-[#D4A843]" />
+          <div className="w-9 h-9 rounded bg-[#141414] border border-[#3B82F6]/50 flex items-center justify-center shrink-0">
+            <Shield className="w-5 h-5 text-[#3B82F6]" />
           </div>
           <div>
-            <div className="text-[11px] uppercase tracking-[0.12em] text-[#D4A843] font-semibold">
+            <div className="text-[11px] uppercase tracking-[0.12em] text-[#3B82F6] font-semibold">
               PRISON360 · Gate Security
             </div>
             <h1 className="text-[17px] font-bold leading-tight">Visitor Gate-Pass Check-In</h1>
@@ -211,7 +211,7 @@ function GateCheckinInner() {
                   {checkingIn ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <UserCheck className="w-4 h-4 text-[#D4A843]" />
+                    <UserCheck className="w-4 h-4 text-[#3B82F6]" />
                   )}
                   {closed ? `Visit ${info.status}` : "Visitor Arrived at Gate — Alert Constable"}
                 </button>
