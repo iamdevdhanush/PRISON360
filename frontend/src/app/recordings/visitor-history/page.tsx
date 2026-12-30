@@ -1049,36 +1049,6 @@ export default function VisitorHistoryPage() {
               )}
             </div>
           </div>
-
-          {history.access_history && history.access_history.length > 0 && (
-            <section className="bg-white border border-canvas-border rounded-sm p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="text-[13px] font-semibold text-ink">
-                  Record Access Trail — Who Opened This History &amp; Why
-                </h2>
-                <span className="text-[11px] text-ink-tertiary">Restricted to authorised staff roles</span>
-              </div>
-              <div className="divide-y divide-canvas-border text-[12px]">
-                {history.access_history.slice(0, 10).map((acc) => (
-                  <div key={acc.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-semibold text-ink">{acc.actor_name}</span>{" "}
-                      <span className="font-mono text-[11px] text-ink-secondary">({acc.actor_role})</span>
-                      <span className="text-ink-secondary"> — {acc.access_reason}</span>
-                      {acc.transcript_query && (
-                        <span className="ml-2 font-mono text-[11px] bg-canvas px-1.5 py-0.5 border border-canvas-border rounded-sm">
-                          query: “{acc.transcript_query}”
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-ink-tertiary whitespace-nowrap">
-                      {formatDateTime(acc.timestamp)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
         </>
       )}
     </div>
