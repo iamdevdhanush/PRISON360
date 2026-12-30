@@ -465,7 +465,7 @@ export default function AdminVisitsDashboard() {
               No visit assignments yet
             </div>
             <p className="text-[12.5px] text-[#525252] max-w-md mx-auto">
-              Each active booked visit shows a <strong>Live Call</strong> action (for 2-phone WebRTC audio + real-time AI monitoring). Add records in <strong>Records &amp; Shifts</strong> and click <strong>+ Book Visit</strong> to create one.
+              Each active booked visit shows a <strong>Live Call</strong> action (for hardwired booth intercom audio + real-time AI monitoring). Add records in <strong>Records &amp; Shifts</strong> and click <strong>+ Book Visit</strong> to create one.
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
               <Link

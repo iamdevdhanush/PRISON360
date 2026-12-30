@@ -21,7 +21,7 @@ interface BoothActiveRes {
 const STANDBY_COPY = {
   en: {
     title: "Standby — Waiting for Next Visit",
-    desc: "This booth phone stays ready all day. As soon as an officer books or checks in a visit for this room, the call screen loads automatically.",
+    desc: "This fixed booth intercom terminal stays ready all day. As soon as an officer books or checks in a visit for this room, the call screen loads automatically.",
     prisonerLabel: "Prisoner Booth Terminal",
     visitorLabel: "Visitor Booth Terminal",
     refresh: "Check Now",

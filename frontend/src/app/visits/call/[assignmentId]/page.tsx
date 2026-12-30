@@ -505,111 +505,68 @@ export default function JuryCallMonitorPage() {
         </div>
       </div>
 
-      {/* Fixed Booth Kiosk Mode (Setup Once — Zero Link Sharing Per Visit) */}
-      <div className="bg-[#EAF3ED] border border-[#B6D6C1] rounded-lg p-3.5 space-y-2.5 text-[12.5px]">
+      {/* Hardwired Booth Intercom Terminals (No Mobile Phones Permitted Inside Jail) */}
+      <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <strong className="text-[#153523]">Fixed Booth Kiosk (Setup Once per Room — Recommended)</strong>
-            <span className="text-[#36462E] ml-2">
-              Keep these permanent URLs open on Room {roomCodeForKiosk} booth phones; every booked visit auto-loads with zero manual link copying.
-            </span>
+            <div className="text-[13.5px] font-bold text-[#0F172A]">
+              Hardwired Booth Intercom Terminals · Room {roomCodeForKiosk}
+            </div>
+            <div className="text-[12px] text-[#64748B]">
+              Wall-mounted fixed booth intercoms auto-load each authorised visit from the central control room.
+            </div>
           </div>
-          {isLocalhostOrigin && (
-            <span className="px-2 py-0.5 rounded bg-[#FEF2DA] border border-[#EBD2A0] text-[#8A4D09] text-[11px] font-semibold">
-              Open dashboard via HTTPS tunnel so phone URLs are reachable
-            </span>
-          )}
+          <span className="px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-[11px] font-bold">
+            No Mobile Phones Permitted
+          </span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {[
-            { key: "kiosk-p" as const, label: `Room ${roomCodeForKiosk} · Prisoner Kiosk`, url: kioskPrisonerUrl },
-            { key: "kiosk-v" as const, label: `Room ${roomCodeForKiosk} · Visitor Kiosk`, url: kioskVisitorUrl },
+            {
+              key: "kiosk-p" as const,
+              label: `Terminal A — Prisoner Booth`,
+              sub: state?.assignment.prisoner_name || "Prisoner",
+              connected: presence.prisoner_connected,
+              url: kioskPrisonerUrl,
+            },
+            {
+              key: "kiosk-v" as const,
+              label: `Terminal B — Visitor Booth`,
+              sub: state?.assignment.visitor_name || "Visitor",
+              connected: presence.visitor_connected,
+              url: kioskVisitorUrl,
+            },
           ].map((k) => (
-            <div key={k.key} className="bg-white border border-[#B6D6C1] rounded-md p-2.5 flex items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold text-[#254C33]">{k.label}</div>
-                <div className="font-mono text-[11px] text-slate-600 truncate">{k.url}</div>
+            <div
+              key={k.key}
+              className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-bold text-[#0F172A] truncate">{k.label}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${
+                      k.connected ? "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]" : "bg-white text-[#64748B] border border-[#E2E8F0]"
+                    }`}
+                  >
+                    {k.connected ? "● Active" : "○ Standby"}
+                  </span>
+                </div>
+                <div className="text-[12px] text-[#64748B] mt-0.5 truncate">{k.sub}</div>
               </div>
-              <button
-                type="button"
-                onClick={() => copyUrl(k.key === "kiosk-p" ? "prisoner" : "visitor", k.url)}
-                className="px-2.5 py-1 bg-[#153523] text-white text-[11.5px] font-semibold rounded shrink-0"
-              >
-                Copy Kiosk URL
-              </button>
               <a
                 href={k.url || "#"}
                 target="_blank"
                 rel="noreferrer"
-                className="p-1.5 border border-slate-200 rounded text-slate-700 hover:bg-slate-50"
-                title="Open fixed booth kiosk"
+                className="h-9 px-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                title="Open fixed booth intercom terminal"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
+                Open Terminal <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Mobile Join Links Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {[
-          {
-            role: "prisoner" as const,
-            label: "Mobile 1 — Prisoner Booth",
-            connected: presence.prisoner_connected,
-            url: prisonerUrl,
-            sub: state?.assignment.prisoner_name || "Prisoner",
-          },
-          {
-            role: "visitor" as const,
-            label: "Mobile 2 — Visitor Booth",
-            connected: presence.visitor_connected,
-            url: visitorUrl,
-            sub: state?.assignment.visitor_name || "Visitor",
-          },
-        ].map((p) => (
-          <div key={p.role} className="p360-card p-3.5 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold text-[13px] text-[#0B1120]">
-                <Smartphone className="w-4 h-4 text-slate-600" />
-                <span>{p.label}</span>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  p.connected ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {p.connected ? "● Connected" : "○ Offline"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                readOnly
-                value={p.url}
-                className="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-mono text-[11px] text-slate-700"
-              />
-              <button
-                type="button"
-                onClick={() => copyUrl(p.role, p.url)}
-                disabled={!p.url}
-                className="p360-btn-primary px-3 py-1.5 text-white text-[12px] font-semibold rounded-lg inline-flex items-center gap-1 shrink-0"
-              >
-                {copiedRole === p.role ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedRole === p.role ? "Copied" : "Copy"}
-              </button>
-              <a
-                href={p.url || "#"}
-                target="_blank"
-                rel="noreferrer"
-                className="p-1.5 border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50"
-                title="Open call page"
-              >
-                <ExternalLink className="w-4 h-4" />
-              </a>
-            </div>
-          </div>
-        ))}
       </div>
 
       {/* ASR Engine Notice */}

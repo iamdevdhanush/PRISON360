@@ -192,6 +192,97 @@ export function BoothCallTerminal({
     mutedRef.current = muted;
   }, [muted]);
 
+  // Real synthesized Web Audio telephone tones (zero external audio files needed)
+  const toneCtxRef = useRef<AudioContext | null>(null);
+  const prevCallStateRef = useRef<string>("idle");
+
+  const getToneCtx = useCallback(() => {
+    if (typeof window === "undefined") return null;
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return null;
+    if (!toneCtxRef.current || toneCtxRef.current.state === "closed") {
+      toneCtxRef.current = new AC();
+    }
+    if (toneCtxRef.current.state === "suspended") {
+      toneCtxRef.current.resume().catch(() => {});
+    }
+    return toneCtxRef.current;
+  }, []);
+
+  const playDualTone = useCallback(
+    (freqA: number, freqB: number, durationSec: number, gainPeak = 0.055) => {
+      const ctx = getToneCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const oscA = ctx.createOscillator();
+      const oscB = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscA.type = "sine";
+      oscB.type = "sine";
+      oscA.frequency.setValueAtTime(freqA, now);
+      oscB.frequency.setValueAtTime(freqB, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
+      gain.gain.setValueAtTime(gainPeak, now + Math.max(0.04, durationSec - 0.04));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+      oscA.connect(gain);
+      oscB.connect(gain);
+      gain.connect(ctx.destination);
+      oscA.start(now);
+      oscB.start(now);
+      oscA.stop(now + durationSec + 0.02);
+      oscB.stop(now + durationSec + 0.02);
+    },
+    [getToneCtx]
+  );
+
+  // Classic telephone ringback while calling/waiting, incoming pulse when peer is waiting, chime on connect, busy beep on hangup
+  useEffect(() => {
+    const prev = prevCallStateRef.current;
+    prevCallStateRef.current = callState;
+    if (!voiceGuide) return;
+
+    let ringTimer: ReturnType<typeof setInterval> | null = null;
+    if (callState === "connecting" || callState === "waiting") {
+      // Classic Indian/US ringback cadence (440+480Hz, 0.9s burst every 2.8s)
+      const ringOnce = () => {
+        playDualTone(440, 480, 0.85, 0.05);
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          try { navigator.vibrate([220, 120, 220]); } catch { /* ignore */ }
+        }
+      };
+      ringOnce();
+      ringTimer = setInterval(ringOnce, 2800);
+    } else if (callState === "idle" && peerConnected) {
+      // Peer is already on the line -> gentle incoming double-chirp ringtone!
+      const incomingOnce = () => {
+        playDualTone(523.25, 659.25, 0.28, 0.045);
+        setTimeout(() => playDualTone(587.33, 783.99, 0.32, 0.045), 320);
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          try { navigator.vibrate([300, 150, 300]); } catch { /* ignore */ }
+        }
+      };
+      incomingOnce();
+      ringTimer = setInterval(incomingOnce, 3000);
+    } else if (callState === "connected" && prev !== "connected") {
+      // Crisp connected chime
+      playDualTone(523.25, 659.25, 0.14, 0.04);
+      setTimeout(() => playDualTone(659.25, 987.77, 0.22, 0.045), 110);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        try { navigator.vibrate(80); } catch { /* ignore */ }
+      }
+    } else if (callState === "ended" && prev !== "ended" && prev !== "idle") {
+      // Classic hang-up triple busy tone (480+620Hz)
+      [0, 340, 680].forEach((delay) => {
+        setTimeout(() => playDualTone(480, 620, 0.22, 0.05), delay);
+      });
+    }
+
+    return () => {
+      if (ringTimer) clearInterval(ringTimer);
+    };
+  }, [callState, peerConnected, voiceGuide, playDualTone]);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const host = window.location.hostname;
@@ -583,205 +674,328 @@ export function BoothCallTerminal({
   }
 
   const isPrisoner = roleParam === "prisoner";
+  const displayName = isPrisoner
+    ? assignment?.prisoner_name || "Prisoner Booth"
+    : assignment?.visitor_name || "Visitor Booth";
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("") || (isPrisoner ? "PB" : "VB");
+  const counterpartName = isPrisoner
+    ? assignment?.visitor_name || "Visitor"
+    : assignment?.prisoner_name || "Prisoner";
+  const timerText = `${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`;
+  const isRinging = callState === "connecting" || callState === "waiting" || (callState === "idle" && peerConnected);
+  const avatarGradient = isPrisoner
+    ? "from-[#1D4ED8] via-[#2563EB] to-[#3B82F6]"
+    : "from-[#0EA5E9] via-[#2563EB] to-[#4F46E5]";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#05070B] via-[#0B1222] to-[#111111] text-white flex flex-col justify-between p-5">
+    <div className="min-h-screen w-full bg-[#090D16] sm:bg-gradient-to-br sm:from-[#0B1120] sm:via-[#111827] sm:to-[#0F172A] text-white flex items-center justify-center sm:p-6">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
-      {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1E1E1E] to-[#0B1120] border border-[#3B82F6]/45 flex items-center justify-center shrink-0">
-            <Shield className="w-[18px] h-[18px] text-[#93C5FD]" />
-          </div>
-          <div>
-            <div className="font-display text-[17px] font-extrabold leading-none">
-              PRISON<span className="bg-gradient-to-r from-[#F1D58B] to-[#3B82F6] bg-clip-text text-transparent">360</span>
-            </div>
-            <div className="text-[10.5px] text-slate-400">
-              {kioskMode ? "Fixed Booth Kiosk" : t.subtitle} {assignment ? `· ${assignment.assignment_code}` : ""}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setVoiceGuide((v) => !v)}
-            className="px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-[11px] font-semibold inline-flex items-center gap-1"
-            title="Spoken instructions"
-          >
-            {voiceGuide ? <Volume2 className="w-3.5 h-3.5 text-[#E5B84B]" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
-            <span>{voiceGuide ? "Voice On" : "Voice Off"}</span>
-          </button>
-          <div className="inline-flex rounded bg-white/10 p-0.5 text-[11px] font-bold">
-            <button
-              type="button"
-              onClick={() => setUiLang("en")}
-              className={`px-2 py-0.5 rounded ${uiLang === "en" ? "bg-[#E5B84B] text-[#05070B]" : "text-slate-300"}`}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              onClick={() => setUiLang("kn")}
-              className={`px-2 py-0.5 rounded ${uiLang === "kn" ? "bg-[#E5B84B] text-[#05070B]" : "text-slate-300"}`}
-            >
-              ಕನ್ನಡ
-            </button>
-          </div>
-          <span
-            className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide ${
-              isPrisoner
-                ? "bg-gradient-to-r from-[#93C5FD] to-[#C9962B] text-[#05070B]"
-                : "bg-gradient-to-r from-blue-500 to-indigo-600 text-white"
-            }`}
-          >
-            {isPrisoner ? t.prisonerBooth : t.visitorBooth}
-          </span>
-        </div>
-      </div>
+      {/* Authentic Mobile Phone Call Frame (edge-to-edge on real phones, sleek handset on desktop) */}
+      <div className="relative w-full min-h-screen sm:min-h-[760px] sm:max-w-[392px] sm:rounded-[44px] sm:border sm:border-white/15 sm:shadow-[0_32px_90px_-18px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.06)] bg-gradient-to-b from-[#0F172A] via-[#0B1222] to-[#050811] overflow-hidden flex flex-col justify-between px-6 pt-4 pb-8">
+        {/* Ambient Soft Glow behind Avatar */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-[340px] h-[340px] rounded-full blur-[90px] transition-opacity duration-700 ${
+            callState === "connected"
+              ? "bg-emerald-500/25 opacity-100"
+              : isRinging
+                ? "bg-blue-500/30 opacity-100"
+                : "bg-indigo-500/15 opacity-70"
+          }`}
+        />
 
-      {/* Main Call Panel */}
-      <div className="max-w-sm w-full mx-auto my-5 space-y-4 text-center">
-        {isLegalVisit && !monitoringAllowed && (
-          <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-400/50 text-[12.5px] text-emerald-100 text-left flex gap-2">
-            <Shield className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
-            <span>{t.legalBanner}</span>
-          </div>
-        )}
-
-        {reassignNotice && (
-          <div className="p-3 rounded-xl bg-amber-950/70 border border-amber-400/50 text-[12.5px] text-amber-100 text-left flex gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
-            <span>{reassignNotice}</span>
-          </div>
-        )}
-
-        {helpNotice && (
-          <div className="p-3 rounded-xl bg-blue-950/70 border border-blue-400/50 text-[12.5px] text-blue-100">
-            {helpNotice}
-          </div>
-        )}
-        {insecureHttp && (
-          <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-400/40 text-[12px] text-amber-200 text-left flex gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>
-              Opened over plain HTTP. Open the <strong>HTTPS</strong> link so your browser allows microphone access.
+        {/* Top Phone Status + Dynamic Island + Minimal Controls */}
+        <div className="relative z-10 space-y-3">
+          <div className="hidden sm:flex justify-center pt-0.5 pb-1">
+            <span className="w-24 h-5 rounded-full bg-black/75 border border-white/10 flex items-center justify-end pr-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500/70" />
             </span>
           </div>
-        )}
 
-        {error && (
-          <div className="p-3 rounded-xl bg-red-950/70 border border-red-400/50 text-[12.5px] text-red-100">
-            {error}
-          </div>
-        )}
-
-        <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-[#1E1E1E] to-[#0B1120] border-2 border-[#3B82F6]/80 shadow-[0_0_40px_-8px_rgba(212,168,67,0.45)] flex items-center justify-center relative">
-          {callState === "connected" && (
-            <span className="absolute inset-0 rounded-full border-2 border-emerald-400 animate-ping opacity-35" />
-          )}
-          <Phone className="w-10 h-10 text-[#93C5FD]" />
-        </div>
-
-        {peerDisconnectedMsg && callState !== "ended" && (
-          <div className="p-3 rounded-lg bg-[#5A2D0C] border border-[#93C5FD]/60 text-[12px] text-[#FDE68A]">
-            {peerDisconnectedMsg}
-          </div>
-        )}
-
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold text-white">
-            {isPrisoner
-              ? assignment?.prisoner_name || "Prisoner Booth"
-              : assignment?.visitor_name || "Visitor Booth"}
-          </h1>
-          {assignment && (
-            <div className="text-[12.5px] text-slate-400 font-mono">
-              {assignment.assignment_code} · Room {assignment.room_number}
-              {assignment.prisoner_name && assignment.visitor_name ? (
-                <span className="block text-[11px] text-slate-400 mt-0.5 font-sans">
-                  {assignment.prisoner_name} ↔ {assignment.visitor_name}
-                </span>
-              ) : null}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-[#1D4ED8] flex items-center justify-center shrink-0 shadow-sm">
+                <Shield className="w-4 h-4 text-white" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <div className="text-[12px] font-bold tracking-tight text-white">
+                  PRISON360
+                </div>
+                <div className="text-[10px] font-medium text-slate-400 truncate">
+                  {assignment ? `Room ${assignment.room_number}` : t.subtitle}
+                  {" · "}
+                  {isPrisoner ? "Prisoner" : "Visitor"}
+                </div>
+              </div>
             </div>
-          )}
-          <div className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[12px] font-semibold">
-            <Radio className={`w-3.5 h-3.5 ${callState === "connected" ? "text-emerald-400" : "text-[#93C5FD]"}`} />
-            {callState === "idle" && t.idleHint}
-            {callState === "connecting" && t.connecting}
-            {callState === "waiting" && (peerConnected ? t.connectingVoice : t.waitingPeer)}
-            {callState === "connected" && `Live · ${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`}
-            {callState === "ended" && (kioskMode ? "Call ended — resetting booth…" : t.ended)}
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setVoiceGuide((v) => !v)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition cursor-pointer"
+                title={voiceGuide ? "Mute ringtone & voice" : "Unmute ringtone & voice"}
+                aria-label={voiceGuide ? "Mute ringtone" : "Unmute ringtone"}
+              >
+                {voiceGuide ? (
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-300" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setUiLang((l) => (l === "en" ? "kn" : "en"))}
+                className="h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white transition cursor-pointer"
+                title="Switch language"
+              >
+                {uiLang === "en" ? "ಕನ್ನಡ" : "EN"}
+              </button>
+            </div>
           </div>
         </div>
 
-        {remoteNeedsTap && (
-          <button
-            type="button"
-            onClick={unlockAudio}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold text-[14px] inline-flex items-center justify-center gap-2"
-          >
-            <Volume2 className="w-5 h-5" /> {t.enableSpeaker}
-          </button>
-        )}
+        {/* Center Contact Identity + Ringing Ripples + Live Call Timer */}
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center py-6 space-y-5">
+          {/* Compact Contextual Alerts */}
+          <div className="w-full space-y-2 empty:hidden">
+            {isLegalVisit && !monitoringAllowed && (
+              <div className="px-3 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-[11.5px] text-emerald-100 text-left flex gap-2">
+                <Shield className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-300" />
+                <span>{t.legalBanner}</span>
+              </div>
+            )}
+            {reassignNotice && (
+              <div className="px-3 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-[11.5px] text-amber-100 text-left flex gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-300" />
+                <span>{reassignNotice}</span>
+              </div>
+            )}
+            {helpNotice && (
+              <div className="px-3 py-2 rounded-2xl bg-blue-500/20 border border-blue-400/40 text-[11.5px] text-blue-100">
+                {helpNotice}
+              </div>
+            )}
+            {insecureHttp && (
+              <div className="px-3 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-[11.5px] text-amber-100 text-left flex gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-300" />
+                <span>Open via <strong>HTTPS</strong> so your browser allows microphone access.</span>
+              </div>
+            )}
+            {peerDisconnectedMsg && callState !== "ended" && (
+              <div className="px-3 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-[11.5px] text-amber-100">
+                {peerDisconnectedMsg}
+              </div>
+            )}
+            {error && (
+              <div className="px-3 py-2 rounded-2xl bg-rose-500/20 border border-rose-400/40 text-[11.5px] text-rose-100">
+                {error}
+              </div>
+            )}
+          </div>
 
-        {/* 4 Large Touch Booth Controls */}
-        <div className="pt-2 space-y-3">
-          {callState === "idle" || callState === "ended" ? (
+          {/* Caller Avatar with Real Concentric Phone Ring Ripples */}
+          <div className="relative flex items-center justify-center my-2">
+            {(isRinging || callState === "connected") && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`absolute w-32 h-32 rounded-full border ${
+                    callState === "connected" ? "border-emerald-400/45" : "border-blue-400/50"
+                  } animate-ping`}
+                  style={{ animationDuration: "2.1s" }}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`absolute w-40 h-40 rounded-full border ${
+                    callState === "connected" ? "border-emerald-400/25" : "border-blue-400/25"
+                  } animate-ping`}
+                  style={{ animationDuration: "2.1s", animationDelay: "0.7s" }}
+                />
+              </>
+            )}
+            <div
+              className={`relative w-28 h-28 rounded-full bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-[34px] font-extrabold tracking-tight text-white shadow-[0_18px_45px_-12px_rgba(37,99,235,0.65)] ring-4 ring-white/10`}
+            >
+              {initials}
+            </div>
+          </div>
+
+          {/* Name + Status + Timer */}
+          <div className="space-y-1.5">
+            <h1 className="font-display text-[28px] font-bold tracking-[-0.025em] text-white leading-tight">
+              {displayName}
+            </h1>
+            <div className="text-[13px] font-medium text-slate-400">
+              {assignment ? `Call with ${counterpartName}` : t.subtitle}
+            </div>
+
+            {callState === "connected" ? (
+              <div className="pt-2 space-y-2">
+                <div className="font-mono text-[22px] font-semibold tracking-wider text-emerald-300 tabular-nums">
+                  {timerText}
+                </div>
+                <div className="flex items-end justify-center gap-1 h-4">
+                  <span className="w-1 h-2 bg-emerald-400 rounded-full animate-p360-bar" style={{ animationDelay: "0ms" }} />
+                  <span className="w-1 h-4 bg-emerald-400 rounded-full animate-p360-bar" style={{ animationDelay: "140ms" }} />
+                  <span className="w-1 h-3 bg-emerald-300 rounded-full animate-p360-bar" style={{ animationDelay: "280ms" }} />
+                  <span className="w-1 h-4 bg-emerald-400 rounded-full animate-p360-bar" style={{ animationDelay: "180ms" }} />
+                  <span className="w-1 h-2 bg-emerald-300 rounded-full animate-p360-bar" style={{ animationDelay: "320ms" }} />
+                </div>
+              </div>
+            ) : (
+              <div className="pt-1.5 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[12.5px] font-medium text-slate-200">
+                <Radio
+                  className={`w-3.5 h-3.5 ${
+                    isRinging ? "text-blue-400 animate-pulse" : "text-slate-400"
+                  }`}
+                />
+                <span>
+                  {callState === "idle" &&
+                    (peerConnected
+                      ? `${counterpartName} is calling…`
+                      : t.idleHint)}
+                  {callState === "connecting" && t.connecting}
+                  {callState === "waiting" &&
+                    (peerConnected ? t.connectingVoice : `Ringing ${counterpartName}…`)}
+                  {callState === "ended" &&
+                    (kioskMode ? "Call ended · Resetting…" : t.ended)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {remoteNeedsTap && (
             <button
               type="button"
-              onClick={joinCall}
-              disabled={!token}
-              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 disabled:opacity-50 text-white font-bold text-[17px] inline-flex items-center justify-center gap-2.5 shadow-lg transition cursor-pointer"
+              onClick={unlockAudio}
+              className="mt-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[13px] inline-flex items-center gap-2 shadow-lg cursor-pointer"
             >
-              <Phone className="w-6 h-6" />
-              {callState === "ended" ? t.rejoinCall : t.startCall}
+              <Volume2 className="w-4 h-4" /> {t.enableSpeaker}
             </button>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={toggleMute}
-                className={`py-4 px-4 rounded-2xl font-bold text-[15px] inline-flex items-center justify-center gap-2 transition cursor-pointer ${
-                  muted ? "bg-amber-400 text-slate-950" : "bg-white/15 text-white border border-white/25"
-                }`}
-                aria-label={muted ? t.unmute : t.mute}
-              >
-                {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-                <span>{muted ? t.unmute : t.mute}</span>
-              </button>
-              <button
-                type="button"
-                onClick={endCall}
-                className="py-4 px-4 rounded-2xl bg-gradient-to-r from-rose-600 to-red-700 hover:brightness-110 text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-              >
-                <PhoneOff className="w-5 h-5" /> {t.endCall}
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={!token || helpBusy}
-            onClick={requestHelp}
-            className="w-full py-3.5 px-5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-[15px] inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
-          >
-            <HelpCircle className="w-5 h-5" /> {t.needHelp}
-          </button>
-
-          {monitoringAllowed && (
-            <div className="text-[11px] text-slate-400 pt-1">
-              Clips: {chunksSent} · {asrNote || "Auto language"}
-            </div>
           )}
         </div>
-      </div>
 
-      {/* Footer */}
-      <div className="border-t border-white/10 pt-3 text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
-        <Shield className="w-3.5 h-3.5 text-[#93C5FD] shrink-0" />
-        <span>Use earpiece on one phone to avoid echo.</span>
+        {/* Bottom Authentic iOS / Pixel Circular Call Keypad */}
+        <div className="relative z-10 space-y-5 pt-2">
+          {callState === "idle" || callState === "ended" ? (
+            <div className="flex items-center justify-center gap-10">
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!token || helpBusy}
+                  onClick={requestHelp}
+                  className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-amber-300 transition active:scale-95 disabled:opacity-40 cursor-pointer"
+                  aria-label={t.needHelp}
+                >
+                  <HelpCircle className="w-6 h-6" />
+                </button>
+                <span className="text-[11.5px] font-medium text-slate-300">Help</span>
+              </div>
+
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  onClick={joinCall}
+                  disabled={!token}
+                  className={`relative w-[74px] h-[74px] rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 hover:brightness-110 disabled:opacity-45 text-white flex items-center justify-center shadow-[0_14px_34px_-8px_rgba(16,185,129,0.75)] transition active:scale-95 cursor-pointer ${
+                    callState === "idle" && peerConnected ? "animate-bounce" : ""
+                  }`}
+                  aria-label={callState === "ended" ? t.rejoinCall : t.startCall}
+                >
+                  <Phone className="w-8 h-8 fill-white/15" />
+                </button>
+                <span className="text-[12px] font-semibold text-emerald-300">
+                  {callState === "ended"
+                    ? "Call Again"
+                    : peerConnected
+                      ? "Answer"
+                      : "Call"}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="grid grid-cols-3 gap-4 justify-items-center">
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleMute}
+                    className={`w-16 h-16 rounded-full flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                      muted
+                        ? "bg-white text-slate-900 shadow-lg"
+                        : "bg-white/[0.12] hover:bg-white/[0.2] text-white border border-white/15"
+                    }`}
+                    aria-label={muted ? t.unmute : t.mute}
+                  >
+                    {muted ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
+                  </button>
+                  <span className="text-[11.5px] font-medium text-slate-300">
+                    {muted ? t.unmute : t.mute}
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudio();
+                      setVoiceGuide((v) => !v);
+                    }}
+                    className={`w-16 h-16 rounded-full flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                      voiceGuide
+                        ? "bg-white/[0.22] text-white border border-white/25"
+                        : "bg-white/[0.08] text-slate-400 border border-white/10"
+                    }`}
+                    aria-label="Speaker"
+                  >
+                    {voiceGuide ? <Volume2 className="w-6 h-6" /> : <VolumeX className="w-6 h-6" />}
+                  </button>
+                  <span className="text-[11.5px] font-medium text-slate-300">Speaker</span>
+                </div>
+
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!token || helpBusy}
+                    onClick={requestHelp}
+                    className="w-16 h-16 rounded-full bg-white/[0.12] hover:bg-amber-500/30 border border-white/15 flex items-center justify-center text-amber-300 transition active:scale-95 disabled:opacity-40 cursor-pointer"
+                    aria-label={t.needHelp}
+                  >
+                    <HelpCircle className="w-6 h-6" />
+                  </button>
+                  <span className="text-[11.5px] font-medium text-slate-300">Help</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  onClick={endCall}
+                  className="w-[74px] h-[74px] rounded-full bg-gradient-to-br from-rose-500 to-red-600 hover:brightness-110 text-white flex items-center justify-center shadow-[0_14px_34px_-8px_rgba(225,29,72,0.8)] transition active:scale-95 cursor-pointer"
+                  aria-label={t.endCall}
+                >
+                  <PhoneOff className="w-8 h-8" />
+                </button>
+                <span className="text-[11.5px] font-semibold text-rose-300">{t.endCall}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Subtle Security Hint */}
+          <div className="pt-1 text-center text-[10.5px] text-slate-500 flex items-center justify-center gap-1.5">
+            <Shield className="w-3 h-3 text-blue-400/70 shrink-0" />
+            <span>
+              {assignment ? assignment.assignment_code : "PRISON360"} · Hardwired Booth Intercom (No Mobile Phones)
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );

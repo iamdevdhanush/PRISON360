@@ -285,6 +285,34 @@ def _finalize_call_recording(db: Session, a: Assignment, session: Optional[LiveS
     return rec
 
 
+def _attach_late_session_items_to_recording(db: Session, session: LiveSession, assignment_id: str) -> None:
+    """Attach any in-flight chunk/text rows that finished AFTER /stop already finalized the Recording."""
+    rec = db.query(Recording).filter(Recording.assignment_id == assignment_id).order_by(Recording.created_at.desc()).first()
+    if not rec:
+        return
+    u_seg = db.query(TranscriptSegment).filter(
+        TranscriptSegment.live_session_id == session.id, TranscriptSegment.recording_id.is_(None)
+    ).update({"recording_id": rec.id}, synchronize_session=False)
+    u_det = db.query(Detection).filter(
+        Detection.live_session_id == session.id, Detection.recording_id.is_(None)
+    ).update({"recording_id": rec.id}, synchronize_session=False)
+    u_al = db.query(Alert).filter(
+        Alert.live_session_id == session.id, Alert.recording_id.is_(None)
+    ).update({"recording_id": rec.id}, synchronize_session=False)
+    if u_seg or u_det or u_al:
+        db.flush()
+        langs = sorted({
+            r[0]
+            for r in db.query(TranscriptSegment.language_code)
+            .filter(TranscriptSegment.recording_id == rec.id)
+            .all()
+            if r[0]
+        })
+        if langs:
+            rec.detected_languages = langs
+        db.commit()
+
+
 def _reassignment_notice_for(db: Session, assignment_id: str) -> Optional[str]:
     latest = (
         db.query(AssignmentHistory)
@@ -823,6 +851,7 @@ async def process_call_audio_chunk(
         raise HTTPException(status_code=503, detail=err_note) from exc
 
     db.commit()
+    _attach_late_session_items_to_recording(db, session, a.id)
 
     for item in items:
         await call_hub.broadcast_all(a.id, {"type": "call.transcript", "item": item})
@@ -889,6 +918,7 @@ async def analyze_call_text(
         await call_hub.broadcast_all(a.id, {"type": "call.status", "status": "FAILED", "note": err_note})
         raise HTTPException(status_code=503, detail=err_note) from exc
     db.commit()
+    _attach_late_session_items_to_recording(db, session, a.id)
 
     item = _serialize_item(seg, det, alert, "manual-text-entry", session_code=session.session_code)
     await call_hub.broadcast_all(a.id, {"type": "call.transcript", "item": item})
