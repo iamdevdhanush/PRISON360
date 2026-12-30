@@ -388,22 +388,6 @@ export default function OperationsDashboardPage() {
             </select>
           )}
 
-          {prisons.length > 1 && (
-            <select
-              value={selectedFacility}
-              onChange={(e) => setSelectedFacility(e.target.value)}
-              aria-label="Facility filter"
-              className="h-9 px-3 bg-white border border-[#E2E8F0] rounded-md text-[12.5px] font-medium text-[#334155] hover:border-[#CBD5E1] focus:outline-none cursor-pointer"
-            >
-              <option value="ALL">All facilities ({prisons.length})</option>
-              {prisons.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          )}
-
           <button
             type="button"
             onClick={() => loadDashboard()}
@@ -709,21 +693,43 @@ export default function OperationsDashboardPage() {
               Priority Review Queue
             </h2>
             <div className="flex items-center gap-3">
-              <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-lg border border-[#E2E8F0]">
-                {(["ALL", "CRITICAL", "HIGH"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setAlertFilter(tab)}
-                    className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition cursor-pointer leading-none ${
-                      alertFilter === tab
-                        ? "bg-white text-[#0F172A] shadow-sm"
-                        : "text-[#475569] hover:text-[#0F172A]"
-                    }`}
-                  >
-                    {tab === "ALL" ? "All" : tab[0] + tab.slice(1).toLowerCase()}
-                  </button>
-                ))}
+              <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-lg border border-[#E2E8F0] gap-0.5">
+                {(["ALL", "CRITICAL", "HIGH"] as const).map((tab) => {
+                  const active = alertFilter === tab;
+                  const cls =
+                    tab === "CRITICAL"
+                      ? active
+                        ? "bg-[#DC2626] text-white shadow-sm"
+                        : "text-[#B91C1C] hover:bg-[#FEF2F2]"
+                      : tab === "HIGH"
+                        ? active
+                          ? "bg-[#D97706] text-white shadow-sm"
+                          : "text-[#B45309] hover:bg-[#FFFBEB]"
+                        : active
+                          ? "bg-white text-[#0F172A] shadow-sm"
+                          : "text-[#475569] hover:text-[#0F172A]";
+                  const dotCls =
+                    tab === "CRITICAL"
+                      ? active
+                        ? "bg-white"
+                        : "bg-[#DC2626]"
+                      : tab === "HIGH"
+                        ? active
+                          ? "bg-white"
+                          : "bg-[#D97706]"
+                        : "";
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setAlertFilter(tab)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-bold rounded-md transition cursor-pointer leading-none ${cls}`}
+                    >
+                      {dotCls && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotCls}`} />}
+                      {tab === "ALL" ? "All" : tab[0] + tab.slice(1).toLowerCase()}
+                    </button>
+                  );
+                })}
               </div>
               <Link
                 href="/alerts"
