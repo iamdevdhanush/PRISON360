@@ -496,24 +496,26 @@ def seed_prisoners_showcase(db: Session, actor: Optional[User] = None) -> Dict[s
         db.flush()
 
     showcase_specs = [
-        ("KPR-201", "KPR/BLR/2025/201", "Darshan Hegde", 29, "Male", "Block A", "Cell 02", "2025-03-14", "Under-trial — IPC 379, 411 [DEMO]"),
-        ("KPR-202", "KPR/BLR/2025/202", "Imran Pasha", 35, "Male", "Block A", "Cell 08", "2025-01-22", "Convicted — IPC 324 [DEMO]"),
-        ("KPR-203", "KPR/SHV/2025/203", "Mahesh Nayak", 41, "Male", "Block B", "Cell 05", "2024-11-08", "Under-trial — IPC 307 [DEMO]"),
-        ("KPR-204", "KPR/MYS/2025/204", "Praveen Gowda", 27, "Male", "Block B", "Cell 14", "2025-06-03", "Remand — IPC 420 [DEMO]"),
-        ("KPR-205", "KPR/BLR/2025/205", "Suresh Poojary", 46, "Male", "Block C", "Cell 01", "2024-08-19", "High-Security — IPC 302 [DEMO]"),
-        ("KPR-206", "KPR/BLR/2025/206", "Aravind Kulkarni", 33, "Male", "Block C", "Cell 10", "2025-04-11", "Under-trial — NDPS Act [DEMO]"),
-        ("KPR-207", "KPR/MYS/2025/207", "Vinod Kamble", 38, "Male", "Block D", "Cell 03", "2025-02-27", "Convicted — IPC 392 [DEMO]"),
-        ("KPR-208", "KPR/SHV/2025/208", "Chetan Shetty", 25, "Male", "Block D", "Cell 12", "2025-07-09", "Under-trial — IPC 326 [DEMO]"),
-        ("KPR-209", "KPR/BLR/2025/209", "Nikhil Reddy", 31, "Male", "Block A", "Cell 19", "2025-05-18", "Remand — IPC 406, 420 [DEMO]"),
-        ("KPR-210", "KPR/BLR/2025/210", "Yogesh Acharya", 44, "Male", "Block B", "Cell 09", "2024-12-01", "Convicted — IPC 304 [DEMO]"),
+        ("KPR-201", "KPR/BLR/2025/201", "Darshan Hegde", 29, "Male", "Block A", "Cell 02", "2025-03-14", "Under-trial", "Property / Theft", "IPC 379, 411", "STANDARD", "Under-trial — IPC 379, 411 [DEMO]"),
+        ("KPR-202", "KPR/BLR/2025/202", "Imran Pasha", 35, "Male", "Block A", "Cell 08", "2025-01-22", "Convicted", "Assault / Hurt", "IPC 324", "MEDIUM", "Convicted — IPC 324 [DEMO]"),
+        ("KPR-203", "KPR/SHV/2025/203", "Mahesh Nayak", 41, "Male", "Block B", "Cell 05", "2024-11-08", "Under-trial", "Violent Offense", "IPC 307", "HIGH", "Under-trial — IPC 307 [DEMO]"),
+        ("KPR-204", "KPR/MYS/2025/204", "Praveen Gowda", 27, "Male", "Block B", "Cell 14", "2025-06-03", "Remand", "Fraud / Cheating", "IPC 420", "STANDARD", "Remand — IPC 420 [DEMO]"),
+        ("KPR-205", "KPR/BLR/2025/205", "Suresh Poojary", 46, "Male", "Block C", "Cell 01", "2024-08-19", "High-Security", "Violent Offense", "IPC 302", "CRITICAL", "High-Security — IPC 302 [DEMO]"),
+        ("KPR-206", "KPR/BLR/2025/206", "Aravind Kulkarni", 33, "Male", "Block C", "Cell 10", "2025-04-11", "Under-trial", "Narcotics", "NDPS Act Sec 20(b)", "HIGH", "Under-trial — NDPS Act [DEMO]"),
+        ("KPR-207", "KPR/MYS/2025/207", "Vinod Kamble", 38, "Male", "Block D", "Cell 03", "2025-02-27", "Convicted", "Robbery", "IPC 392", "HIGH", "Convicted — IPC 392 [DEMO]"),
+        ("KPR-208", "KPR/SHV/2025/208", "Chetan Shetty", 25, "Male", "Block D", "Cell 12", "2025-07-09", "Under-trial", "Grievous Hurt", "IPC 326", "MEDIUM", "Under-trial — IPC 326 [DEMO]"),
+        ("KPR-209", "KPR/BLR/2025/209", "Nikhil Reddy", 31, "Male", "Block A", "Cell 19", "2025-05-18", "Remand", "Economic Offense", "IPC 406, 420", "STANDARD", "Remand — IPC 406, 420 [DEMO]"),
+        ("KPR-2010", "KPR/BLR/2025/210", "Yogesh Acharya", 44, "Male", "Block B", "Cell 09", "2024-12-01", "Convicted", "Culpable Homicide", "IPC 304", "HIGH", "Convicted — IPC 304 [DEMO]"),
     ]
 
     created_prisoners = 0
-    for p_code, off_ref, p_name, age, gender, block, cell, adm_date, notes in showcase_specs:
-        prisoner = db.query(Prisoner).filter(Prisoner.prisoner_code == p_code).first()
+    for p_code, off_ref, p_name, age, gender, block, cell, adm_date, custody, cat, ipc, risk, notes in showcase_specs:
+        # Handle KPR-210 compatibility cleanly
+        lookup_code = "KPR-210" if p_code == "KPR-2010" else p_code
+        prisoner = db.query(Prisoner).filter(Prisoner.prisoner_code == lookup_code).first()
         if not prisoner:
             prisoner = Prisoner(
-                prisoner_code=p_code,
+                prisoner_code=lookup_code,
                 official_ref=off_ref,
                 full_name=p_name,
                 prison_id=prison.id,
@@ -522,6 +524,11 @@ def seed_prisoners_showcase(db: Session, actor: Optional[User] = None) -> Dict[s
                 age=age,
                 gender=gender,
                 admission_date=adm_date,
+                crime_category=cat,
+                ipc_sections=ipc,
+                case_number=off_ref,
+                custody_type=custody,
+                risk_level=risk,
                 record_status="ACTIVE",
                 is_active=True,
                 calling_allowed=True,
@@ -537,11 +544,18 @@ def seed_prisoners_showcase(db: Session, actor: Optional[User] = None) -> Dict[s
                     actor_email=admin.email,
                     actor_role="SUPER_ADMIN",
                     event_type="PRISONER_REGISTERED",
-                    summary=f"Registered {p_name} ({p_code}) in {block} / {cell}.",
-                    new_values={"prisoner_code": p_code, "block_ward": block, "cell_number": cell},
+                    summary=f"Registered {p_name} ({lookup_code}) — {custody} ({ipc}) in {block} / {cell}.",
+                    new_values={"prisoner_code": lookup_code, "block_ward": block, "cell_number": cell, "ipc_sections": ipc},
                 )
             )
             created_prisoners += 1
+        else:
+            if not prisoner.ipc_sections:
+                prisoner.crime_category = cat
+                prisoner.ipc_sections = ipc
+                prisoner.case_number = off_ref
+                prisoner.custody_type = custody
+                prisoner.risk_level = risk
 
     db.commit()
     return {

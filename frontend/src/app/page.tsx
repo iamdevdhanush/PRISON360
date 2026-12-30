@@ -55,6 +55,7 @@ interface OverviewResponse {
   };
   available_categories?: Array<{ code: string; name: string }>;
   category_distribution?: Array<{ category_code?: string; category: string; count: number }>;
+  incident_category_distribution?: Array<{ category_code?: string; category: string; count: number }>;
   priority_distribution?: Array<{ priority: string; count: number }>;
   daily_trends?: Array<{ date: string; total: number; high_critical: number }>;
   weekly_trends?: Array<{ week: string; count: number }>;
@@ -235,10 +236,13 @@ export default function OperationsDashboardPage() {
 
   const metrics = overview?.metrics;
   const pendingAlerts = metrics?.pending_officer_reviews ?? 0;
-  const activePrisoners = filteredPrisoners.filter((p) => p.record_status === "ACTIVE").length;
   const availableCategories = overview?.available_categories ?? [];
   const categoryDist = useMemo(
     () => [...(overview?.category_distribution ?? [])].sort((a, b) => b.count - a.count),
+    [overview]
+  );
+  const incidentCategoryDist = useMemo(
+    () => [...(overview?.incident_category_distribution ?? [])].sort((a, b) => b.count - a.count),
     [overview]
   );
   const maxCatCount = categoryDist.reduce((m, c) => Math.max(m, c.count), 1);
@@ -249,6 +253,8 @@ export default function OperationsDashboardPage() {
     return allAlerts.filter((a) => (a.priority || "").toUpperCase() === alertFilter);
   }, [allAlerts, alertFilter]);
 
+  const activeLiveCalls = overview?.active_live_calls ?? [];
+  const flaggedConversations = overview?.recent_flagged_conversations ?? [];
   const recentRecordings = overview?.recent_recordings ?? [];
   const recentAuditLogs = overview?.recent_audit_logs ?? [];
   const dailyData = overview?.daily_trends ?? [];
@@ -264,34 +270,40 @@ export default function OperationsDashboardPage() {
 
   const kpiCells = [
     {
-      label: "Pending Alerts",
+      label: "Recordings Analysed",
+      value: loading ? "—" : metrics?.analysed_recordings ?? 0,
+      sub: `${metrics?.total_recordings ?? 0} total uploaded`,
+      href: "/recordings",
+    },
+    {
+      label: "Live Calls Monitored",
+      value: loading ? "—" : metrics?.active_live_sessions ?? 0,
+      sub: (metrics?.active_live_sessions ?? 0) > 0 ? "Active audio stream(s)" : "Standby",
+      href: "/live",
+    },
+    {
+      label: "Flagged Conversations",
+      value: loading ? "—" : metrics?.total_flagged_conversations ?? 0,
+      sub: `${metrics?.flagged_segments ?? 0} flagged lines`,
+      href: "/recordings?flagged=true",
+    },
+    {
+      label: "Pending Officer Reviews",
       value: loading ? "—" : pendingAlerts,
-      sub: pendingAlerts > 0 ? "Awaiting review" : "Queue clear",
+      sub: pendingAlerts > 0 ? `${metrics?.high_priority_alerts ?? 0} high/critical` : "Queue clear",
       href: "/alerts",
       emphasizeRed: pendingAlerts > 0,
     },
     {
-      label: "Open Cases",
+      label: "Category Incidents",
       value: loading ? "—" : metrics?.open_incidents ?? 0,
-      sub: `${metrics?.flagged_segments ?? 0} flagged lines`,
+      sub: `${incidentCategoryDist.length || categoryDist.length} categories tracked`,
       href: "/incidents",
     },
     {
-      label: "Recordings",
-      value: loading ? "—" : metrics?.total_recordings ?? 0,
-      sub: `${metrics?.active_live_sessions ?? 0} live sessions`,
-      href: "/recordings",
-    },
-    {
-      label: "Prisoners",
-      value: loading ? "—" : filteredPrisoners.length,
-      sub: `${activePrisoners} active records`,
-      href: "/prisoners",
-    },
-    {
-      label: "Resolved",
+      label: "Resolved Alerts",
       value: loading ? "—" : metrics?.resolved_alerts ?? 0,
-      sub: `${metrics?.high_priority_alerts ?? 0} high/critical`,
+      sub: `${filteredPrisoners.length} prisoners · Reports`,
       href: "/reports",
     },
   ];
@@ -447,7 +459,7 @@ export default function OperationsDashboardPage() {
       )}
 
       {/* Connected Architectural KPI Bar — Zero Rainbow Stripes */}
-      <section className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-[#E2E8F0]">
+      <section className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-[#E2E8F0]">
         {kpiCells.map((cell) => (
           <Link
             key={cell.label}
@@ -598,10 +610,10 @@ export default function OperationsDashboardPage() {
           </div>
         </section>
 
-        {/* Category Breakdown */}
+        {/* Category-Wise Incident & Detection Reports */}
         <section className="lg:col-span-4 p360-card p-5 flex flex-col">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[14px] font-semibold text-[#0F172A]">By Category</h2>
+            <h2 className="text-[14px] font-semibold text-[#0F172A]">Category-Wise Reports</h2>
             <Link
               href="/reports"
               className="text-[11.5px] font-medium text-[#475569] hover:text-[#0F172A] inline-flex items-center gap-1"
@@ -614,13 +626,14 @@ export default function OperationsDashboardPage() {
             <div className="space-y-3.5 flex-1">
               {categoryDist.slice(0, 6).map((cat) => {
                 const pct = Math.max(6, Math.round((cat.count / maxCatCount) * 100));
+                const incMatch = incidentCategoryDist.find((ic) => ic.category_code === cat.category_code || ic.category === cat.category);
                 const isSevere = /threat|escape|violence|weapon/i.test(cat.category);
                 return (
                   <div key={cat.category} className="space-y-1.5">
                     <div className="flex items-center justify-between text-[12.5px] gap-2">
                       <span className="font-medium text-[#1E293B] truncate">{cat.category}</span>
                       <span className="font-mono text-[11.5px] font-semibold text-[#0F172A] tabular-nums shrink-0">
-                        {cat.count}
+                        {cat.count}{incMatch ? ` (${incMatch.count} cases)` : ""}
                       </span>
                     </div>
                     <div className="h-1.5 w-full bg-[#F1F5F9] rounded-full overflow-hidden">
@@ -806,6 +819,40 @@ export default function OperationsDashboardPage() {
                   <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:translate-x-0.5 group-hover:text-[#DC2626] transition" />
                 </div>
               </Link>
+            </div>
+          </section>
+
+          {/* Live Calls & Flagged Conversations Snapshot */}
+          <section className="p360-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#ECECE7] flex items-center justify-between">
+              <h2 className="text-[12.5px] font-semibold text-[#141619]">Live Calls &amp; Flagged Conversations</h2>
+              <Link href="/live" className="text-[11.5px] font-medium text-[#575B62] hover:text-[#141619]">
+                Live monitor
+              </Link>
+            </div>
+            <div className="divide-y divide-[#F1F1EC] text-[12px]">
+              {activeLiveCalls.length > 0 ? (
+                activeLiveCalls.slice(0, 3).map((lc) => (
+                  <Link key={lc.id} href="/live" className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-[#FAFAF8]">
+                    <span className="font-mono font-semibold text-[#067647] truncate">{lc.session_code}</span>
+                    <span className="text-[11px] text-[#575B62]">{lc.status} · {lc.chunks_received} chunks</span>
+                  </Link>
+                ))
+              ) : (
+                <div className="px-4 py-2.5 text-[#7C8088]">0 live calls currently active.</div>
+              )}
+              {flaggedConversations.slice(0, 3).map((fc) => (
+                <Link
+                  key={fc.id}
+                  href={`/recordings?id=${fc.id}`}
+                  className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-[#FAFAF8]"
+                >
+                  <span className="font-medium text-[#141619] truncate">{fc.title || fc.reference_code}</span>
+                  <span className="text-[11px] font-mono font-semibold text-[#B42318] shrink-0">
+                    {fc.detection_count} flag{fc.detection_count !== 1 ? "s" : ""}
+                  </span>
+                </Link>
+              ))}
             </div>
           </section>
 

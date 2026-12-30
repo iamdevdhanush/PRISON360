@@ -228,9 +228,9 @@ export function TranscriptLine({
           )}
 
           {/* Tiny hover/inline Details link for non-flagged lines only when needed */}
-          {!isFlagged && !open && asrPct !== null && asrPct < 60 && (
+          {!isFlagged && !open && asrPct !== null && asrPct < 72 && (
             <div className="mt-1 text-[10.5px] text-[#B45309]">
-              Low transcription clarity ({asrPct}%)
+              Uncertain ({asrPct}%)
             </div>
           )}
 

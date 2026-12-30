@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import decode_access_token, get_current_user, require_roles
-from app.models.entities import Constable, DutyShift, Notification, User
+from app.models.entities import Assignment, AssignmentHistory, Constable, DutyShift, Notification, Room, User
 from app.repositories.visit_repo import VisitRepository
 from app.schemas.visits import (
     AssignmentCancelRequest,
@@ -40,6 +40,7 @@ from app.schemas.visits import (
     VisitorOut,
     VisitorUpdate,
 )
+from app.services.call_hub import booth_hub, call_hub
 from app.services.visit_hub import visit_notification_hub
 from app.services.visit_service import VisitService, as_utc
 
@@ -76,6 +77,54 @@ def list_visit_prisoners(
     db: Session = Depends(get_db),
 ):
     return [VisitPrisonerOut.model_validate(p) for p in VisitRepository(db).list_prisoners(search, active_only)]
+
+
+@visits_router.post("/visit-prisoners/load-showcase")
+def load_showcase_prisoners_for_visits(
+    admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Idempotently populate 10 sample prisoners & criminal details (for fresh/new laptop databases)."""
+    from app.services.visitor_history_demo import seed_prisoners_showcase
+
+    return seed_prisoners_showcase(db, actor=admin)
+
+
+@visits_router.get("/visit-prisoners/by-code/{prisoner_code}")
+def lookup_visit_prisoner_by_id(
+    prisoner_code: str,
+    _admin: User = Depends(require_roles(ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Fetch complete structured criminal & cell profile by exact Unique Prisoner ID (avoids duplicate-name confusion)."""
+    from sqlalchemy import func, or_
+    from app.models.entities import Assignment, Prisoner
+
+    needle = prisoner_code.strip()
+    if not needle:
+        raise HTTPException(status_code=400, detail="Prisoner ID is required.")
+    p = (
+        db.query(Prisoner)
+        .filter(
+            or_(
+                func.lower(Prisoner.prisoner_code) == needle.lower(),
+                func.lower(Prisoner.official_ref) == needle.lower(),
+                func.lower(Prisoner.case_number) == needle.lower(),
+            )
+        )
+        .first()
+    )
+    if not p:
+        raise HTTPException(status_code=404, detail=f"No prisoner found with ID '{prisoner_code}'.")
+
+    visit_count = (
+        db.query(Assignment)
+        .filter(Assignment.prisoner_id == p.id, Assignment.status != "CANCELLED")
+        .count()
+    )
+    out = VisitPrisonerOut.model_validate(p).model_dump(mode="json")
+    out["visit_count"] = visit_count
+    return out
 
 
 @visits_router.post("/visit-prisoners", response_model=VisitPrisonerOut, status_code=status.HTTP_201_CREATED)
@@ -324,6 +373,7 @@ async def create_assignment(
     assignment_out, notif = VisitService(db).create_assignment(payload, admin)
     if notif:
         await visit_notification_hub.send_to_user(notif.user_id, _push_notification_payload(notif))
+    await booth_hub.broadcast_refresh(assignment_out.room_number, reason="visit_booked")
     return assignment_out
 
 
@@ -371,6 +421,7 @@ async def cancel_assignment(
 ):
     assignment_out, notif = VisitService(db).cancel_assignment(assignment_id, payload.reason, admin)
     await visit_notification_hub.send_to_user(notif.user_id, _push_notification_payload(notif))
+    await booth_hub.broadcast_refresh(assignment_out.room_number, reason="visit_cancelled")
     return assignment_out
 
 
@@ -386,12 +437,242 @@ async def reassign_assignment(
     )
     for n in notifs:
         await visit_notification_hub.send_to_user(n.user_id, _push_notification_payload(n))
+    await call_hub.broadcast_all(
+        assignment_out.id,
+        {
+            "type": "call.reassigned",
+            "assignment_code": assignment_out.assignment_code,
+            "room_number": assignment_out.room_number,
+            "room_location": assignment_out.room_location,
+            "constable_name": assignment_out.constable_name,
+            "constable_badge": assignment_out.constable_badge,
+            "message": f"Updated: Room {assignment_out.room_number} ({assignment_out.room_location}), Constable {assignment_out.constable_name}. Reason: {payload.reason}",
+        },
+    )
+    await booth_hub.broadcast_refresh(assignment_out.room_number, reason="visit_reassigned")
     return assignment_out
 
 
 # ==============================================================================
 # CONSTABLE DASHBOARD ENDPOINTS (CONSTABLE ROLE, OWN ASSIGNMENTS ONLY)
 # ==============================================================================
+@visits_router.get("/constable/workspace")
+def get_constable_workspace(
+    current_user: User = Depends(require_roles(["CONSTABLE"])),
+    db: Session = Depends(get_db),
+):
+    """Return constable profile, active shift, today's stored duty log, stats, and live booth statuses."""
+    repo = VisitRepository(db)
+    svc = VisitService(db)
+    constable = repo.get_constable_by_user(current_user.id)
+
+    now_utc = datetime.now(timezone.utc)
+    today_ist = now_utc.astimezone(IST).date()
+    ist_start = datetime.combine(today_ist, time.min, tzinfo=IST)
+    day_start_utc = ist_start.astimezone(timezone.utc)
+    day_end_utc = (ist_start + timedelta(days=1)).astimezone(timezone.utc)
+
+    unread_count = (
+        db.query(Notification)
+        .filter(Notification.user_id == current_user.id, Notification.is_read == False)  # noqa: E712
+        .count()
+    )
+
+    # Facility booth status across active rooms
+    rooms = db.query(Room).filter(Room.is_active == True).order_by(Room.room_number.asc()).all()  # noqa: E712
+    todays_room_assignments = (
+        db.query(Assignment)
+        .filter(
+            Assignment.start_time >= day_start_utc - timedelta(hours=2),
+            Assignment.start_time < day_end_utc,
+            Assignment.status != "CANCELLED",
+        )
+        .order_by(Assignment.start_time.asc())
+        .all()
+    )
+    booth_rooms = []
+    for room in rooms:
+        room_rows = [a for a in todays_room_assignments if a.room_id == room.id and a.status != "COMPLETED"]
+        active_row = next((a for a in room_rows if a.status == "ARRIVED_AT_ROOM"), None)
+        upcoming_row = active_row or next(
+            (
+                a
+                for a in room_rows
+                if as_utc(a.end_time) >= now_utc - timedelta(minutes=15)
+                and as_utc(a.start_time) <= now_utc + timedelta(hours=4)
+            ),
+            None,
+        )
+        booth_status = "FREE"
+        if active_row:
+            booth_status = "IN_USE"
+        elif upcoming_row:
+            booth_status = "ASSIGNED"
+        target_row = active_row or upcoming_row
+        booth_rooms.append(
+            {
+                "room_id": room.id,
+                "room_number": room.room_number,
+                "location": room.location,
+                "booth_status": booth_status,
+                "assignment_code": target_row.assignment_code if target_row else None,
+                "assignment_status": target_row.status if target_row else None,
+                "prisoner_name": target_row.prisoner.full_name if (target_row and target_row.prisoner) else None,
+                "prisoner_code": target_row.prisoner.prisoner_code if (target_row and target_row.prisoner) else None,
+                "constable_name": target_row.constable.full_name if (target_row and target_row.constable) else None,
+                "start_time": target_row.start_time.isoformat() if target_row else None,
+                "end_time": target_row.end_time.isoformat() if target_row else None,
+                "visitor_checked_in_at": (
+                    target_row.visitor_checked_in_at.isoformat()
+                    if (target_row and target_row.visitor_checked_in_at)
+                    else None
+                ),
+            }
+        )
+
+    if not constable:
+        return {
+            "profile": {
+                "constable_code": "UNLINKED",
+                "full_name": current_user.full_name,
+                "badge_number": current_user.badge_number or "CONSTABLE",
+                "phone": current_user.phone or "",
+                "email": current_user.email,
+                "is_active": current_user.is_active,
+                "duty_status": "OFF_DUTY",
+                "current_shift": None,
+                "next_shift": None,
+            },
+            "today_stats": {
+                "date_ist": today_ist.isoformat(),
+                "total_today": 0,
+                "pending_ack": 0,
+                "in_escort": 0,
+                "completed_today": 0,
+                "cancelled_today": 0,
+                "unread_notifications": unread_count,
+            },
+            "assignments": [],
+            "today_log": [],
+            "booth_rooms": booth_rooms,
+        }
+
+    shifts = (
+        db.query(DutyShift)
+        .filter(DutyShift.constable_id == constable.id, DutyShift.is_active == True)  # noqa: E712
+        .order_by(DutyShift.start_time.asc())
+        .all()
+    )
+    current_shift = None
+    next_shift = None
+    for s in shifts:
+        s_start = as_utc(s.start_time)
+        s_end = as_utc(s.end_time)
+        if s_start <= now_utc <= s_end:
+            current_shift = {"id": s.id, "start_time": s.start_time.isoformat(), "end_time": s.end_time.isoformat()}
+            break
+        if s_start > now_utc and next_shift is None:
+            next_shift = {"id": s.id, "start_time": s.start_time.isoformat(), "end_time": s.end_time.isoformat()}
+
+    all_rows = repo.list_assignments(constable_id=constable.id)
+    serialized = [svc.serialize_assignment(a).model_dump(mode="json") for a in all_rows]
+
+    today_rows = [
+        a
+        for a in all_rows
+        if (day_start_utc <= as_utc(a.start_time) < day_end_utc)
+        or (day_start_utc <= as_utc(a.updated_at) < day_end_utc)
+    ]
+    today_ids = [a.id for a in today_rows]
+    history_map: dict[str, list[dict]] = {}
+    if today_ids:
+        hist_rows = (
+            db.query(AssignmentHistory)
+            .filter(AssignmentHistory.assignment_id.in_(today_ids))
+            .order_by(AssignmentHistory.created_at.asc())
+            .all()
+        )
+        for h in hist_rows:
+            history_map.setdefault(h.assignment_id, []).append(
+                {
+                    "action": h.action,
+                    "actor_name": h.actor_name,
+                    "reason": h.reason,
+                    "created_at": h.created_at.isoformat(),
+                }
+            )
+
+    today_log = []
+    for a in sorted(today_rows, key=lambda item: as_utc(item.updated_at), reverse=True):
+        events = history_map.get(a.id, [])
+        ack_ev = next((e for e in events if e["action"] in {"ACKNOWLEDGED", "STATUS_ACKNOWLEDGED"}), None)
+        arr_ev = next((e for e in events if e["action"] in {"ARRIVED_AT_ROOM", "STATUS_ARRIVED_AT_ROOM"}), None)
+        done_ev = next((e for e in events if e["action"] in {"COMPLETED", "STATUS_COMPLETED"}), None)
+        today_log.append(
+            {
+                "id": a.id,
+                "assignment_code": a.assignment_code,
+                "prisoner_code": a.prisoner.prisoner_code if a.prisoner else "",
+                "prisoner_name": a.prisoner.full_name if a.prisoner else "",
+                "prisoner_block": a.prisoner.block_ward if a.prisoner else "",
+                "prisoner_cell": a.prisoner.cell_number if a.prisoner else "",
+                "visitor_name": a.visitor.full_name if a.visitor else "",
+                "visitor_relationship": a.visitor.relationship_type if a.visitor else "",
+                "room_number": a.room.room_number if a.room else "",
+                "room_location": a.room.location if a.room else "",
+                "status": a.status,
+                "visit_purpose": a.visit_purpose or "",
+                "start_time": a.start_time.isoformat(),
+                "end_time": a.end_time.isoformat(),
+                "visitor_checked_in_at": a.visitor_checked_in_at.isoformat() if a.visitor_checked_in_at else None,
+                "acknowledged_at": ack_ev["created_at"] if ack_ev else None,
+                "arrived_at": arr_ev["created_at"] if arr_ev else None,
+                "completed_at": done_ev["created_at"] if done_ev else None,
+                "updated_at": a.updated_at.isoformat(),
+            }
+        )
+
+    pending_ack = sum(1 for a in today_rows if a.status == "ASSIGNED")
+    in_escort = sum(1 for a in today_rows if a.status in {"ACKNOWLEDGED", "ARRIVED_AT_ROOM"})
+    completed_today = sum(1 for a in today_rows if a.status == "COMPLETED")
+    cancelled_today = sum(1 for a in today_rows if a.status == "CANCELLED")
+
+    if any(a.status in {"ACKNOWLEDGED", "ARRIVED_AT_ROOM"} for a in all_rows):
+        duty_status = "ESCORTING"
+    elif any(a.status == "ASSIGNED" for a in all_rows):
+        duty_status = "PENDING_ACK"
+    elif current_shift:
+        duty_status = "ON_SHIFT"
+    else:
+        duty_status = "OFF_DUTY"
+
+    return {
+        "profile": {
+            "constable_code": constable.constable_code,
+            "full_name": constable.full_name,
+            "badge_number": constable.badge_number,
+            "phone": constable.phone or current_user.phone or "",
+            "email": current_user.email,
+            "is_active": constable.is_active,
+            "duty_status": duty_status,
+            "current_shift": current_shift,
+            "next_shift": next_shift,
+        },
+        "today_stats": {
+            "date_ist": today_ist.isoformat(),
+            "total_today": len(today_rows),
+            "pending_ack": pending_ack,
+            "in_escort": in_escort,
+            "completed_today": completed_today,
+            "cancelled_today": cancelled_today,
+            "unread_notifications": unread_count,
+        },
+        "assignments": serialized,
+        "today_log": today_log,
+        "booth_rooms": booth_rooms,
+    }
+
+
 @visits_router.get("/constable/assignments", response_model=List[AssignmentOut])
 def list_my_assignments(
     current_user: User = Depends(require_roles(["CONSTABLE"])),
@@ -407,30 +688,36 @@ def list_my_assignments(
 
 
 @visits_router.post("/constable/assignments/{assignment_id}/acknowledge", response_model=AssignmentOut)
-def acknowledge_assignment(
+async def acknowledge_assignment(
     assignment_id: str,
     current_user: User = Depends(require_roles(["CONSTABLE"])),
     db: Session = Depends(get_db),
 ):
-    return VisitService(db).transition_assignment(assignment_id, "ACKNOWLEDGED", current_user)
+    out = VisitService(db).transition_assignment(assignment_id, "ACKNOWLEDGED", current_user)
+    await booth_hub.broadcast_refresh(out.room_number, reason="constable_acknowledged")
+    return out
 
 
 @visits_router.post("/constable/assignments/{assignment_id}/arrive", response_model=AssignmentOut)
-def arrive_at_room(
+async def arrive_at_room(
     assignment_id: str,
     current_user: User = Depends(require_roles(["CONSTABLE"])),
     db: Session = Depends(get_db),
 ):
-    return VisitService(db).transition_assignment(assignment_id, "ARRIVED_AT_ROOM", current_user)
+    out = VisitService(db).transition_assignment(assignment_id, "ARRIVED_AT_ROOM", current_user)
+    await booth_hub.broadcast_refresh(out.room_number, reason="constable_arrived")
+    return out
 
 
 @visits_router.post("/constable/assignments/{assignment_id}/complete", response_model=AssignmentOut)
-def complete_assignment(
+async def complete_assignment(
     assignment_id: str,
     current_user: User = Depends(require_roles(["CONSTABLE"])),
     db: Session = Depends(get_db),
 ):
-    return VisitService(db).transition_assignment(assignment_id, "COMPLETED", current_user)
+    out = VisitService(db).transition_assignment(assignment_id, "COMPLETED", current_user)
+    await booth_hub.broadcast_refresh(out.room_number, reason="visit_completed")
+    return out
 
 
 @visits_router.post("/constable/emergency")

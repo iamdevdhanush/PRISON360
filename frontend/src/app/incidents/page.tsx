@@ -19,6 +19,7 @@ import { apiFetch } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { EmptyState } from "@/components/EmptyState";
+import { VoiceMemoButton } from "@/components/VoiceMemoButton";
 import type { IncidentItem } from "@/types";
 
 type StatusTab = "OPEN" | "ALL" | "IN_REVIEW" | "ESCALATED" | "CLOSED";
@@ -112,6 +113,7 @@ export default function IncidentsPage() {
   const [selected, setSelected] = useState<IncidentItem | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [remarks, setRemarks] = useState("");
+  const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
@@ -208,6 +210,7 @@ export default function IncidentsPage() {
 
   async function updateStatus(status: string) {
     if (!selected) return;
+    setActionError("");
     setSaving(true);
     setFeedback(null);
     try {
@@ -219,7 +222,9 @@ export default function IncidentsPage() {
       setIncidents((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
       setFeedback({ kind: "ok", text: `Updated: ${humanActionLabel(status)}` });
     } catch (err) {
-      setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Could not update case." });
+      const msg = err instanceof Error ? err.message : "Could not update case.";
+      setActionError(msg);
+      setFeedback({ kind: "error", text: msg });
     } finally {
       setSaving(false);
     }
@@ -532,17 +537,74 @@ export default function IncidentsPage() {
                 </div>
               </div>
 
+              {/* End-to-End Case & Dual Sign-Off Trace */}
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3.5 space-y-2 text-[12px]">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#64748B]">
+                    Case Trace &amp; Escalation Sign-Off
+                  </span>
+                  {selected.status === "ESCALATED" && (
+                    <span className="px-2 py-0.5 rounded bg-[#FFFAEB] border border-[#FEDF89] text-[#B54708] text-[11px] font-medium">
+                      Requires 2nd authorised officer to close
+                    </span>
+                  )}
+                </div>
+                <div className="grid sm:grid-cols-3 gap-2.5 text-[11.5px]">
+                  <div className="bg-white border border-[#E2E8F0] rounded p-2">
+                    <div className="text-[#64748B]">1. Origin Source</div>
+                    <div className="font-medium text-[#0F172A] mt-0.5">
+                      {selected.recording_id
+                        ? `Recording (${selected.recording_id.slice(0, 8)}…)`
+                        : selected.live_session_id
+                        ? `Live Call (${selected.live_session_id.slice(0, 8)}…)`
+                        : "Manual / Alert Link"}
+                    </div>
+                  </div>
+                  <div className="bg-white border border-[#E2E8F0] rounded p-2">
+                    <div className="text-[#64748B]">2. Escalation Decision</div>
+                    <div className="font-medium text-[#0F172A] mt-0.5">
+                      {selected.escalated_by_name
+                        ? `${selected.escalated_by_name} · ${formatDateTime(selected.escalated_at)}`
+                        : "Not escalated"}
+                    </div>
+                  </div>
+                  <div className="bg-white border border-[#E2E8F0] rounded p-2">
+                    <div className="text-[#64748B]">3. Second-Officer Closure</div>
+                    <div className="font-medium text-[#0F172A] mt-0.5">
+                      {selected.closure_approved_by_name
+                        ? `${selected.closure_approved_by_name} · ${formatDateTime(selected.closure_approved_at)}`
+                        : selected.status.startsWith("CLOSED") || selected.status === "FALSE_POSITIVE"
+                        ? "Closed without escalation"
+                        : "Pending"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-3">
-                <label className="block text-[11px] uppercase tracking-[0.06em] font-semibold text-[#64748B]">
-                  3 · Record Officer Decision
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-[11px] uppercase tracking-[0.06em] font-semibold text-[#64748B]">
+                    3 · Record Officer Decision
+                  </label>
+                  <VoiceMemoButton
+                    onTranscript={(draft) => {
+                      setRemarks((prev) => (prev.trim() ? `${prev.trim()} ${draft}` : draft));
+                    }}
+                  />
+                </div>
                 <textarea
                   value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
+                  onChange={(e) => {
+                    setRemarks(e.target.value);
+                    if (actionError) setActionError("");
+                  }}
                   rows={2}
-                  placeholder="Write what you verified or the action taken (e.g. checked audio with supervisor)…"
+                  placeholder="Write or dictate what you verified or the action taken (Kannada or English)…"
                   className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[13px] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
                 />
+                {actionError && (
+                  <p className="text-[12px] font-medium text-[#DC2626]">{actionError}</p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <button
                     disabled={saving}

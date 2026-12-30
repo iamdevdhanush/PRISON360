@@ -26,6 +26,11 @@ interface PrisonerRec {
   gender?: string | null;
   block_ward: string;
   cell_number: string;
+  crime_category?: string;
+  ipc_sections?: string;
+  case_number?: string;
+  custody_type?: string;
+  risk_level?: string;
   admin_notes: string;
   is_active: boolean;
 }
@@ -180,6 +185,11 @@ export default function VisitRecordsPage() {
           gender: form.gender || null,
           block_ward: form.block_ward || "",
           cell_number: form.cell_number || "",
+          crime_category: form.crime_category || "",
+          ipc_sections: form.ipc_sections || "",
+          case_number: form.case_number || "",
+          custody_type: form.custody_type || "Under-trial",
+          risk_level: form.risk_level || "STANDARD",
           admin_notes: form.admin_notes || "",
         };
         if (editId) {
@@ -342,7 +352,8 @@ export default function VisitRecordsPage() {
                 <tr>
                   <th className="p-3">Prisoner ID</th>
                   <th className="p-3">Name</th>
-                  <th className="p-3">Age / Gender</th>
+                  <th className="p-3">IPC / Case / Category</th>
+                  <th className="p-3">Custody / Risk</th>
                   <th className="p-3">Block / Cell</th>
                   <th className="p-3">Status</th>
                   <th className="p-3 text-right">Actions</th>
@@ -393,8 +404,18 @@ export default function VisitRecordsPage() {
                 prisoners.map((p) => (
                   <tr key={p.id} className="hover:bg-[#F8F8F6]">
                     <td className="p-3 font-mono font-semibold text-[#0F172A]">{p.prisoner_code}</td>
-                    <td className="p-3 font-medium">{p.full_name}</td>
-                    <td className="p-3">{p.age ?? "—"} / {p.gender || "—"}</td>
+                    <td className="p-3">
+                      <div className="font-medium">{p.full_name}</div>
+                      <div className="text-[11px] text-[#737373]">{p.age ?? "—"} yrs · {p.gender || "—"}</div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-mono text-[12px] font-semibold">{p.ipc_sections || "—"}</div>
+                      <div className="text-[11px] text-[#525252]">{p.crime_category || p.case_number || "—"}</div>
+                    </td>
+                    <td className="p-3 text-[12px]">
+                      <div>{p.custody_type || "Under-trial"}</div>
+                      <div className="text-[11px] font-mono text-[#737373]">{p.risk_level || "STANDARD"}</div>
+                    </td>
                     <td className="p-3">{p.block_ward || "—"} / {p.cell_number || "—"}</td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${p.is_active ? "bg-[#EAF3ED] text-[#254C33]" : "bg-[#FCECEC] text-[#8A2424]"}`}>
@@ -537,6 +558,25 @@ export default function VisitRecordsPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <input placeholder="Block / Ward" value={form.block_ward || ""} onChange={(e) => setForm({ ...form, block_ward: e.target.value })} className="w-full px-3 py-2 border rounded" />
                     <input placeholder="Cell Number" value={form.cell_number || ""} onChange={(e) => setForm({ ...form, cell_number: e.target.value })} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input placeholder="IPC Sections (e.g. IPC 302, 307)" value={form.ipc_sections || ""} onChange={(e) => setForm({ ...form, ipc_sections: e.target.value })} className="w-full px-3 py-2 border rounded" />
+                    <input placeholder="Case / FIR Number" value={form.case_number || ""} onChange={(e) => setForm({ ...form, case_number: e.target.value })} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input placeholder="Crime Category" value={form.crime_category || ""} onChange={(e) => setForm({ ...form, crime_category: e.target.value })} className="w-full px-3 py-2 border rounded" />
+                    <select value={form.custody_type || "Under-trial"} onChange={(e) => setForm({ ...form, custody_type: e.target.value })} className="w-full px-3 py-2 border rounded">
+                      <option value="Under-trial">Under-trial</option>
+                      <option value="Convicted">Convicted</option>
+                      <option value="Remand">Remand</option>
+                      <option value="High-Security">High-Security</option>
+                    </select>
+                    <select value={form.risk_level || "STANDARD"} onChange={(e) => setForm({ ...form, risk_level: e.target.value })} className="w-full px-3 py-2 border rounded">
+                      <option value="STANDARD">STANDARD</option>
+                      <option value="MEDIUM">MEDIUM</option>
+                      <option value="HIGH">HIGH</option>
+                      <option value="CRITICAL">CRITICAL</option>
+                    </select>
                   </div>
                   <textarea placeholder="Notes" value={form.admin_notes || ""} onChange={(e) => setForm({ ...form, admin_notes: e.target.value })} className="w-full px-3 py-2 border rounded" />
                 </>

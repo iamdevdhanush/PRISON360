@@ -17,6 +17,11 @@ class VisitPrisonerCreate(BaseModel):
     gender: Optional[str] = Field(default=None, max_length=20)
     block_ward: str = Field(default="", max_length=80)
     cell_number: str = Field(default="", max_length=40)
+    crime_category: str = Field(default="", max_length=80)
+    ipc_sections: str = Field(default="", max_length=160)
+    case_number: str = Field(default="", max_length=100)
+    custody_type: str = Field(default="Under-trial", max_length=40)
+    risk_level: str = Field(default="STANDARD", max_length=20)
     admin_notes: str = Field(default="")
     prison_id: Optional[str] = None
 
@@ -28,6 +33,11 @@ class VisitPrisonerUpdate(BaseModel):
     gender: Optional[str] = Field(default=None, max_length=20)
     block_ward: Optional[str] = Field(default=None, max_length=80)
     cell_number: Optional[str] = Field(default=None, max_length=40)
+    crime_category: Optional[str] = Field(default=None, max_length=80)
+    ipc_sections: Optional[str] = Field(default=None, max_length=160)
+    case_number: Optional[str] = Field(default=None, max_length=100)
+    custody_type: Optional[str] = Field(default=None, max_length=40)
+    risk_level: Optional[str] = Field(default=None, max_length=20)
     admin_notes: Optional[str] = None
     is_active: Optional[bool] = None
 
@@ -37,12 +47,18 @@ class VisitPrisonerOut(BaseModel):
 
     id: str
     prisoner_code: str
+    official_ref: str = ""
     full_name: str
     photo_url: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[str] = None
     block_ward: str
     cell_number: str
+    crime_category: str = ""
+    ipc_sections: str = ""
+    case_number: str = ""
+    custody_type: str = "Under-trial"
+    risk_level: str = "STANDARD"
     admin_notes: str
     record_status: str
     is_active: bool
@@ -181,6 +197,7 @@ class AssignmentCreate(BaseModel):
     room_id: str
     start_time: datetime
     duration_minutes: int = Field(default=30, ge=5, le=240)
+    visit_purpose: str = Field(default="", max_length=500)
     idempotency_key: str = Field(..., min_length=8, max_length=100)
 
 
@@ -238,6 +255,7 @@ class AssignmentOut(BaseModel):
     start_time: datetime
     end_time: datetime
     status: str
+    visit_purpose: str = ""
     cancel_reason: str
     visitor_checked_in_at: Optional[datetime] = None
     has_gate_pass: bool = False

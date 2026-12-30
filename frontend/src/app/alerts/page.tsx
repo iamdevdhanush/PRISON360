@@ -80,6 +80,10 @@ export default function AlertsPage() {
   const [actionError, setActionError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dictPhrase, setDictPhrase] = useState("");
+  const [dictMode, setDictMode] = useState<"FALSE_ALARM_NOTE" | "INDICATOR_PHRASE">("FALSE_ALARM_NOTE");
+  const [dictMsg, setDictMsg] = useState("");
+  const [dictOpen, setDictOpen] = useState(false);
   const [showWhy, setShowWhy] = useState(false);
   const [wsStatus, setWsStatus] = useState<"connected" | "reconnecting" | "disconnected">("reconnecting");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -142,7 +146,33 @@ export default function AlertsPage() {
       };
     };
     connect();
-    return () => {
+    async function submitRuleProposal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || dictPhrase.trim().length < 2) return;
+    setDictMsg("");
+    try {
+      await apiFetch("/admin/rules/propose", {
+        method: "POST",
+        body: JSON.stringify({
+          category_code: selected.category_code || "THREAT",
+          language_code: "multi",
+          phrase: dictPhrase.trim(),
+          rule_type: dictMode,
+          proposal_note: remarks.trim() || `Submitted from alert ${selected.id.slice(0, 8)}`,
+        }),
+      });
+      setDictPhrase("");
+      setDictMsg(
+        dictMode === "FALSE_ALARM_NOTE"
+          ? "False-alarm feedback sent for supervisor review (word stays active globally until reviewed)."
+          : "Code-word proposal sent for supervisor approval."
+      );
+    } catch (err) {
+      setDictMsg(err instanceof Error ? err.message : "Could not submit rule proposal.");
+    }
+  }
+
+  return () => {
       closed = true;
       if (retry) clearTimeout(retry);
       if (ws) ws.close();
@@ -218,6 +248,32 @@ export default function AlertsPage() {
       setActionError(err instanceof Error ? err.message : "Could not save review decision.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function submitRuleProposal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || dictPhrase.trim().length < 2) return;
+    setDictMsg("");
+    try {
+      await apiFetch("/admin/rules/propose", {
+        method: "POST",
+        body: JSON.stringify({
+          category_code: selected.category_code || "THREAT",
+          language_code: "multi",
+          phrase: dictPhrase.trim(),
+          rule_type: dictMode,
+          proposal_note: remarks.trim() || `Submitted from alert ${selected.id.slice(0, 8)}`,
+        }),
+      });
+      setDictPhrase("");
+      setDictMsg(
+        dictMode === "FALSE_ALARM_NOTE"
+          ? "False-alarm feedback sent for supervisor review (word stays active globally until reviewed)."
+          : "Code-word proposal sent for supervisor approval."
+      );
+    } catch (err) {
+      setDictMsg(err instanceof Error ? err.message : "Could not submit rule proposal.");
     }
   }
 
@@ -543,6 +599,50 @@ export default function AlertsPage() {
                     </select>
                   )}
                 </div>
+
+                <div className="pt-1 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDictOpen((v) => !v);
+                      setDictMsg("");
+                    }}
+                    className="text-[11.5px] font-medium text-[#4A4742] hover:text-[#111111] underline cursor-pointer"
+                  >
+                    {dictOpen ? "Close Dictionary Feedback" : "Propose Code-Word / Mark False Alarm"}
+                  </button>
+                </div>
+
+                {dictOpen && (
+                  <form onSubmit={submitRuleProposal} className="p-3 bg-white border border-[#D6D3CB] rounded-md space-y-2 text-[12px]">
+                    <div className="font-semibold text-[#111111]">
+                      Code-Word &amp; False-Alarm Feedback (Requires Authorised Reviewer Approval)
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <select
+                        value={dictMode}
+                        onChange={(e) => setDictMode(e.target.value as "FALSE_ALARM_NOTE" | "INDICATOR_PHRASE")}
+                        className="px-2.5 py-1.5 bg-[#F7F5F0] border border-[#D6D3CB] rounded text-[12px]"
+                      >
+                        <option value="FALSE_ALARM_NOTE">Mark Phrase as False Alarm</option>
+                        <option value="INDICATOR_PHRASE">Propose New Code-Word</option>
+                      </select>
+                      <input
+                        value={dictPhrase}
+                        onChange={(e) => setDictPhrase(e.target.value)}
+                        placeholder="Enter phrase or slang term…"
+                        className="flex-1 min-w-[160px] px-2.5 py-1.5 bg-white border border-[#D6D3CB] rounded text-[12px]"
+                      />
+                      <button type="submit" className="px-3 py-1.5 bg-[#111111] text-white text-[12px] font-medium rounded cursor-pointer">
+                        Submit for Review
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-[#757068]">
+                      Pending supervisor approval; never automatically disables keywords globally.
+                    </p>
+                    {dictMsg && <p className="text-[11.5px] font-medium text-[#1B6A4B]">{dictMsg}</p>}
+                  </form>
+                )}
               </div>
 
               {/* Step 3: Clean Nearby Conversation + Collapsible AI Technical Note */}
