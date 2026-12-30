@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   UserCheck,
   Users,
+  Video,
   X,
 } from "lucide-react";
 import { apiFetch, WS_BASE } from "@/lib/api";
@@ -56,7 +57,8 @@ const GROUP_ORDER: NavGroup[] = ["Operations", "Review", "Administration"];
 const NAV_ITEMS: NavItem[] = [
   // Operations
   { href: "/", label: "Overview", icon: LayoutDashboard, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN", "PRISON_ADMIN", "RECORDS_OFFICER", "MONITORING_OFFICER", "CASE_OFFICER", "SUPERVISOR", "OFFICER", "AUDITOR"] },
-  { href: "/live", label: "Live Monitoring", icon: Radio, group: "Operations", permission: "live:monitor" },
+  { href: "/live", label: "Live Audio", icon: Radio, group: "Operations", permission: "live:monitor" },
+  { href: "/cctv", label: "CCTV Monitor", icon: Video, group: "Operations", permission: "live:monitor" },
   { href: "/recordings", label: "Recorded Audio", icon: FileAudio, group: "Operations", permission: "recordings:view" },
   { href: "/recordings/visitor-history", label: "Visitor History", icon: History, group: "Operations", permission: "recordings:view", isSubItem: true },
   { href: "/visits", label: "Visits & Duty", icon: CalendarCheck, group: "Operations", roles: ["SUPER_ADMIN", "ADMIN"] },

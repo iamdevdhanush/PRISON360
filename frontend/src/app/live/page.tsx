@@ -42,7 +42,7 @@ export default function LiveMonitoringPage() {
   const [selectedVisitorId, setSelectedVisitorId] = useState("");
   const [promptOpen, setPromptOpen] = useState(false);
   const [chunkSeconds, setChunkSeconds] = useState(15);
-  const [cctvEnabled, setCctvEnabled] = useState(true);
+  const [cctvEnabled, setCctvEnabled] = useState(false);
   const [cameraZone, setCameraZone] = useState("CAM-01 · Visitor Booth A");
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraNote, setCameraNote] = useState("");
@@ -267,7 +267,8 @@ export default function LiveMonitoringPage() {
 
   // Real-time OpenCV face-box + mouth-motion + scene-agitation polling (~2.2 fps, non-blocking)
   useEffect(() => {
-    if (!cameraActive || !isRunning || !cctvEnabled) return;
+    const activeRun = ["CONNECTING", "RECEIVING", "PROCESSING"].includes(state);
+    if (!cameraActive || !activeRun || !cctvEnabled) return;
     const grabCanvas = document.createElement("canvas");
     const intervalId = setInterval(() => {
       const vid = videoRef.current;
@@ -364,7 +365,7 @@ export default function LiveMonitoringPage() {
       clearInterval(intervalId);
       visionBusyRef.current = false;
     };
-  }, [cameraActive, isRunning, cctvEnabled]);
+  }, [cameraActive, state, cctvEnabled]);
 
   async function sendChunkToBackend(blob: Blob, liveSessionId: string, startSec: number) {
     if (blob.size < 400 || !isRunningRef.current) return;
@@ -723,7 +724,8 @@ export default function LiveMonitoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Live Monitoring"
+        title="Live Audio Monitoring"
+        description="Real-time Sarvam AI speech detection & full-context analysis. For camera monitoring, open CCTV Monitor."
         actions={
           <div className="flex items-center gap-2.5">
             <StatusBadge status={state} />
@@ -877,7 +879,7 @@ export default function LiveMonitoringPage() {
             </div>
           </div>
 
-          <div className="md:col-span-3 space-y-1">
+          <div className="md:col-span-4 space-y-1">
             <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#475569]">
               Visitor (Optional)
             </label>
@@ -896,40 +898,16 @@ export default function LiveMonitoringPage() {
             </select>
           </div>
 
-          <div className="md:col-span-2 space-y-1">
+          <div className="md:col-span-3 space-y-1">
             <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#475569]">
-              Camera Zone
+              Video Detection
             </label>
-            <select
-              value={cameraZone}
-              onChange={(e) => setCameraZone(e.target.value)}
-              disabled={isRunning || !cctvEnabled}
-              className="w-full h-10 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] font-medium text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+            <Link
+              href="/cctv"
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#334155] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 transition"
             >
-              <option value="CAM-01 · Visitor Booth A">CAM-01 · Booth A</option>
-              <option value="CAM-02 · Block B Corridor">CAM-02 · Corridor B</option>
-              <option value="CAM-03 · Intake Hall">CAM-03 · Intake Hall</option>
-              <option value="CAM-04 · Legal Wing">CAM-04 · Legal Wing</option>
-            </select>
-          </div>
-
-          <div className="md:col-span-2 space-y-1">
-            <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#475569]">
-              Sensor Mode
-            </label>
-            <button
-              type="button"
-              disabled={isRunning}
-              onClick={() => setCctvEnabled((v) => !v)}
-              className={`w-full h-10 px-3 rounded-lg border text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
-                cctvEnabled
-                  ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
-                  : "bg-[#F8FAFC] border-[#CBD5E1] text-[#475569]"
-              }`}
-            >
-              {cctvEnabled ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
-              {cctvEnabled ? "CCTV + Mic" : "Audio Only"}
-            </button>
+              <Video className="w-4 h-4" /> Open CCTV Monitor ↗
+            </Link>
           </div>
         </div>
         {(selectedPrisoner || session) && (
