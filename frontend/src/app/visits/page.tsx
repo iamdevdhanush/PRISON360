@@ -343,7 +343,7 @@ export default function AdminVisitsDashboard() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="font-display text-[24px] font-bold text-[#0A0A0A]">Visit Allotment Dashboard</h1>
+          <h1 className="font-display text-[24px] font-bold text-[#0F172A]">Visit Allotment Dashboard</h1>
           <p className="text-[13px] text-[#525252]">
             Booked visits, automatic constable allotments, and live status.
           </p>
@@ -351,7 +351,7 @@ export default function AdminVisitsDashboard() {
         <div className="flex items-center gap-2 flex-wrap">
           <Link
             href="/visits/records"
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E2E8F0] hover:border-[#0F172A]/40 rounded text-[12.5px] font-medium text-[#0F172A]"
           >
             Records &amp; Shifts
           </Link>
@@ -359,20 +359,20 @@ export default function AdminVisitsDashboard() {
             type="button"
             disabled={exportingCsv}
             onClick={handleExportDailyCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E2E8F0] hover:border-[#0F172A]/40 rounded text-[12.5px] font-medium text-[#0F172A] disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" /> {exportingCsv ? "Exporting…" : "Daily Register CSV"}
           </button>
           <button
             type="button"
             onClick={loadAssignments}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E0E0DA] rounded text-[12.5px] font-medium"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E2E8F0] rounded text-[12.5px] font-medium"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
           <Link
             href="/visits/allot"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-white text-[13px] font-semibold rounded"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0F172A] hover:bg-[#1A1A1A] text-white text-[13px] font-semibold rounded"
           >
             <Plus className="w-4 h-4" /> Book Visit
           </Link>
@@ -404,20 +404,20 @@ export default function AdminVisitsDashboard() {
       )}
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-white border border-[#E0E0DA] rounded-lg p-3 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-white border border-[#E2E8F0] rounded-lg p-3 shadow-sm">
         <div className="flex items-center gap-2">
           <Calendar className="w-4 h-4 text-[#525252] shrink-0" />
           <input
             type="date"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
+            className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded text-[13px]"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
+          className="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded text-[13px]"
         >
           <option value="">All Statuses</option>
           <option value="ASSIGNED">ASSIGNED</option>
@@ -429,7 +429,7 @@ export default function AdminVisitsDashboard() {
         <select
           value={constableFilter}
           onChange={(e) => setConstableFilter(e.target.value)}
-          className="px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
+          className="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded text-[13px]"
         >
           <option value="">All Constables</option>
           {constables.map((c) => (
@@ -441,7 +441,7 @@ export default function AdminVisitsDashboard() {
         <select
           value={roomFilter}
           onChange={(e) => setRoomFilter(e.target.value)}
-          className="px-2.5 py-1.5 bg-[#F8F8F6] border border-[#E0E0DA] rounded text-[13px]"
+          className="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded text-[13px]"
         >
           <option value="">All Rooms</option>
           {rooms.map((r) => (
@@ -453,15 +453,15 @@ export default function AdminVisitsDashboard() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm overflow-x-auto">
+      <div className="bg-white border border-[#E2E8F0] rounded-lg shadow-sm overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-[13px] text-[#525252]">Loading assignments…</div>
         ) : assignments.length === 0 ? (
           <div className="p-10 text-center space-y-3">
-            <div className="w-10 h-10 rounded-full bg-[#F5F5F3] border border-[#E0E0DA] flex items-center justify-center mx-auto text-[#525252]">
+            <div className="w-10 h-10 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center mx-auto text-[#525252]">
               <PhoneCall className="w-4 h-4" />
             </div>
-            <div className="text-[13.5px] font-semibold text-[#0A0A0A]">
+            <div className="text-[13.5px] font-semibold text-[#0F172A]">
               No visit assignments yet
             </div>
             <p className="text-[12.5px] text-[#525252] max-w-md mx-auto">
@@ -470,13 +470,13 @@ export default function AdminVisitsDashboard() {
             <div className="flex items-center justify-center gap-2 pt-1">
               <Link
                 href="/visits/records"
-                className="px-3.5 py-2 text-[12.5px] font-medium bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[#0A0A0A]"
+                className="px-3.5 py-2 text-[12.5px] font-medium bg-white border border-[#E2E8F0] hover:border-[#0F172A]/40 rounded text-[#0F172A]"
               >
                 Records &amp; Shifts
               </Link>
               <Link
                 href="/visits/allot"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold bg-[#0A0A0A] hover:bg-[#1F1F1F] text-white rounded"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold bg-[#0F172A] hover:bg-[#1F1F1F] text-white rounded"
               >
                 <Plus className="w-3.5 h-3.5 text-[#3B82F6]" /> Book Visit
               </Link>
@@ -484,7 +484,7 @@ export default function AdminVisitsDashboard() {
           </div>
         ) : (
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="bg-[#F5F5F3] border-b border-[#E0E0DA]">
+            <thead className="bg-[#F1F5F9] border-b border-[#E2E8F0]">
               <tr>
                 <th className="p-3">Assignment ID</th>
                 <th className="p-3">Time (IST)</th>
@@ -502,8 +502,8 @@ export default function AdminVisitsDashboard() {
                 const canReassign = a.status === "ASSIGNED" || a.status === "ACKNOWLEDGED";
                 const sla = slaMap[a.id];
                 return (
-                  <tr key={a.id} className={sla ? "bg-[#FEF9EA]/70 hover:bg-[#FEF2DA]/70" : "hover:bg-[#F8F8F6]"}>
-                    <td className="p-3 font-mono font-semibold text-[#0A0A0A]">{a.assignment_code}</td>
+                  <tr key={a.id} className={sla ? "bg-[#FEF9EA]/70 hover:bg-[#FEF2DA]/70" : "hover:bg-[#F8FAFC]"}>
+                    <td className="p-3 font-mono font-semibold text-[#0F172A]">{a.assignment_code}</td>
                     <td className="p-3 tabular-nums">
                       {fmtIstTime(a.start_time)} – {fmtIstTime(a.end_time)}
                     </td>
@@ -513,7 +513,7 @@ export default function AdminVisitsDashboard() {
                         {a.prisoner_code} · {fmtPrisonerLoc(a.prisoner_block, a.prisoner_cell)}{" "}
                         <Link
                           href={`/recordings/visitor-history?prisoner_id=${a.prisoner_id}`}
-                          className="text-[#153523] font-sans font-semibold hover:underline ml-1"
+                          className="text-[#1D4ED8] font-sans font-semibold hover:underline ml-1"
                         >
                           · History
                         </Link>
@@ -573,7 +573,7 @@ export default function AdminVisitsDashboard() {
                       {canCancel && (
                         <Link
                           href={`/visits/call/${a.id}`}
-                          className="px-2.5 py-1 bg-[#0A0A0A] hover:bg-[#262626] text-white rounded text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1 bg-[#0F172A] hover:bg-[#262626] text-white rounded text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
                         >
                           <PhoneCall className="w-3 h-3 text-[#3B82F6]" /> Live Call
                         </Link>
@@ -608,7 +608,7 @@ export default function AdminVisitsDashboard() {
                       <button
                         type="button"
                         onClick={() => openHistory(a)}
-                        className="text-[#0A0A0A] hover:underline inline-flex items-center gap-1"
+                        className="text-[#0F172A] hover:underline inline-flex items-center gap-1"
                       >
                         <History className="w-3.5 h-3.5" /> History
                       </button>
@@ -650,7 +650,7 @@ export default function AdminVisitsDashboard() {
       {reassignTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <form onSubmit={submitReassign} className="bg-white rounded-lg shadow-xl w-full max-w-md p-5 space-y-3 text-[13px]">
-            <div className="flex items-center justify-between font-bold text-[#0A0A0A]">
+            <div className="flex items-center justify-between font-bold text-[#0F172A]">
               <span>Reassign {reassignTarget.assignment_code}</span>
               <button type="button" onClick={() => setReassignTarget(null)}><X className="w-4 h-4" /></button>
             </div>
@@ -675,7 +675,7 @@ export default function AdminVisitsDashboard() {
             <input required minLength={3} value={reassignReason} onChange={(e) => setReassignReason(e.target.value)} placeholder="Reason for reassignment" className="w-full p-2 border rounded" />
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setReassignTarget(null)} className="px-3 py-1.5 border rounded">Close</button>
-              <button type="submit" className="px-4 py-1.5 bg-[#0A0A0A] text-white font-semibold rounded">Confirm Reassign</button>
+              <button type="submit" className="px-4 py-1.5 bg-[#0F172A] text-white font-semibold rounded">Confirm Reassign</button>
             </div>
           </form>
         </div>
@@ -687,8 +687,8 @@ export default function AdminVisitsDashboard() {
         const fullUrl = `${origin}${gatePass.checkin_path}`;
         return (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white border border-[#E0E0DA] rounded-lg shadow-xl w-full max-w-md overflow-hidden text-[13px]">
-              <div className="px-4 py-3 bg-[#0A0A0A] text-white flex items-center justify-between">
+            <div className="bg-white border border-[#E2E8F0] rounded-lg shadow-xl w-full max-w-md overflow-hidden text-[13px]">
+              <div className="px-4 py-3 bg-[#0F172A] text-white flex items-center justify-between">
                 <span className="font-semibold flex items-center gap-2">
                   <QrCode className="w-4 h-4 text-[#3B82F6]" /> Visitor Gate Pass — {gatePass.assignment_code}
                 </span>
@@ -710,11 +710,11 @@ export default function AdminVisitsDashboard() {
                 <div className="text-[12px] text-[#525252]">
                   Gate Guard Check-In URL:
                   <div className="mt-1 flex items-center gap-1.5">
-                    <input readOnly value={fullUrl} className="flex-1 px-2 py-1.5 bg-[#F8F8F6] border rounded font-mono text-[11.5px]" />
+                    <input readOnly value={fullUrl} className="flex-1 px-2 py-1.5 bg-[#F8FAFC] border rounded font-mono text-[11.5px]" />
                     <button
                       type="button"
                       onClick={() => navigator.clipboard?.writeText(fullUrl)}
-                      className="px-2.5 py-1.5 bg-[#0A0A0A] text-white rounded text-[11.5px] inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 bg-[#0F172A] text-white rounded text-[11.5px] inline-flex items-center gap-1"
                     >
                       <Copy className="w-3 h-3" /> Copy
                     </button>
@@ -723,7 +723,7 @@ export default function AdminVisitsDashboard() {
                 <div className="flex justify-end gap-2 pt-2">
                   <Link
                     href={gatePass.checkin_path}
-                    className="px-3 py-1.5 bg-[#153523] text-white rounded font-semibold"
+                    className="px-3 py-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg font-semibold transition-colors"
                   >
                     Open Gate Check-In
                   </Link>
@@ -741,7 +741,7 @@ export default function AdminVisitsDashboard() {
       {historyTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-xl max-h-[80vh] flex flex-col overflow-hidden">
-            <div className="px-4 py-3 bg-[#0A0A0A] text-white flex items-center justify-between">
+            <div className="px-4 py-3 bg-[#0F172A] text-white flex items-center justify-between">
               <span className="font-semibold text-[14px]">History — {historyTarget.assignment_code}</span>
               <button type="button" onClick={() => setHistoryTarget(null)}><X className="w-4 h-4" /></button>
             </div>
@@ -749,7 +749,7 @@ export default function AdminVisitsDashboard() {
               {historyItems.map((h) => (
                 <div key={h.id} className="py-2.5 space-y-1">
                   <div className="flex justify-between">
-                    <span className="font-bold text-[#0A0A0A]">{h.action}</span>
+                    <span className="font-bold text-[#0F172A]">{h.action}</span>
                     <span className="text-[#737373] tabular-nums">{fmtIstFull(h.created_at)}</span>
                   </div>
                   <div className="text-[#4C5D52]">By: {h.actor_name} ({h.actor_role})</div>

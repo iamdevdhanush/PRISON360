@@ -373,6 +373,7 @@ class LiveSessionCreate(BaseModel):
     source_id: Optional[str] = None
     prison_id: Optional[str] = None
     prisoner_id: Optional[str] = None
+    visitor_id: Optional[str] = None
     contact_id: Optional[str] = None
     consent_confirmed: bool = False
     notes: str = ""

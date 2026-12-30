@@ -454,7 +454,7 @@ export default function RecordingDetailPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-5xl mx-auto space-y-5">
       {/* Back Breadcrumb + Clean Header */}
       <div className="space-y-3">
         <Link
@@ -1039,12 +1039,12 @@ export default function RecordingDetailPage() {
         {activeTab === "investigation" && (
           <div className="p-5 sm:p-6">
             {!investigation || investigation.status !== "COMPLETED" ? (
-              <div className="py-12 text-center space-y-3">
+              <div className="max-w-lg mx-auto py-8 px-4 text-center space-y-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC]">
                 <span className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto">
                   <Sparkles className="w-5 h-5" />
                 </span>
                 <h3 className="text-[15px] font-semibold text-[#0F172A]">Full-Context Conversation Analysis</h3>
-                <p className="text-[13px] text-[#64748B] max-w-md mx-auto">
+                <p className="text-[13px] text-[#64748B]">
                   Analyze all speaker turns together with Sarvam 105B to connect cross-turn clues, spot coded language, and separate real intent from jokes or ordinary chat.
                 </p>
                 <button
@@ -1229,9 +1229,11 @@ export default function RecordingDetailPage() {
                   >
                     <option value="auto">Auto Detect</option>
                     <option value="kn">Kannada (KN)</option>
+                    <option value="te">Telugu (TE)</option>
+                    <option value="ml">Malayalam (ML)</option>
+                    <option value="ta">Tamil (TA)</option>
                     <option value="hi">Hindi (HI)</option>
                     <option value="en">English (EN)</option>
-                    <option value="ta">Tamil (TA)</option>
                   </select>
                   <button
                     onClick={handleReprocess}

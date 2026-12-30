@@ -76,20 +76,20 @@ export default function ReportsPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/admin?tab=audit"
-            className="px-3 py-2 bg-white border border-canvas-border hover:border-obsidian text-[13px] font-medium rounded-sm text-ink"
+            className="px-3 py-2 bg-white border border-canvas-border hover:border-obsidian text-[13px] font-medium rounded-lg text-ink"
           >
             Audit Logs
           </Link>
           <button
             onClick={downloadCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-obsidian text-white text-[13px] font-medium rounded-lg"
           >
             <Download className="w-4 h-4 text-amberx" /> Export Incidents CSV
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-canvas-border divide-y lg:divide-y-0 lg:divide-x divide-canvas-border rounded-sm">
+      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-canvas-border divide-y lg:divide-y-0 lg:divide-x divide-canvas-border rounded-lg">
         {[
           { label: "Total Recordings", value: s.total_recordings, sub: "Persisted database records" },
           { label: "Pending Alerts", value: s.pending_alerts, sub: `${s.total_alerts} total alerts` },
@@ -105,13 +105,13 @@ export default function ReportsPage() {
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
-        <section className="bg-white border border-canvas-border rounded-sm p-5">
+        <section className="bg-white border border-canvas-border rounded-lg p-5">
           <h2 className="text-[14px] font-semibold text-ink mb-4">Category-Wise Incident Reports</h2>
           {(data.incident_category_distribution && data.incident_category_distribution.length > 0
             ? data.incident_category_distribution
             : data.category_distribution
           ).length === 0 ? (
-            <div className="h-[240px] flex items-center justify-center text-sm text-ink-tertiary border border-dashed border-canvas-border rounded-sm">
+            <div className="h-[240px] flex items-center justify-center text-sm text-ink-tertiary border border-dashed border-canvas-border rounded-lg">
               Insufficient data — no flagged categories recorded yet.
             </div>
           ) : (
@@ -135,10 +135,10 @@ export default function ReportsPage() {
           )}
         </section>
 
-        <section className="bg-white border border-canvas-border rounded-sm p-5">
+        <section className="bg-white border border-canvas-border rounded-lg p-5">
           <h2 className="text-[14px] font-semibold text-ink mb-4">Language-Wise Transcript Segments</h2>
           {data.language_breakdown.length === 0 ? (
-            <div className="h-[240px] flex items-center justify-center text-sm text-ink-tertiary border border-dashed border-canvas-border rounded-sm">
+            <div className="h-[240px] flex items-center justify-center text-sm text-ink-tertiary border border-dashed border-canvas-border rounded-lg">
               Insufficient data — no transcript segments recorded yet.
             </div>
           ) : (
@@ -149,17 +149,17 @@ export default function ReportsPage() {
                   <XAxis dataKey="language" tick={{ fontSize: 11, fill: "#525E49" }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#525E49" }} />
                   <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #E5E5E0", color: "#1D2418", fontSize: "12px" }} />
-                  <Bar dataKey="segments" fill="#0A0A0A" radius={[2, 2, 0, 0]} barSize={32} />
+                  <Bar dataKey="segments" fill="#0F172A" radius={[2, 2, 0, 0]} barSize={32} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </section>
 
-        <section className="bg-white border border-canvas-border rounded-sm p-5">
+        <section className="bg-white border border-canvas-border rounded-lg p-5">
           <h2 className="text-[14px] font-semibold text-ink mb-4">Alert Review Outcomes</h2>
           {data.review_outcomes.length === 0 ? (
-            <div className="h-[240px] flex items-center justify-center text-sm text-ink-tertiary border border-dashed border-canvas-border rounded-sm">
+            <div className="h-[240px] flex items-center justify-center text-sm text-ink-tertiary border border-dashed border-canvas-border rounded-lg">
               Insufficient data — no alerts reviewed yet.
             </div>
           ) : (
@@ -178,10 +178,10 @@ export default function ReportsPage() {
         </section>
       </div>
 
-      <section className="bg-white border border-canvas-border rounded-sm p-5">
+      <section className="bg-white border border-canvas-border rounded-lg p-5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-[14px] font-semibold text-ink">Model Evaluation Metrics</h2>
-          <span className="font-mono text-[11px] px-2 py-0.5 bg-canvas-subtle border border-canvas-border rounded-sm">
+          <span className="font-mono text-[11px] px-2 py-0.5 bg-canvas-subtle border border-canvas-border rounded-lg">
             {data.model_evaluation.benchmark_status}
           </span>
         </div>

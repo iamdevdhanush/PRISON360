@@ -10,8 +10,11 @@ import {
   Mic,
   MicOff,
   Radio,
+  Search,
   Send,
   ShieldCheck,
+  User,
+  X,
 } from "lucide-react";
 import { API_BASE, apiFetch, getStoredToken, tunnelHeaders } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
@@ -28,6 +31,12 @@ const CHUNK_INTERVAL_MS = 8000;
 export default function LiveMonitoringPage() {
   const [sources, setSources] = useState<AudioSource[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState("");
+  const [prisoners, setPrisoners] = useState<{ id: string; prisoner_code: string; full_name: string }[]>([]);
+  const [visitors, setVisitors] = useState<{ id: string; visitor_code: string; full_name: string; relationship_type: string }[]>([]);
+  const [prisonerSearch, setPrisonerSearch] = useState("");
+  const [selectedPrisonerId, setSelectedPrisonerId] = useState("");
+  const [selectedVisitorId, setSelectedVisitorId] = useState("");
+  const [promptOpen, setPromptOpen] = useState(false);
   const [chunkSeconds, setChunkSeconds] = useState(15);
   const [asrStatus, setAsrStatus] = useState<{
     provider?: string;
@@ -93,6 +102,14 @@ export default function LiveMonitoringPage() {
       })
       .catch(() => {});
 
+    apiFetch<{ id: string; prisoner_code: string; full_name: string }[]>("/visitor-history/prisoners")
+      .then((list) => setPrisoners(Array.isArray(list) ? list : []))
+      .catch(() => setPrisoners([]));
+
+    apiFetch<{ id: string; visitor_code: string; full_name: string; relationship_type: string }[]>("/visitors?active_only=true")
+      .then((list) => setVisitors(Array.isArray(list) ? list : []))
+      .catch(() => setVisitors([]));
+
     return () => {
       isRunningRef.current = false;
       cleanupStreams();
@@ -119,18 +136,18 @@ export default function LiveMonitoringPage() {
       }
       setAudioLevel(Math.min(100, Math.round(Math.sqrt(sum / bufferLength) * 240)));
 
-      ctx.fillStyle = "#080808";
+      ctx.fillStyle = "#F8FAFC";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       // Subtle center reference hairline
       ctx.lineWidth = 1;
-      ctx.strokeStyle = "rgba(212, 168, 67, 0.22)";
+      ctx.strokeStyle = "#E2E8F0";
       ctx.beginPath();
       ctx.moveTo(0, canvas.height / 2);
       ctx.lineTo(canvas.width, canvas.height / 2);
       ctx.stroke();
-      // Crisp live audio waveform in muted brass
+      // Crisp live audio waveform in Royal Cobalt
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#3B82F6";
+      ctx.strokeStyle = "#1D4ED8";
       ctx.beginPath();
       const sliceWidth = canvas.width / bufferLength;
       let x = 0;
@@ -248,7 +265,24 @@ export default function LiveMonitoringPage() {
     }, chunkSecondsRef.current * 1000);
   }
 
-  async function startMonitoring() {
+  const selectedPrisoner = prisoners.find((p) => p.id === selectedPrisonerId) || null;
+  const filteredPrisoners = prisoners.filter((p) => {
+    const q = prisonerSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${p.prisoner_code} ${p.full_name}`.toLowerCase().includes(q);
+  });
+
+  function handleConnectClick() {
+    if (!selectedPrisonerId && prisoners.length > 0) {
+      setPromptOpen(true);
+      return;
+    }
+    startMonitoring();
+  }
+
+  async function startMonitoring(overridePrisonerId?: string) {
+    const pid = overridePrisonerId !== undefined ? overridePrisonerId : selectedPrisonerId;
+    setPromptOpen(false);
     setError("");
     setSavedRecording(null);
     setState("CONNECTING");
@@ -266,6 +300,8 @@ export default function LiveMonitoringPage() {
         method: "POST",
         body: JSON.stringify({
           source_id: selectedSourceId || null,
+          prisoner_id: pid || null,
+          visitor_id: selectedVisitorId || null,
           consent_confirmed: true,
           notes: `${engineLabel} live session (auto).`,
         }),
@@ -344,9 +380,12 @@ export default function LiveMonitoringPage() {
         try {
           const form = new FormData();
           form.append("file", new File([finalBlob], `${activeSession.session_code}.webm`, { type: finalBlob.type || "audio/webm" }));
-          form.append("title", `Live Session ${activeSession.session_code}`);
+          const linkedName = selectedPrisoner ? `${selectedPrisoner.full_name} — ` : "";
+          form.append("title", `Live Call — ${linkedName}${activeSession.session_code}`);
           form.append("facility_zone", "Live Monitoring");
           form.append("consent_status", "CONSENTED_LIVE_CAPTURE");
+          if (selectedPrisonerId) form.append("prisoner_id", selectedPrisonerId);
+          if (selectedVisitorId) form.append("visitor_id", selectedVisitorId);
           form.append("language", langRef.current);
           form.append("run_asr", lines.length === 0 ? "true" : "false");
           if (lines.length > 0) {
@@ -457,20 +496,20 @@ export default function LiveMonitoringPage() {
         actions={
           <div className="flex items-center gap-2.5">
             <StatusBadge status={state} />
-            <span className="font-mono text-[13px] font-semibold px-2.5 py-1 bg-[#F5F5F3] border border-[#E0E0DA] rounded-sm text-[#0A0A0A] tabular-nums">
+            <span className="font-mono text-[13px] font-semibold px-2.5 py-1 bg-[#F1F5F9] border border-[#E2E8F0] rounded-lg text-[#0F172A] tabular-nums">
               {formatDuration(elapsed)}
             </span>
             {!isRunning ? (
               <button
-                onClick={startMonitoring}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#0A0A0A] hover:bg-[#1F1F1F] text-white text-[13px] font-semibold rounded-sm transition-colors shadow-sm"
+                onClick={handleConnectClick}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold rounded-lg transition-colors shadow-sm cursor-pointer"
               >
-                <Mic className="w-4 h-4 text-[#3B82F6]" /> Connect Mic
+                <Mic className="w-4 h-4" /> Connect Mic
               </button>
             ) : (
               <button
                 onClick={stopMonitoring}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#C62828] hover:bg-[#9E1F1F] text-white text-[13px] font-semibold rounded-sm transition-colors shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#DC2626] hover:bg-[#9E1F1F] text-white text-[13px] font-semibold rounded-lg transition-colors shadow-sm"
               >
                 <MicOff className="w-4 h-4" /> Stop &amp; Save
               </button>
@@ -480,7 +519,7 @@ export default function LiveMonitoringPage() {
       />
 
       {error && (
-        <div className="p-3 bg-critical-soft border border-critical/35 rounded-sm text-sm text-critical-dark flex items-center gap-2">
+        <div className="p-3 bg-critical-soft border border-critical/35 rounded-lg text-sm text-critical-dark flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" /> {error}
         </div>
       )}
@@ -489,11 +528,11 @@ export default function LiveMonitoringPage() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-p360-enter relative overflow-hidden rounded-md bg-[#000000] border border-[#262626] text-white p-4 sm:p-5 shadow-[0_14px_34px_-18px_rgba(0,0,0,0.65)]"
+          className="animate-p360-enter relative overflow-hidden rounded-xl bg-[#0F172A] border border-[#1E293B] text-white p-4 sm:p-5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.45)]"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-sm bg-[#141414] border border-[#2B2B2B] flex items-end justify-center gap-[3px] pb-2.5 px-2 shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-[#1E293B] border border-[#334155] flex items-end justify-center gap-[3px] pb-2.5 px-2 shrink-0">
                 <span className="w-[3px] h-4 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "0ms" }} />
                 <span className="w-[3px] h-5 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "140ms" }} />
                 <span className="w-[3px] h-3.5 bg-[#3B82F6] rounded-full animate-p360-bar" style={{ animationDelay: "280ms" }} />
@@ -546,7 +585,7 @@ export default function LiveMonitoringPage() {
             <CheckCircle2 className="w-5 h-5 shrink-0 text-success animate-p360-check" />
             <span>
               Saved &amp; SHA-256 verified as{" "}
-              <strong className="font-mono text-[#0A0A0A]">{savedRecording.reference_code}</strong>{" "}
+              <strong className="font-mono text-[#0F172A]">{savedRecording.reference_code}</strong>{" "}
               <span className="text-success-dark/85">
                 ({savedRecording.segment_count} segment{savedRecording.segment_count !== 1 ? "s" : ""},{" "}
                 {savedRecording.detection_count} flag{savedRecording.detection_count !== 1 ? "s" : ""})
@@ -554,65 +593,189 @@ export default function LiveMonitoringPage() {
             </span>
           </span>
           <Link
-            href={`/recordings?id=${savedRecording.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A0A0A] hover:bg-[#262626] text-white text-[12px] font-semibold rounded-sm transition-colors"
+            href={`/recordings/${savedRecording.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold rounded-lg transition-colors"
           >
-            Open Recording <ExternalLink className="w-3.5 h-3.5 text-[#3B82F6]" />
+            Open Recording <ExternalLink className="w-3.5 h-3.5" />
           </Link>
         </div>
       )}
 
+      {/* Fast Horizontal Call Setup Strip — Zero Wasted Column */}
+      <section className="bg-white border border-[#E2E8F0] rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div className="lg:col-span-4 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1">
+                <User className="w-3 h-3" /> Prisoner Profile
+              </label>
+              {selectedPrisoner && (
+                <Link
+                  href={`/prisoners/${selectedPrisoner.id}/360`}
+                  className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  Open 360° ↗
+                </Link>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="relative w-32 shrink-0 hidden sm:block">
+                <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+                <input
+                  value={prisonerSearch}
+                  onChange={(e) => setPrisonerSearch(e.target.value)}
+                  disabled={isRunning}
+                  placeholder="ID / name"
+                  className="w-full h-9 pl-7 pr-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[12px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+                />
+              </div>
+              <select
+                value={selectedPrisonerId}
+                onChange={(e) => setSelectedPrisonerId(e.target.value)}
+                disabled={isRunning}
+                className="flex-1 min-w-0 h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+              >
+                <option value="">Unlinked (Emergency)</option>
+                {filteredPrisoners.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.prisoner_code} · {p.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="lg:col-span-3 space-y-1">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              Visitor (Optional)
+            </label>
+            <select
+              value={selectedVisitorId}
+              onChange={(e) => setSelectedVisitorId(e.target.value)}
+              disabled={isRunning}
+              className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+            >
+              <option value="">Optional visitor</option>
+              {visitors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.full_name} ({v.relationship_type})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2 space-y-1">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              Chunk Interval
+            </label>
+            <select
+              value={chunkSeconds}
+              onChange={(e) => setChunkSeconds(Number(e.target.value))}
+              disabled={isRunning}
+              className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+            >
+              <option value={15}>15s (Fastest)</option>
+              <option value={30}>30s (Context)</option>
+              <option value={60}>60s (Long)</option>
+            </select>
+          </div>
+
+          <div className="lg:col-span-3 space-y-1">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              Audio Source / Session
+            </label>
+            {sources.length > 0 ? (
+              <select
+                value={selectedSourceId}
+                onChange={(e) => setSelectedSourceId(e.target.value)}
+                disabled={isRunning}
+                className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-[12.5px] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] disabled:opacity-50"
+              >
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="h-9 px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg flex items-center text-[12px] text-[#64748B] truncate">
+                {session ? `${session.session_code} · ${chunksProcessed} chunks` : "Default browser microphone"}
+              </div>
+            )}
+          </div>
+        </div>
+        {(selectedPrisoner || session) && (
+          <div className="mt-2.5 pt-2.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+            {selectedPrisoner ? (
+              <span className="inline-flex items-center gap-1.5 text-[#047857] font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Auto-saves audio, transcript &amp; alerts to {selectedPrisoner.prisoner_code}
+              </span>
+            ) : (
+              <span className="text-[#64748B]">Languages and suspicious context detected automatically via {engineLabel}.</span>
+            )}
+            {session && (
+              <span className="font-mono text-[#64748B] tabular-nums">
+                Session <span className="text-[#0F172A] font-medium">{session.session_code}</span> · {chunksProcessed} chunks transcribed
+              </span>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Balanced 2-Column Monitoring Workspace (8 / 4) */}
       <div className="grid lg:grid-cols-12 gap-5 items-stretch">
-        {/* CENTRE PANEL */}
-        <section className="lg:col-span-8 bg-white border border-canvas-border border-t-2 border-t-[#3B82F6] rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <div className="p-4 border-b border-canvas-border space-y-2.5 bg-[#FCFCFB]">
-            <div className="relative rounded-sm overflow-hidden border border-[#1F1F1F] bg-[#080808]">
-              <canvas ref={canvasRef} width={540} height={84} className="w-full h-[84px] block bg-[#080808]" />
+        {/* LEFT: Live Waveform & Transcript */}
+        <section className="lg:col-span-8 bg-white border border-[#E2E8F0] rounded-xl flex flex-col overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="p-4 border-b border-[#E2E8F0] space-y-2.5 bg-[#F8FAFC]">
+            <div className="relative rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#F8FAFC]">
+              <canvas ref={canvasRef} width={760} height={84} className="w-full h-[84px] block bg-[#F8FAFC]" />
               {!isRunning && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <span className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#3B82F6]/55">
-                    Audio Input Standby
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2">
+                  <Mic className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#64748B]">
+                    Microphone Standby
                   </span>
                 </div>
               )}
               {isRunning && (
-                <div className="pointer-events-none absolute top-2 left-2.5 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#C83E2B] animate-pulse" />
-                  <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-white/85">LIVE</span>
+                <div className="pointer-events-none absolute top-2 left-2.5 flex items-center gap-1.5 bg-white/90 border border-[#FECACA] px-2 py-0.5 rounded-full">
+                  <span className="w-2 h-2 rounded-full bg-[#DC2626] animate-pulse" />
+                  <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[#DC2626]">LIVE</span>
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-between gap-3 pt-0.5 text-[11.5px] leading-normal text-ink-secondary">
+            <div className="flex items-center justify-between gap-3 pt-0.5 text-[11.5px] leading-normal text-[#64748B]">
               <span className="flex items-center gap-1.5 truncate">
-                <Radio className={`w-3.5 h-3.5 shrink-0 ${isRunning ? "text-[#1B7A43]" : "text-ink-tertiary"}`} />
+                <Radio className={`w-3.5 h-3.5 shrink-0 ${isRunning ? "text-[#059669]" : "text-[#94A3B8]"}`} />
                 <span className="truncate">{statusMessage}</span>
               </span>
-              <span className={`tabular-nums shrink-0 font-mono font-semibold px-2 py-0.5 rounded-sm text-[10.5px] ${isRunning ? "bg-[#EDF7F1] text-[#145A32]" : "bg-[#F2F2EE] text-[#525252]"}`}>
+              <span className={`tabular-nums shrink-0 font-mono font-semibold px-2 py-0.5 rounded-md text-[10.5px] ${isRunning ? "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]" : "bg-white border border-[#E2E8F0] text-[#64748B]"}`}>
                 LVL {audioLevel}%
               </span>
             </div>
           </div>
 
           {session && (
-            <form onSubmit={submitLiveSegment} className="p-3 border-b border-canvas-border bg-canvas-subtle/60 flex gap-2">
+            <form onSubmit={submitLiveSegment} className="p-3 border-b border-[#E2E8F0] bg-[#F8FAFC]/70 flex gap-2">
               <input
                 value={segmentInput}
                 onChange={(e) => setSegmentInput(e.target.value)}
                 placeholder="Or type a spoken line to analyse immediately…"
-                className="flex-1 px-3 py-1.5 bg-white border border-canvas-border rounded-sm text-[13px]"
+                className="flex-1 h-9 px-3 bg-white border border-[#CBD5E1] rounded-lg text-[13px] focus:outline-none focus:border-[#1D4ED8]"
               />
-              <button type="submit" className="px-3 py-1.5 bg-[#0A0A0A] text-white text-[12px] font-semibold rounded-sm inline-flex items-center gap-1.5">
+              <button type="submit" className="h-9 px-3.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors">
                 <Send className="w-3.5 h-3.5" /> Analyse
               </button>
             </form>
           )}
 
-          <div className="flex-1 divide-y divide-[#EAE7E0] min-h-[280px] max-h-[520px] overflow-y-auto">
+          <div className="flex-1 divide-y divide-[#F1F5F9] min-h-[320px] max-h-[540px] overflow-y-auto">
             {segments.length === 0 ? (
               <EmptyState
                 icon={ShieldCheck}
                 title={isRunning ? "Listening live" : "No live transcript"}
-                description={`Transcribed and screened automatically every ${chunkSeconds}s.`}
+                description={`Speech is transcribed and screened automatically every ${chunkSeconds}s via ${engineLabel}.`}
               />
             ) : (
               segments.map(({ seg, det }) => (
@@ -638,34 +801,34 @@ export default function LiveMonitoringPage() {
           </div>
         </section>
 
-        {/* RIGHT PANEL */}
-        <section className={`lg:col-span-4 bg-white border border-canvas-border border-t-2 rounded-sm flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${alerts.length > 0 ? "border-t-[#C62828]" : "border-t-[#0A0A0A]"}`}>
-          <div className="px-4 py-3 bg-[#FAFAFA] border-b border-canvas-border text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
-            <span className="flex items-center gap-2 text-[#0A0A0A]">
-              <Bell className={`w-3.5 h-3.5 ${alerts.length > 0 ? "text-[#C62828]" : "text-[#3B82F6]"}`} />
+        {/* RIGHT: AI Review Flags */}
+        <section className="lg:col-span-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
+            <span className="flex items-center gap-2 text-[#0F172A]">
+              <Bell className={`w-3.5 h-3.5 ${alerts.length > 0 ? "text-[#DC2626]" : "text-[#1D4ED8]"}`} />
               AI Review Flags
             </span>
-            <span className={`font-mono text-[10.5px] px-1.5 py-0.5 rounded-sm tabular-nums ${alerts.length > 0 ? "bg-[#FDF2F2] text-[#8E1B1B]" : "bg-[#F0F0EC] text-[#525252]"}`}>
+            <span className={`font-mono text-[10.5px] px-2 py-0.5 rounded-full tabular-nums font-semibold ${alerts.length > 0 ? "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]" : "bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]"}`}>
               {alerts.length}
             </span>
           </div>
-          <div className="flex-1 divide-y divide-canvas-border min-h-[280px] max-h-[520px] overflow-y-auto">
+          <div className="flex-1 divide-y divide-[#F1F5F9] min-h-[320px] max-h-[540px] overflow-y-auto">
             {alerts.length === 0 ? (
               <EmptyState
                 icon={Bell}
-                title="No suggestions"
-                description="Flagged speech appears here automatically after each chunk is transcribed."
+                title="No flags yet"
+                description="Suspicious moments appear here automatically after each chunk is analysed."
               />
             ) : (
               alerts.map((a) => (
-                <div key={a.id} className="p-4 space-y-1.5">
+                <div key={a.id} className="p-4 space-y-1.5 hover:bg-[#F8FAFC] transition-colors">
                   <div className="flex items-center justify-between gap-2">
                     <PriorityBadge priority={a.priority} />
-                    <span className="font-mono text-[10.5px] text-ink-tertiary">{formatDuration(a.timestamp_sec)}</span>
+                    <span className="font-mono text-[10.5px] text-[#64748B] tabular-nums">{formatDuration(a.timestamp_sec)}</span>
                   </div>
-                  <div className="text-[12.5px] font-medium text-ink">{a.summary}</div>
-                  <p className="text-[11.5px] text-ink-secondary line-clamp-2">“{a.excerpt}”</p>
-                  <Link href="/alerts" className="inline-block text-[11.5px] text-[#0A0A0A] font-medium hover:underline pt-1">
+                  <div className="text-[12.5px] font-semibold text-[#0F172A]">{a.summary}</div>
+                  <p className="text-[12px] text-[#475569] line-clamp-2">“{a.excerpt}”</p>
+                  <Link href="/alerts" className="inline-block text-[11.5px] text-[#1D4ED8] font-medium hover:underline pt-0.5">
                     Review in Alerts →
                   </Link>
                 </div>
@@ -674,6 +837,78 @@ export default function LiveMonitoringPage() {
           </div>
         </section>
       </div>
+      {/* Optional Prisoner Profile Link Prompt Modal */}
+      {promptOpen && (
+        <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-[#0F172A]/45 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <h2 className="text-[15.5px] font-semibold text-[#0F172A]">Link Prisoner Profile</h2>
+                <p className="text-[12px] text-[#64748B]">Save this call and its evidence directly to a prisoner record.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPromptOpen(false)}
+                className="p-1.5 text-[#64748B] hover:text-[#0F172A] rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-[11.5px] font-medium text-[#475569] mb-1">Prisoner ID / Name</label>
+                <select
+                  value={selectedPrisonerId}
+                  onChange={(e) => setSelectedPrisonerId(e.target.value)}
+                  className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-[13px] focus:outline-none focus:border-[#1D4ED8]"
+                >
+                  <option value="">— Select prisoner —</option>
+                  {prisoners.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.prisoner_code} · {p.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11.5px] font-medium text-[#475569] mb-1">Visitor (Optional)</label>
+                <select
+                  value={selectedVisitorId}
+                  onChange={(e) => setSelectedVisitorId(e.target.value)}
+                  className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-[13px] focus:outline-none focus:border-[#1D4ED8]"
+                >
+                  <option value="">— Optional visitor —</option>
+                  {visitors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.full_name} ({v.relationship_type})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => startMonitoring("")}
+                  className="h-9 px-3.5 bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#334155] text-[12.5px] font-medium rounded-lg cursor-pointer"
+                >
+                  Continue Unlinked
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedPrisonerId}
+                  onClick={() => startMonitoring(selectedPrisonerId)}
+                  className="h-9 px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12.5px] font-semibold rounded-lg disabled:opacity-45 cursor-pointer"
+                >
+                  Link &amp; Start Mic
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

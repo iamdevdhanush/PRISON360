@@ -613,7 +613,7 @@ export default function JuryCallMonitorPage() {
       </div>
 
       {/* ASR Engine Notice */}
-      <div className="px-4 py-2.5 bg-[#F5F5F3] border border-[#E0E0DA] rounded-lg text-[12px] text-[#0A0A0A] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-4 py-2.5 bg-[#F1F5F9] border border-[#E2E8F0] rounded-lg text-[12px] text-[#0F172A] flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong>ASR Engine:</strong> {asrProvider} ({asrModel} · {asrMode}) ·{" "}
           {statusNote || "Live audio transcribed directly via Sarvam AI in native script. Human officer verification mandatory."}
@@ -625,21 +625,21 @@ export default function JuryCallMonitorPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Clean Live Transcript Card */}
         <section className="lg:col-span-8 p360-card overflow-hidden flex flex-col">
-          <div className="px-5 py-3.5 border-b border-[#D6D3CB] flex flex-wrap items-center justify-between gap-2 bg-white">
+          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
             <div className="flex items-center gap-2.5">
-              <MessageSquare className="w-4 h-4 text-[#111111]" />
-              <h2 className="text-[14px] font-semibold text-[#111111]">Conversation Transcript</h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#EAE7E0] text-[11px] font-medium text-[#4A4742] tabular-nums">
+              <MessageSquare className="w-4 h-4 text-[#0F172A]" />
+              <h2 className="text-[14px] font-semibold text-[#0F172A]">Conversation Transcript</h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[11px] font-medium text-[#475569] tabular-nums">
                 {items.length}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="inline-flex items-center bg-[#EAE7E0] p-0.5 rounded-md border border-[#E6E6DE]">
+              <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-md border border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => setTxFilter("all")}
                   className={`px-2 py-0.5 text-[11px] font-medium rounded transition cursor-pointer ${
-                    txFilter === "all" ? "bg-white text-[#111111] shadow-sm" : "text-[#4A4742]"
+                    txFilter === "all" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"
                   }`}
                 >
                   All
@@ -648,7 +648,7 @@ export default function JuryCallMonitorPage() {
                   type="button"
                   onClick={() => setTxFilter("flagged")}
                   className={`px-2 py-0.5 text-[11px] font-medium rounded transition cursor-pointer ${
-                    txFilter === "flagged" ? "bg-[#C83E2B] text-white shadow-sm" : "text-[#4A4742]"
+                    txFilter === "flagged" ? "bg-[#DC2626] text-white shadow-sm" : "text-[#475569]"
                   }`}
                 >
                   Flagged ({flaggedAlerts.length})
@@ -657,25 +657,25 @@ export default function JuryCallMonitorPage() {
               <button
                 type="button"
                 onClick={refreshStateOnly}
-                className="px-2.5 py-1 text-[11px] font-medium bg-white hover:bg-[#F7F5F0] border border-[#D6D3CB] rounded-md text-[#33312E] cursor-pointer"
+                className="px-2.5 py-1 text-[11px] font-medium bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-[#334155] cursor-pointer"
               >
                 Refresh
               </button>
             </div>
           </div>
 
-          <div className="px-5 py-2 bg-[#FAFAF6] border-b border-[#D6D3CB] flex items-center gap-2 text-[11.5px] text-[#4A4742]">
-            <Info className="w-3.5 h-3.5 text-[#111111] shrink-0" />
+          <div className="px-5 py-2 bg-[#FAFAF6] border-b border-[#E2E8F0] flex items-center gap-2 text-[11.5px] text-[#475569]">
+            <Info className="w-3.5 h-3.5 text-[#0F172A] shrink-0" />
             <span>
               Native script preserved ({asrProvider}). Indicators are preliminary — click <strong>Details</strong> on any flagged line to inspect rule context.
             </span>
           </div>
 
-          <div ref={listRef} className="divide-y divide-[#EAE7E0] max-h-[500px] overflow-y-auto flex-1">
+          <div ref={listRef} className="divide-y divide-[#F1F5F9] max-h-[500px] overflow-y-auto flex-1">
             {items.length === 0 ? (
-              <div className="py-14 text-center text-[13px] text-[#757068] space-y-1.5">
+              <div className="py-14 text-center text-[13px] text-[#64748B] space-y-1.5">
                 <Activity className="w-6 h-6 mx-auto text-[#B0B3B8]" />
-                <div className="font-semibold text-[#111111]">Waiting for live speech…</div>
+                <div className="font-semibold text-[#0F172A]">Waiting for live speech…</div>
                 <p className="text-[12px]">Join both booths via the links above, or type a test line below.</p>
               </div>
             ) : (
@@ -705,11 +705,11 @@ export default function JuryCallMonitorPage() {
           </div>
 
           {/* Optional Manual Contextual Check Bar */}
-          <form onSubmit={submitManual} className="p-3 bg-[#F7F5F0] border-t border-[#D6D3CB] flex flex-col sm:flex-row gap-2">
+          <form onSubmit={submitManual} className="p-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-col sm:flex-row gap-2">
             <select
               value={manualSpeaker}
               onChange={(e) => setManualSpeaker(e.target.value as "prisoner" | "visitor")}
-              className="px-2.5 py-2 border border-[#D6D3CB] rounded-md text-[12px] bg-white text-[#111111]"
+              className="px-2.5 py-2 border border-[#E2E8F0] rounded-md text-[12px] bg-white text-[#0F172A]"
             >
               <option value="prisoner">Prisoner</option>
               <option value="visitor">Visitor</option>
@@ -717,7 +717,7 @@ export default function JuryCallMonitorPage() {
             <select
               value={manualLang}
               onChange={(e) => setManualLang(e.target.value)}
-              className="px-2.5 py-2 border border-[#D6D3CB] rounded-md text-[12px] bg-white text-[#111111]"
+              className="px-2.5 py-2 border border-[#E2E8F0] rounded-md text-[12px] bg-white text-[#0F172A]"
             >
               <option value="auto">Auto</option>
               <option value="kn">KN</option>
@@ -728,12 +728,12 @@ export default function JuryCallMonitorPage() {
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
               placeholder="Optional manual test line (English / ಕನ್ನಡ / हिन्दी)…"
-              className="flex-1 px-3 py-2 border border-[#D6D3CB] rounded-md text-[13px] bg-white focus:outline-none focus:border-[#111111]"
+              className="flex-1 px-3 py-2 border border-[#E2E8F0] rounded-md text-[13px] bg-white focus:outline-none focus:border-[#0F172A]"
             />
             <button
               type="submit"
               disabled={manualBusy || !manualText.trim()}
-              className="px-4 py-2 bg-[#111111] hover:bg-[#252930] disabled:opacity-45 text-white text-[12.5px] font-semibold rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 bg-[#0F172A] hover:bg-[#252930] disabled:opacity-45 text-white text-[12.5px] font-semibold rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" /> Test
             </button>
@@ -742,53 +742,53 @@ export default function JuryCallMonitorPage() {
 
         {/* Clean Flagged Alerts Card */}
         <section className="lg:col-span-4 p360-card overflow-hidden flex flex-col">
-          <div className="px-4 py-3.5 border-b border-[#D6D3CB] flex items-center justify-between bg-white">
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[#111111]">
-              <ShieldAlert className={`w-4 h-4 ${flaggedAlerts.length > 0 ? "text-[#C83E2B]" : "text-[#757068]"}`} />
+          <div className="px-4 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[#0F172A]">
+              <ShieldAlert className={`w-4 h-4 ${flaggedAlerts.length > 0 ? "text-[#DC2626]" : "text-[#64748B]"}`} />
               <span>Flagged Alerts</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
                   flaggedAlerts.length > 0
-                    ? "bg-[#F9EBE8] text-[#C83E2B] border border-[#E6B8B0]"
-                    : "bg-[#EAE7E0] text-[#4A4742]"
+                    ? "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]"
+                    : "bg-[#F1F5F9] text-[#475569]"
                 }`}
               >
                 {flaggedAlerts.length}
               </span>
             </div>
-            <Link href="/alerts" className="text-[12px] font-medium text-[#4A4742] hover:text-[#111111]">
+            <Link href="/alerts" className="text-[12px] font-medium text-[#475569] hover:text-[#0F172A]">
               Review →
             </Link>
           </div>
-          <div className="divide-y divide-[#EAE7E0] flex-1 overflow-y-auto max-h-[560px]">
+          <div className="divide-y divide-[#F1F5F9] flex-1 overflow-y-auto max-h-[560px]">
             {flaggedAlerts.length === 0 ? (
-              <div className="py-12 px-4 text-center text-[12.5px] text-[#757068]">
+              <div className="py-12 px-4 text-center text-[12.5px] text-[#64748B]">
                 No threat indicators flagged in this call yet.
               </div>
             ) : (
               flaggedAlerts.map((entry) => (
-                <div key={entry.alert!.id} className="p-4 space-y-1.5 hover:bg-[#F7F5F0] transition">
+                <div key={entry.alert!.id} className="p-4 space-y-1.5 hover:bg-[#F8FAFC] transition">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#111111] min-w-0 truncate">
-                      <AlertTriangle className="w-3.5 h-3.5 text-[#C83E2B] shrink-0" />
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0F172A] min-w-0 truncate">
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
                       <span className="truncate">{entry.alert!.category_name}</span>
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${
                         entry.alert!.priority === "CRITICAL"
-                          ? "bg-[#F9EBE8] text-[#C83E2B] border-[#E6B8B0]"
-                          : "bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]"
+                          ? "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]"
+                          : "bg-[#FFFAEB] text-[#D97706] border-[#FEDF89]"
                       }`}
                     >
                       {entry.alert!.priority}
                     </span>
                   </div>
-                  <div className="text-[13px] text-[#2A2D32] leading-snug">“{entry.alert!.excerpt}”</div>
-                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#757068] font-mono pt-0.5">
+                  <div className="text-[13px] text-[#1E293B] leading-snug">“{entry.alert!.excerpt}”</div>
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#64748B] font-mono pt-0.5">
                     <span>
                       {state?.session_code || "CALL"} · {fmtMMSS(entry.alert!.timestamp_sec)} · {entry.alert!.alert_code}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#E6B8B0] text-[#C83E2B] font-semibold">
+                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#FECACA] text-[#DC2626] font-semibold">
                       {entry.alert!.status}
                     </span>
                   </div>

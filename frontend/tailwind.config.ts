@@ -63,8 +63,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "var(--font-kannada)", "Inter", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-kannada)", "Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"],
+        sans: ["var(--font-inter)", "var(--font-kannada)", "var(--font-telugu)", "var(--font-malayalam)", "var(--font-tamil)", "Inter", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-kannada)", "var(--font-telugu)", "var(--font-malayalam)", "var(--font-tamil)", "Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },

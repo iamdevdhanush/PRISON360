@@ -24,6 +24,7 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -2278,6 +2279,7 @@ def start_live_session(
         source_id=payload.source_id,
         prison_id=payload.prison_id,
         prisoner_id=payload.prisoner_id,
+        visitor_id=payload.visitor_id,
         contact_id=payload.contact_id,
         operator_id=current_user.id,
         status="CONNECTING",

@@ -75,7 +75,7 @@ export default function ShiftHandoverReportPage() {
           type="button"
           onClick={() => window.print()}
           disabled={!data}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold bg-gradient-to-r from-[#111111] to-[#1E1E1E] text-white disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold bg-gradient-to-r from-[#0F172A] to-[#1E1E1E] text-white disabled:opacity-50"
         >
           <Printer className="w-4 h-4 text-[#93C5FD]" /> Print / Save as PDF
         </button>

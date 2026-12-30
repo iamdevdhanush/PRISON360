@@ -377,7 +377,7 @@ export default function AllotVisitPage() {
     <div className="max-w-4xl mx-auto space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="font-display text-[24px] font-bold text-[#0A0A0A] flex items-center gap-2">
+          <h1 className="font-display text-[24px] font-bold text-[#0F172A] flex items-center gap-2">
             <ClipboardList className="w-6 h-6 text-[#3B82F6]" /> Book Visit
           </h1>
           <p className="text-[13px] text-[#525252]">
@@ -386,7 +386,7 @@ export default function AllotVisitPage() {
         </div>
         <Link
           href="/visits"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E0E0DA] hover:border-[#0A0A0A]/40 rounded text-[12.5px] font-medium text-[#0A0A0A] self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] hover:border-[#0F172A]/40 rounded text-[12.5px] font-medium text-[#0F172A] self-start sm:self-auto"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Visits
         </Link>
@@ -399,16 +399,16 @@ export default function AllotVisitPage() {
         </div>
       )}
       {success && (
-        <div className="p-3.5 rounded bg-[#F5F5F3] border border-[#3B82F6] text-[13px] text-[#0A0A0A] flex items-center gap-2">
+        <div className="p-3.5 rounded bg-[#F1F5F9] border border-[#3B82F6] text-[13px] text-[#0F172A] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#B88C28]" />
           <span className="font-medium">{success}</span>
         </div>
       )}
 
-      <form onSubmit={handleConfirm} className="bg-white border border-[#E0E0DA] rounded-lg shadow-sm p-6 space-y-5">
+      <form onSubmit={handleConfirm} className="bg-white border border-[#E2E8F0] rounded-lg shadow-sm p-6 space-y-5">
         {/* 1. Prisoner — Lookup by Unique Criminal ID or Dropdown */}
         <div>
-          <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">
+          <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">
             1. Criminal / Prisoner ID Lookup {loadingRecords && <span className="font-normal text-[#737373]">(loading…)</span>}
           </label>
           <div className="grid sm:grid-cols-12 gap-2">
@@ -424,13 +424,13 @@ export default function AllotVisitPage() {
                   }
                 }}
                 placeholder="Enter Unique Criminal ID (e.g. KPR-201)"
-                className="flex-1 min-w-0 px-3 py-2 bg-white border border-[#D4D4CE] rounded text-[13px] font-mono focus:outline-none focus:border-[#0A0A0A]"
+                className="flex-1 min-w-0 px-3 py-2 bg-white border border-[#D4D4CE] rounded text-[13px] font-mono focus:outline-none focus:border-[#0F172A]"
               />
               <button
                 type="button"
                 disabled={lookupBusy || !lookupCode.trim()}
                 onClick={() => void handleFetchByCriminalId()}
-                className="px-3 py-2 bg-[#141619] hover:bg-[#252930] disabled:opacity-50 text-white text-[12px] font-semibold rounded shrink-0"
+                className="px-3 py-2 bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 text-white text-[12px] font-semibold rounded shrink-0"
               >
                 {lookupBusy ? "Fetching…" : "Fetch by ID"}
               </button>
@@ -445,7 +445,7 @@ export default function AllotVisitPage() {
                 if (match) setLookupCode(match.prisoner_code);
                 setLookupMsg("");
               }}
-              className="sm:col-span-7 w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0A0A0A]"
+              className="sm:col-span-7 w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] disabled:opacity-60 focus:outline-none focus:border-[#0F172A]"
             >
               <option value="">{loadingRecords ? "Loading prisoners…" : "-- Or Select Prisoner Record --"}</option>
               {prisoners.map((p) => (
@@ -482,11 +482,11 @@ export default function AllotVisitPage() {
           )}
 
           {selectedPrisoner && (
-            <div className="mt-2.5 p-3.5 rounded-md bg-[#FAFAF8] border border-[#E0E0DA] text-[12.5px] space-y-2">
+            <div className="mt-2.5 p-3.5 rounded-md bg-[#FAFAF8] border border-[#E2E8F0] text-[12.5px] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-mono font-semibold text-[#153523] mr-2">{selectedPrisoner.prisoner_code}</span>
-                  <span className="font-semibold text-[#141619]">{selectedPrisoner.full_name}</span>
+                  <span className="font-semibold text-[#0F172A]">{selectedPrisoner.full_name}</span>
                   {(selectedPrisoner.age || selectedPrisoner.gender) && (
                     <span className="text-[#575B62] ml-2">
                       · {[selectedPrisoner.age ? `${selectedPrisoner.age} yrs` : null, selectedPrisoner.gender].filter(Boolean).join(", ")}
@@ -497,31 +497,31 @@ export default function AllotVisitPage() {
                   <Link href={`/prisoners/${selectedPrisoner.id}/360`} className="text-[#153523] hover:underline">
                     Prisoner 360° →
                   </Link>
-                  <Link href={`/recordings/visitor-history?prisoner_id=${selectedPrisoner.id}`} className="text-[#141619] hover:underline">
+                  <Link href={`/recordings/visitor-history?prisoner_id=${selectedPrisoner.id}`} className="text-[#0F172A] hover:underline">
                     Visitor &amp; Audio History →
                   </Link>
                 </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11.5px] pt-1">
-                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                <div className="bg-white border border-[#E2E8F0] rounded px-2.5 py-1.5">
                   <div className="text-[#7C8088]">Location</div>
-                  <div className="font-medium text-[#141619]">{fmtPart("Block", selectedPrisoner.block_ward)} / {fmtPart("Cell", selectedPrisoner.cell_number)}</div>
+                  <div className="font-medium text-[#0F172A]">{fmtPart("Block", selectedPrisoner.block_ward)} / {fmtPart("Cell", selectedPrisoner.cell_number)}</div>
                 </div>
-                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                <div className="bg-white border border-[#E2E8F0] rounded px-2.5 py-1.5">
                   <div className="text-[#7C8088]">Custody / Risk</div>
-                  <div className="font-medium text-[#141619]">{selectedPrisoner.custody_type || "Under-trial"} · {selectedPrisoner.risk_level || "STANDARD"}</div>
+                  <div className="font-medium text-[#0F172A]">{selectedPrisoner.custody_type || "Under-trial"} · {selectedPrisoner.risk_level || "STANDARD"}</div>
                 </div>
-                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                <div className="bg-white border border-[#E2E8F0] rounded px-2.5 py-1.5">
                   <div className="text-[#7C8088]">IPC / Sections</div>
-                  <div className="font-mono font-medium text-[#141619]">{selectedPrisoner.ipc_sections || "—"}</div>
+                  <div className="font-mono font-medium text-[#0F172A]">{selectedPrisoner.ipc_sections || "—"}</div>
                 </div>
-                <div className="bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                <div className="bg-white border border-[#E2E8F0] rounded px-2.5 py-1.5">
                   <div className="text-[#7C8088]">Case Ref / Crime</div>
-                  <div className="font-medium text-[#141619] truncate">{selectedPrisoner.crime_category || selectedPrisoner.case_number || selectedPrisoner.official_ref || "—"}</div>
+                  <div className="font-medium text-[#0F172A] truncate">{selectedPrisoner.crime_category || selectedPrisoner.case_number || selectedPrisoner.official_ref || "—"}</div>
                 </div>
               </div>
               {selectedPrisoner.admin_notes && (
-                <div className="text-[12px] text-[#141619] bg-white border border-[#E6E6DE] rounded px-2.5 py-1.5">
+                <div className="text-[12px] text-[#0F172A] bg-white border border-[#E2E8F0] rounded px-2.5 py-1.5">
                   <strong>Criminal / Case Notes:</strong> {selectedPrisoner.admin_notes}
                 </div>
               )}
@@ -680,27 +680,27 @@ export default function AllotVisitPage() {
         {/* 4. Date, Start Time, Duration */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E5E5E0]">
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">4. Visit Date (IST)</label>
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">4. Visit Date (IST)</label>
             <input
               type="date"
               required
               value={visitDate}
               onChange={(e) => setVisitDate(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Start Time (IST)</label>
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Start Time (IST)</label>
             <input
               type="time"
               required
               value={startTimeStr}
               onChange={(e) => setStartTimeStr(e.target.value)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Duration (Minutes)</label>
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Duration (Minutes)</label>
             <input
               type="number"
               min={5}
@@ -708,7 +708,7 @@ export default function AllotVisitPage() {
               required
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value) || 30)}
-              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+              className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
         </div>
@@ -744,13 +744,12 @@ export default function AllotVisitPage() {
               {autoReason}
             </div>
           )}
-
-          <div className="p-3.5 rounded-lg border border-[#E5E5E0] bg-[#FAF9F5] grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
+          <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-[#FAF9F5] grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
             <div>
               <div className="text-[11px] uppercase tracking-wider font-semibold text-[#737373]">
                 Meeting Room {availability ? `(${availability.free_rooms.length} free)` : ""}
               </div>
-              <div className="font-semibold text-[#0A0A0A] mt-0.5">
+              <div className="font-semibold text-[#0F172A] mt-0.5">
                 {checking || autoAllotting
                   ? "Checking available rooms…"
                   : selectedRoom
@@ -762,7 +761,7 @@ export default function AllotVisitPage() {
               <div className="text-[11px] uppercase tracking-wider font-semibold text-[#737373]">
                 Assigned Constable {availability ? `(${availability.free_constables.length} on-shift & free)` : ""}
               </div>
-              <div className="font-semibold text-[#0A0A0A] mt-0.5">
+              <div className="font-semibold text-[#0F172A] mt-0.5">
                 {checking || autoAllotting
                   ? "Picking least-burdened on-shift constable…"
                   : selectedConstable
@@ -780,12 +779,12 @@ export default function AllotVisitPage() {
           {manualOverride && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
               <div>
-                <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Override Meeting Room</label>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Override Meeting Room</label>
                 <select
                   required
                   value={roomId}
                   onChange={(e) => setRoomId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+                  className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
                 >
                   <option value="">-- Choose Free Room --</option>
                   {(availability?.free_rooms || []).map((r) => (
@@ -796,12 +795,12 @@ export default function AllotVisitPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[12px] font-semibold text-[#0A0A0A] mb-1">Override Constable</label>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Override Constable</label>
                 <select
                   required
                   value={constableId}
                   onChange={(e) => setConstableId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0A0A0A]"
+                  className="w-full px-3 py-2 bg-[#F8F8F6] border border-[#D4D4CE] rounded text-[13px] focus:outline-none focus:border-[#0F172A]"
                 >
                   <option value="">-- Choose Free Constable --</option>
                   {(availability?.free_constables || []).map((c) => (
@@ -816,8 +815,8 @@ export default function AllotVisitPage() {
         </div>
 
         {/* 6. Summary */}
-        <div className="p-4 rounded bg-[#F5F5F3] border border-[#E5E5E0] text-[13px] space-y-1">
-          <div className="font-bold text-[#0A0A0A]">6. Allotment Summary</div>
+        <div className="p-4 rounded bg-[#F1F5F9] border border-[#E5E5E0] text-[13px] space-y-1">
+          <div className="font-bold text-[#0F172A]">6. Allotment Summary</div>
           <div>
             <strong>Prisoner:</strong> {selectedPrisoner ? `${selectedPrisoner.full_name} (${selectedPrisoner.prisoner_code})` : "—"}
           </div>
@@ -849,7 +848,7 @@ export default function AllotVisitPage() {
           <button
             type="submit"
             disabled={!canConfirm}
-            className="px-5 py-2.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm transition-colors cursor-pointer"
+            className="px-5 py-2.5 bg-[#0F172A] hover:bg-[#1A1A1A] disabled:opacity-50 text-white font-semibold text-[13.5px] rounded shadow-sm transition-colors cursor-pointer"
           >
             {submitting ? "Confirming & Allotting…" : "Confirm & Allot Visit"}
           </button>
